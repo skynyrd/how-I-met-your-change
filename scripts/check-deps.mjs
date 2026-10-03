@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Enforces the package dependency rules from .plan/02-architecture.md.
-// Every `@himyc/*` import must be (1) allowed by RULES and (2) declared in package.json.
+// Every `@himyc/*` import in src/ must be allowed by RULES; every import (src/ and test/)
+// must be declared in package.json.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -51,8 +52,8 @@ for (const [key, allowed] of Object.entries(RULES)) {
       for (const m of text.matchAll(/from\s+["']@himyc\/([a-z-]+)/g)) {
         const target = m[1];
         const rel = file.slice(root.length);
-        const isFixtureInTest = sub === "test" && target === "fixtures";
-        if (!allowed.includes(target) && !isFixtureInTest) {
+        // Tests may wire real packages together (integration tests); only src/ is ruled.
+        if (sub === "src" && !allowed.includes(target)) {
           errors.push(`${rel}: '${key}' may not import @himyc/${target}`);
         } else if (!declared.has(`@himyc/${target}`)) {
           errors.push(`${rel}: @himyc/${target} is not declared in ${key}/package.json`);

@@ -10,6 +10,11 @@
   "dependencies": {
     "@himyc/schema": "workspace:*",
     "@himyc/inventory": "workspace:*",
-    "@himyc/models": "workspace:*"
+    "@himyc/models": "workspace:*",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@himyc/fixtures": "workspace:*",
+    "@himyc/sources": "workspace:*"
   }
 }

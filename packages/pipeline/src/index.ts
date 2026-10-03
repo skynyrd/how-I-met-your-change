@@ -1,2 +1,19 @@
-// @himyc/pipeline — owned by Epic 07 (see .plan/).
-export {};
+// @himyc/pipeline — staged analysis: change → ChangeStory (Epic 07).
+export { Checker, localRef } from "./checks";
+export { changeHeader, type RepoContextLike, repoGist, section } from "./context";
+export { IdSpace, Scope } from "./convert";
+export {
+  type AnalyzeInput,
+  type AnalyzeOptions,
+  type AnalyzeResult,
+  analyzeChange,
+  DEFAULT_INVESTIGATION,
+  DEFAULT_LIMITS,
+  PIPELINE_VERSION,
+  type PipelineEvent,
+  type StageCache,
+  type StageId,
+} from "./pipeline";
+export * as prompts from "./prompts";
+export { ContextRegistry, type RepoReader, repoTools } from "./repo-tools";
+export * from "./schemas";
