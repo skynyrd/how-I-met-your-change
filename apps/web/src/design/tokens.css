@@ -1,0 +1,122 @@
+/*
+ * Design tokens — "The Annotated Edition" (.plan/08-design-language.md).
+ * One accent ("the mark") means: this is what changed / what matters now.
+ */
+
+:root {
+  /* ── type ─────────────────────────────────────────────── */
+  --font-serif: "Newsreader Variable", "Iowan Old Style", "Charter", Georgia, serif;
+  --font-sans: "Instrument Sans Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.8125rem; /* 13 */
+  --text-base: 1.1875rem; /* 19 — narrative body */
+  --text-ui: 0.9375rem; /* 15 */
+  --text-lg: 1.375rem; /* 22 */
+  --text-xl: 1.75rem; /* 28 */
+  --text-2xl: 2.25rem; /* 36 */
+  --text-3xl: 2.875rem; /* 46 */
+  --text-code: 0.8125rem; /* 13 */
+
+  --leading-body: 1.6;
+  --leading-tight: 1.15;
+  --leading-code: 1.7;
+  --tracking-kicker: 0.12em;
+
+  --measure: 36rem; /* ≈ 64 characters of body serif */
+
+  /* ── space ────────────────────────────────────────────── */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+  --s-9: 7rem;
+
+  --rule-w: 1px;
+  --topbar-h: 3.25rem;
+
+  /* ── motion ───────────────────────────────────────────── */
+  --dur-1: 140ms;
+  --dur-2: 240ms;
+  --dur-3: 420ms;
+  --dur-4: 700ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.6, 0, 0.2, 1);
+
+  /* ── color: day edition ───────────────────────────────── */
+  --paper: #f6f2ea;
+  --paper-2: #efe9de; /* code exhibits sit on a slightly deeper paper */
+  --ink: #1b1a17;
+  --ink-2: #5d5a53;
+  --ink-3: #68635a; /* tertiary text: still ≥ 4.5:1 on paper and diff rows */
+  --rule: #ddd6c8;
+  --mark: #c8411a;
+  --mark-ink: #a83614; /* mark used as text on paper: AA contrast */
+  --mark-wash: rgb(200 65 26 / 0.1);
+  --mark-wash-strong: rgb(200 65 26 / 0.18);
+  --before: #6b6a66;
+  --diff-add: rgb(46 125 76 / 0.12);
+  --diff-add-ink: #2a6b43;
+  --diff-del: rgb(176 52 52 / 0.1);
+  --diff-del-ink: #9a3030;
+  --focus: #c8411a;
+
+  color-scheme: light;
+}
+
+/* ── color: night edition ───────────────────────────────── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #15140f;
+    --paper-2: #1d1c16;
+    --ink: #ece6da;
+    --ink-2: #aaa395;
+    --ink-3: #9a9488;
+    --rule: #34312a;
+    --mark: #ff7a4d;
+    --mark-ink: #ff8f68;
+    --mark-wash: rgb(255 122 77 / 0.1);
+    --mark-wash-strong: rgb(255 122 77 / 0.2);
+    --before: #9a978f;
+    --diff-add: rgb(92 184 125 / 0.13);
+    --diff-add-ink: #79c995;
+    --diff-del: rgb(230 100 100 / 0.12);
+    --diff-del-ink: #ec8b8b;
+    --focus: #ff7a4d;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #15140f;
+  --paper-2: #1d1c16;
+  --ink: #ece6da;
+  --ink-2: #aaa395;
+  --ink-3: #9a9488;
+  --rule: #34312a;
+  --mark: #ff7a4d;
+  --mark-ink: #ff8f68;
+  --mark-wash: rgb(255 122 77 / 0.1);
+  --mark-wash-strong: rgb(255 122 77 / 0.2);
+  --before: #9a978f;
+  --diff-add: rgb(92 184 125 / 0.13);
+  --diff-add-ink: #79c995;
+  --diff-del: rgb(230 100 100 / 0.12);
+  --diff-del-ink: #ec8b8b;
+  --focus: #ff7a4d;
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 1ms;
+    --dur-2: 1ms;
+    --dur-3: 1ms;
+    --dur-4: 1ms;
+  }
+}

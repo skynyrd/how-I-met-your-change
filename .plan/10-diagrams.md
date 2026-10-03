@@ -82,24 +82,29 @@ diagram editor.
 
 - [ ] `packages/diagram` (or `apps/web/src/diagram`): types re-exported
       from schema; layout worker; renderer
+      _`apps/web/src/diagram`; layout runs on the main thread (ELK is lazy-loaded), no worker yet_
 - [ ] ELK.js layout adapter for `flow`, `architecture` (groups as
       compound nodes) and `state`. Tuned defaults (direction, spacing,
       edge routing)
+      _`flow` and `state` tuned; `architecture` groups not rendered as compound nodes yet_
 - [ ] Custom layouts: `sequence` (lifelines + messages), `timeline`
       (horizontal ticks + events)
-- [ ] SVG renderer: nodes, edges, arrowheads, edge labels, groups, status
+- [x] SVG renderer: nodes, edges, arrowheads, edge labels, groups, status
       styling (D10.2), light and dark
 - [ ] Text measurement for label sizing (canvas `measureText` with the
       chosen font; wait for font load)
 - [ ] Interactivity: hover → sidenote with sublabel/ref preview; click
       node → jump to concept or focus the code ref (Epic 09 API)
-- [ ] `<BeforeAfter>` with the morph (union-graph layout; shared IDs;
+      _click → concept works; hover sidenotes are not built_
+- [x] `<BeforeAfter>` with the morph (union-graph layout; shared IDs;
       draw-in/out), plus the reduced-motion static pair
-- [ ] Text alternative generator and `<figure>`/`<figcaption>` semantics
+- [x] Text alternative generator and `<figure>`/`<figcaption>` semantics
+      _`textAlternative()`; `role="img"` with a label_
 - [ ] Validator (limits, dangling edges, duplicate IDs), shared with
       Epic 03, plus the fallback rendering path
 - [ ] Layout cache (spec hash → positions) in memory and in session
       storage
+      _in-memory only_
 - [ ] Specimen entries: one of each kind, a before → after morph, a
       failing-path problem diagram, and an over-limit fallback
 - [ ] Visual regression snapshots (Epic 14); a performance check that a

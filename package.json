@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "lint": "biome check .",
     "format": "biome format --write .",
     "test": "vitest run",
@@ -15,10 +15,15 @@
     "deps:check": "node scripts/check-deps.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm deps:check && pnpm test",
     "himyc": "tsx apps/cli/src/main.ts",
-    "fixtures:build": "pnpm --filter @himyc/fixtures build"
+    "fixtures:build": "pnpm --filter @himyc/fixtures build",
+    "dev:web": "pnpm --filter @himyc/web dev",
+    "build:web": "pnpm --filter @himyc/web build",
+    "e2e": "pnpm --filter @himyc/web exec playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
     "@biomejs/biome": "2.5.15",
+    "@playwright/test": "1.63.0",
     "@types/node": "26.6.4",
     "tsx": "4.23.15",
     "typescript": "7.0.2",

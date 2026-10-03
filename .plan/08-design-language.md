@@ -209,43 +209,57 @@ light and dark.
 ## TODO
 
 ### Foundations
-- [ ] Choose and license-check the three typefaces (narrative serif,
+- [x] Choose and license-check the three typefaces (narrative serif,
       structural sans, mono). Produce 2 candidate pairings on a test page
       with real story text and code, then pick one
-- [ ] Self-host the fonts (WOFF2, subset, `font-display: swap`) and add
+      _Newsreader / Instrument Sans / JetBrains Mono (all SIL OFL 1.1). Picked directly; no A/B page_
+- [x] Self-host the fonts (WOFF2, subset, `font-display: swap`) and add
       preloads
-- [ ] Define the type scale (sizes, line-heights, letter-spacing, weights)
+      _Fontsource variable WOFF2 (`font-display: swap`)_
+- [ ] Preload the body serif and UI sans
+- [x] Define the type scale (sizes, line-heights, letter-spacing, weights)
       for desktop and mobile
-- [ ] Define spacing scale and grid: reading column, margin/sidenote column,
+      _`tokens.css`; headline sizes clamp on narrow screens_
+- [x] Define spacing scale and grid: reading column, margin/sidenote column,
       stage column, gutters, max widths
-- [ ] Color tokens for light and dark, with a contrast check script
+      _`--s-1…9`, `--measure`, three-column grid in `StoryPage.module.css`_
+- [x] Color tokens for light and dark, with a contrast check script
       (WCAG AA/AAA where specified)
-- [ ] Shiki themes (light/dark) matching the palette, including the
+      _Contrast is enforced by axe in the e2e suite (both themes). 2026-10-03: `--ink-3` raised to ≥ 4.5:1 on paper and diff rows_
+- [x] Shiki themes (light/dark) matching the palette, including the
       dim and emphasis treatments
-- [ ] Motion tokens and a `useReducedMotion`-aware motion helper
-- [ ] Write `apps/web/src/design/tokens.css`, `typography.css` and
+      _`himyc-day` / `himyc-night` in `code/highlight.ts`, dual CSS vars_
+- [x] Motion tokens and a `useReducedMotion`-aware motion helper
+      _Reduced motion collapses the duration tokens in CSS; no JS helper needed yet_
+- [x] Write `apps/web/src/design/tokens.css`, `typography.css` and
       `motion.ts`
+      _`tokens.css` + `base.css`; no separate `typography.css`/`motion.ts` needed_
 
 ### Primitives (each with a specimen entry, light and dark)
-- [ ] `ChapterHeading`
-- [ ] `Prose` (RichText AST renderer, with tokens rendered via slots)
-- [ ] `InlineCodeRef`
+- [x] `ChapterHeading`
+- [x] `Prose` (RichText AST renderer, with tokens rendered via slots)
+      _`richtext/RichText.tsx`_
+- [x] `InlineCodeRef`
 - [ ] `Sidenote` (wide: margin; narrow: inline collapsible)
-- [ ] `EvidenceMarker` / `EvidenceNote` (three levels)
-- [ ] `CodeExcerpt` visual shell (line states, gutter marks, annotations)
-- [ ] `Bridge`
-- [ ] `Ledger`
+- [x] `EvidenceMarker` / `EvidenceNote` (three levels)
+      _Notes open below the paragraph (not a margin sidenote)_
+- [x] `CodeExcerpt` visual shell (line states, gutter marks, annotations)
+- [x] `Bridge`
+- [x] `Ledger`
+      _A list of disclosure rows (not an ARIA table)_
 - [ ] `Figure` / `Caption` (with figure numbering)
 - [ ] `QuietInput`
 - [ ] `ProgressNarration`
-- [ ] `ModeSwitch`
-- [ ] `Rule`, `Kbd`, focus styles, link styles
+- [x] `ModeSwitch`
+      _Story · Diff in the top bar_
+- [x] `Rule`, `Kbd`, focus styles, link styles
 - [ ] Minimal custom icon set (close, expand/collapse, external, arrow)
 
 ### Specimen & guardrails
 - [ ] `/specimen` route showing all primitives, the type scale and the
       color tokens, in both themes, with real-looking content (from the
       Epic 03 fixtures)
+      _color, type, evidence, code exhibit, diagram, before → after, diff; not every primitive yet_
 - [ ] Design review checklist (anti-patterns, contrast, reduced motion,
       keyboard focus) in `docs/design-review.md`
 - [ ] Visual regression snapshots of `/specimen` (Playwright, Epic 14)

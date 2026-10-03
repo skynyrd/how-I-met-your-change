@@ -1,0 +1,16 @@
+.frame,
+.pair {
+  animation: frame-in var(--dur-3) var(--ease-out);
+}
+
+.pair {
+  display: grid;
+  gap: var(--s-6);
+}
+
+@keyframes frame-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

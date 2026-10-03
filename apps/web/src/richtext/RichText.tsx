@@ -1,0 +1,182 @@
+import { type Inline, parseInline, parseRichText } from "@himyc/schema";
+import { Fragment, type ReactNode, useState } from "react";
+import { useStory } from "../story/context";
+import { EvidenceNote } from "./Evidence";
+import styles from "./RichText.module.css";
+
+/**
+ * Renders the constrained RichText format as React nodes (never HTML strings,
+ * Epic 13). Tokens become interactive references, concept links and evidence
+ * markers. Evidence notes open below their paragraph, not in a popover.
+ */
+export function RichText({
+  text,
+  as = "div",
+  className,
+}: {
+  text: string;
+  as?: "div" | "span";
+  className?: string;
+}) {
+  const blocks = parseRichText(text);
+  if (as === "span") {
+    return (
+      <span className={className}>
+        {blocks.map((b, i) => (b.t === "p" ? <Inlines key={i} nodes={b.c} /> : null))}
+      </span>
+    );
+  }
+  return (
+    <div className={className}>
+      {blocks.map((b, i) =>
+        b.t === "p" ? (
+          <Paragraph key={i} nodes={b.c} />
+        ) : (
+          <ul key={i} className={styles.list}>
+            {b.items.map((item, j) => (
+              <li key={j}>
+                <Inlines nodes={item} />
+              </li>
+            ))}
+          </ul>
+        ),
+      )}
+    </div>
+  );
+}
+
+function Paragraph({ nodes }: { nodes: Inline[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <>
+      <p className={styles.p}>
+        <Inlines
+          nodes={nodes}
+          openClaim={open}
+          onClaim={(id) => setOpen((o) => (o === id ? null : id))}
+        />
+      </p>
+      {open && <EvidenceNote claimId={open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+export function Inlines({
+  nodes,
+  openClaim,
+  onClaim,
+}: {
+  nodes: Inline[];
+  openClaim?: string | null;
+  onClaim?: (id: string) => void;
+}): ReactNode {
+  return nodes.map((n, i) => {
+    switch (n.t) {
+      case "text":
+        return <Fragment key={i}>{n.v}</Fragment>;
+      case "code":
+        return (
+          <code key={i} className={styles.code}>
+            {n.v}
+          </code>
+        );
+      case "em":
+        return (
+          <em key={i}>
+            <Inlines nodes={n.c} openClaim={openClaim} {...(onClaim ? { onClaim } : {})} />
+          </em>
+        );
+      case "strong":
+        return (
+          <strong key={i} className={styles.strong}>
+            <Inlines nodes={n.c} openClaim={openClaim} {...(onClaim ? { onClaim } : {})} />
+          </strong>
+        );
+      case "token":
+        if (n.kind === "ref") return <RefToken key={i} refId={n.id} />;
+        if (n.kind === "concept") return <ConceptToken key={i} conceptId={n.id} />;
+        return (
+          <ClaimMarker
+            key={i}
+            claimId={n.id}
+            open={openClaim === n.id}
+            onToggle={() => onClaim?.(n.id)}
+          />
+        );
+      default:
+        return null;
+    }
+  });
+}
+
+function RefToken({ refId }: { refId: string }) {
+  const { model, previewRef, focusRef, openInDiff, previewedRef } = useStory();
+  const r = model.resolve(refId);
+  if (!r) return null;
+  return (
+    <button
+      type="button"
+      className={styles.ref}
+      data-active={previewedRef === refId || undefined}
+      data-context={r.isContext || undefined}
+      title={`${r.path} · lines ${r.startLine}–${r.endLine}${r.isContext ? " (unchanged)" : ""} — ⌘/Ctrl-click to open in Diff`}
+      onMouseEnter={() => previewRef(refId)}
+      onMouseLeave={() => previewRef(null)}
+      onFocus={() => previewRef(refId)}
+      onBlur={() => previewRef(null)}
+      onClick={(e) => (e.metaKey || e.ctrlKey ? openInDiff(refId) : focusRef(refId))}
+    >
+      {model.refLabel(refId)}
+    </button>
+  );
+}
+
+function ConceptToken({ conceptId }: { conceptId: string }) {
+  const { model, goToConcept } = useStory();
+  const ch = model.chapterOfConcept(conceptId);
+  if (!ch) return null;
+  return (
+    <a
+      className={styles.concept}
+      href={`#${ch.id}`}
+      onClick={(e) => {
+        e.preventDefault();
+        goToConcept(conceptId);
+      }}
+    >
+      <span className={styles.conceptNum}>{ch.numeral}</span> {ch.title}
+    </a>
+  );
+}
+
+const MARKS = { observed: "●", inferred: "○", uncertain: "◌" } as const;
+
+function ClaimMarker({
+  claimId,
+  open,
+  onToggle,
+}: {
+  claimId: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { model } = useStory();
+  const claim = model.claims.get(claimId);
+  if (!claim) return null;
+  const level = claim.evidence.level;
+  return (
+    <button
+      type="button"
+      className={styles.claim}
+      data-level={level}
+      aria-expanded={open}
+      aria-label={`Evidence: ${level}`}
+      title={`${level[0]!.toUpperCase()}${level.slice(1)} — show evidence`}
+      onClick={onToggle}
+    >
+      {MARKS[level]}
+    </button>
+  );
+}
+
+export { parseInline };

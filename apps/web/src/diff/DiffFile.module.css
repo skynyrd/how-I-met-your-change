@@ -1,0 +1,232 @@
+.file {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+  border-top: var(--rule-w) solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.65;
+  scroll-margin-top: calc(var(--topbar-h) + var(--s-4));
+}
+
+.head {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-4);
+  padding: var(--s-2) 0;
+  background: var(--paper);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+
+.file[data-compact] .head {
+  position: static;
+}
+
+.toggle {
+  display: flex;
+  gap: var(--s-2);
+  align-items: baseline;
+  min-width: 0;
+  text-align: left;
+}
+
+.chev {
+  color: var(--ink-3);
+  width: 0.8em;
+  font-size: 0.8em;
+}
+
+.path {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.old {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.meta {
+  display: flex;
+  gap: var(--s-3);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.add {
+  color: var(--diff-add-ink);
+}
+
+.del {
+  color: var(--diff-del-ink);
+}
+
+.role {
+  min-width: 4.5rem;
+  text-align: right;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
+}
+
+.file[data-tier="meaningful"] .role {
+  color: var(--mark-ink);
+}
+
+.collapsed-note {
+  margin: 0 0 var(--s-3) 1.3rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.scroller {
+  overflow-x: auto;
+  padding-bottom: var(--s-3);
+}
+
+.table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.hunk-head {
+  display: flex;
+  gap: var(--s-3);
+  padding: 0.2em 0 0.2em 6.2rem;
+  color: var(--ink-3);
+  font-size: 0.72rem;
+}
+
+.hunk-section {
+  color: var(--ink-2);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 2.6rem 2.6rem 3px 1.2rem 1fr auto;
+  align-items: baseline;
+  scroll-margin-top: 40vh;
+}
+
+.no {
+  padding-right: 0.6rem;
+  text-align: right;
+  font-size: 0.7rem;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.gutter {
+  align-self: stretch;
+}
+
+.line[data-tier="meaningful"]:not([data-kind="context"]) .gutter {
+  background: var(--mark);
+}
+
+.line[data-tier="supporting"]:not([data-kind="context"]) .gutter {
+  background: color-mix(in srgb, var(--mark) 45%, transparent);
+}
+
+.line[data-tier="other"]:not([data-kind="context"]) .gutter {
+  background: var(--ink-3);
+}
+
+.sign {
+  text-align: center;
+  color: var(--ink-3);
+  user-select: none;
+}
+
+.line[data-kind="add"] {
+  background: var(--diff-add);
+}
+
+.line[data-kind="del"] {
+  background: var(--diff-del);
+}
+
+.line[data-kind="add"] .sign {
+  color: var(--diff-add-ink);
+}
+
+.line[data-kind="del"] .sign {
+  color: var(--diff-del-ink);
+}
+
+/* the highlight replaces the add/del wash so text keeps its contrast */
+.line[data-hl] {
+  background: var(--mark-wash);
+  animation: flash 1.6s var(--ease-out);
+}
+
+@keyframes flash {
+  0% {
+    box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--mark) 30%, transparent);
+  }
+  100% {
+    box-shadow: inset 0 0 0 9999px transparent;
+  }
+}
+
+.text {
+  white-space: pre;
+  padding-right: 1.5rem;
+  tab-size: 2;
+}
+
+.part-of,
+.part-of-other {
+  position: sticky;
+  right: 0;
+  padding: 0 var(--s-3);
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  white-space: nowrap;
+  background: linear-gradient(to right, transparent, var(--paper) 0.8rem);
+}
+
+.part-of {
+  color: var(--mark-ink);
+}
+
+.part-of:hover {
+  text-decoration: underline;
+}
+
+.part-of-other {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.tok {
+  color: var(--tl, inherit);
+}
+
+:root[data-theme="dark"] .tok {
+  color: var(--td, inherit);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tok {
+    color: var(--td, inherit);
+  }
+}
+
+.tok[data-b] {
+  font-weight: 650;
+}
+
+.tok[data-i] {
+  font-style: italic;
+}

@@ -95,52 +95,62 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
 ### Highlighting
 - [ ] Shiki worker: lazy language loading, the Epic 08 themes, token
       output cache keyed by (fileId, side, theme)
-- [ ] A language-detection mapping from the inventory language → Shiki
+- [x] A language-detection mapping from the inventory language → Shiki
       language ID
 - [ ] Plain-text fallback for unsupported or huge files
 
 ### Code Stage (Story mode)
-- [ ] `<CodeExcerpt>`: renders a resolved ref (lines, states,
+- [x] `<CodeExcerpt>`: renders a resolved ref (lines, states,
       emphasis, dim). Built on the Epic 08 shell
 - [ ] Focus transitions between refs: scroll within the stage, dim/undim
       animation, emphasis wash stagger (Epic 08 motion)
-- [ ] Line-anchored annotations (wide: right side with a leader line;
+- [x] Line-anchored annotations (wide: right side with a leader line;
       narrow: numbered markers)
+      _Annotations get their own row under the line (both widths)_
 - [ ] `<BeforeAfterCode>`: aligned old/new with ghosted removed lines and
       marked added lines. Stacked fallback
+      _before/after excerpts side by side (stacked when narrow); no line alignment_
 - [ ] `<RefTour>`: file breadcrumb (`PaymentService.ts → Worker.ts →
       schema.sql`) and a cross-file transition
 - [ ] Context expansion within the stage ("show 10 more lines above/below")
-- [ ] File path header with a link to the diff ("Open in diff")
+- [x] File path header with a link to the diff ("Open in diff")
+      _`diff ↗`_
 
 ### Diff Explorer (Diff mode)
-- [ ] `/s/:id/diff` route. Layout: file tree (left), diff (center),
+- [x] `/s/:id/diff` route. Layout: file tree (left), diff (center),
       optional context panel (right: the concept summary for the focused
       region)
-- [ ] File tree grouped by directory, with tier marks per file and a
+      _File tree + diff; no context panel yet_
+- [x] File tree grouped by directory, with tier marks per file and a
       filter (`All · Story · Supporting · Other`)
+      _Grouped by tier (Story · Supporting · Other) with an All · Story · Other filter_
 - [ ] Unified view with line numbers, +/− glyphs, hunk headers and
       expandable context between hunks (needs full file content)
+      _line numbers, glyphs and hunk headers; no expandable context between hunks_
 - [ ] Split view (wide screens), with a toggle and a persisted preference
-- [ ] Concept gutter bars + hover cards ("Part of 03 · …", "Read in
+- [x] Concept gutter bars + hover cards ("Part of 03 · …", "Read in
       story")
-- [ ] Collapsed mechanical files with reasons. Expand on click
+      _Gutter bars + a "05 · Concept ↗" label at each unit's first line_
+- [x] Collapsed mechanical files with reasons. Expand on click
 - [ ] Renamed/moved/binary/mode-change file rows
 - [ ] Virtualized rendering for large diffs
-- [ ] Deep links (`#F3:new:41`, `#R5`), plus highlight flash on arrival
+- [x] Deep links (`#F3:new:41`, `#R5`), plus highlight flash on arrival
+      _`#ref=R7` with a highlight flash; `#F3:new:41` not yet_
 - [ ] Keyboard: `n`/`p` next or previous file, `]`/`[` next or previous
       story region, `d` back to Story (to the concept of the focused
       region)
 
 ### Other Changes integration
-- [ ] `<DiffView files=[…] compact>`: an embeddable compact diff for the
+- [x] `<DiffView files=[…] compact>`: an embeddable compact diff for the
       appendix rows (Epic 09)
+      _`DiffFile` with `compact`_
 
 ### Tests
 - [ ] Unit: ref resolution → rendered line states. Alignment algorithm for
       before/after
-- [ ] Playwright: story ref click → diff at the correct line; diff gutter
+- [x] Playwright: story ref click → diff at the correct line; diff gutter
       → "Read in story" → correct concept step
+      _`apps/web/e2e/story.spec.ts`_
 - [ ] Performance: 20k-line diff scroll test (frame timing budget)
 - [ ] Visual snapshots of the excerpt states, before/after, unified,
       split, and collapsed files

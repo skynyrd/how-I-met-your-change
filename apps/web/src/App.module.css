@@ -1,0 +1,23 @@
+.loading {
+  max-width: 64rem;
+  margin: var(--s-9) auto;
+  padding: 0 var(--s-6);
+  font-style: italic;
+  color: var(--ink-2);
+}
+
+.message {
+  max-width: 40rem;
+  margin: var(--s-9) auto;
+  padding: 0 var(--s-6);
+}
+
+.message h1 {
+  font-size: var(--text-xl);
+  font-weight: 500;
+}
+
+.message p {
+  margin-top: var(--s-3);
+  color: var(--ink-2);
+}

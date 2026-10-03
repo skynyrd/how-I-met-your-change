@@ -17,7 +17,13 @@ Requirements: Node ≥ 22, pnpm 10, git.
 ```sh
 pnpm install
 pnpm check        # typecheck, lint, dependency rules, tests
+pnpm dev:web      # the reader, with the hand-written reference stories
+pnpm e2e          # Playwright + axe against fixture mode
 ```
+
+`pnpm e2e` needs Playwright's Chromium (`pnpm --filter @himyc/web exec
+playwright install chromium`), or set `CHROMIUM` to a browser binary you
+already have.
 
 ## How models are run
 

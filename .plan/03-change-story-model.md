@@ -409,17 +409,22 @@ deterministically.
 - [ ] Pick 3 real, permissively licensed public changes, matching Epic 01's
       reference-story shapes (small fix, cross-layer feature, refactor with
       mechanical noise)
-- [ ] Generate their inventories (by hand-run script, or by Epic 05 once
+      _2026-10-03: fixtures are synthetic changes built in real git repos (`FixtureRepo`); real public changes still to pick_
+- [x] Generate their inventories (by hand-run script, or by Epic 05 once
       available; until then, a minimal unified-diff → inventory script in
       the fixtures package)
+      _Built by Epic 05 `buildInventory` from the fixture repos (`StoryKit`)_
 - [ ] Hand-author a complete `ChangeStory` JSON for each, valid against
       `validateStory`. Use every layout and block type at least once across
       the three
+      _retry-idempotency (cross-layer + mechanical noise) and pagination-fix (small fix) done; the refactor story is still missing_
 - [ ] Add pathological fixtures: binary-only change, rename-only, a
       formatting-only commit (story = "nothing meaningful" path), a 1-line fix
       (scale-down path), and a partial story (`status: 'partial'`, with
       solution missing)
-- [ ] Fixture loader used by `apps/web` fixture mode and by tests
+      _partial story and 1-line fix done; binary-only, rename-only and formatting-only remain_
+- [x] Fixture loader used by `apps/web` fixture mode and by tests
+      _`packages/fixtures/data/*.json` + `FixtureDataSource` (`import.meta.glob`); a test keeps data in sync with the builders_
 
 ## Definition of done
 

@@ -134,8 +134,10 @@ result.
 - [x] Fake runner and recorded-output ("cassette") format shared with
       Epic 06. Record mode via `HIMYC_RECORD=1`
 - [x] Local fixture git repo builder (for Epic 04 tests)
-- [ ] Playwright setup: fixture mode, both themes, a reduced-motion
+- [x] Playwright setup: fixture mode, both themes, a reduced-motion
       project, and axe integration
+      _`apps/web/playwright.config.ts`: desktop + mobile projects, axe in both themes_
+- [ ] A reduced-motion Playwright project
 - [ ] Visual regression baseline workflow (update via label or command;
       stored in repo or as CI artifacts, decide)
 - [ ] Performance harness: inventory on a 20k-line diff, diagram layout,

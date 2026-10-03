@@ -169,54 +169,67 @@ long-form automatically.
 ### Structure & routing
 - [ ] `/s/:storyId` route loads story + diff bundle (API or fixture mode),
       and subscribes to SSE while running
-- [ ] Derive the **step model** from the story:
+      _routes `/s/:id` and `/fixture/:id` exist with `ApiDataSource`/`FixtureDataSource`; the server and SSE are Epic 02 work_
+- [x] Derive the **step model** from the story:
       `chapters[] → steps[] {id, chapterId, blockRef, stageState}`.
       Unit-test it against fixtures
-- [ ] URL ⇄ position sync (`#c3/step2`), with scroll restoration on load
+      _`story/frames.ts` (`planChapter`), tested in `apps/web/test/frames.test.ts`_
+- [x] URL ⇄ position sync (`#c3/step2`), with scroll restoration on load
       and back/forward
+      _Chapter granularity (`#c-C3`), restored on load_
+- [ ] Step-level URL sync (`#c-C3/2`)
 - [ ] Local persistence of read state and last position per story
 
 ### Layout
-- [ ] Three-column wide layout (rail / reading + sidenotes / stage), with
+- [x] Three-column wide layout (rail / reading + sidenotes / stage), with
       responsive collapse to single-column long-form under 1024 px
-- [ ] Chapter rail with read/current/unread states, hover titles, and
+      _Collapses below 1100 px_
+- [x] Chapter rail with read/current/unread states, hover titles, and
       click to jump
-- [ ] Sticky stage container with internal scroll and transitions between
+- [x] Sticky stage container with internal scroll and transitions between
       stage states (excerpt → excerpt, excerpt → diagram, etc.)
-- [ ] Step detection via `IntersectionObserver` and a reading line; no
+- [x] Step detection via `IntersectionObserver` and a reading line; no
       scroll hijacking
+      _`useActiveStep` (reading line at ~40%)_
 
 ### Chapters
-- [ ] Title card (headline, meta, story-vs-other summary line, begin
+- [x] Title card (headline, meta, story-vs-other summary line, begin
       affordance)
-- [ ] Problem chapter, including the perspective label and the
+- [x] Problem chapter, including the perspective label and the
       undocumented-evidence framing
-- [ ] Solution chapter, with the before → after diagram slot (Epic 10)
-- [ ] Concept chapter template: kicker, title, thesis, body blocks, why,
+      _Ends with "Who it affected" (with its evidence marker)_
+- [x] Solution chapter, with the before → after diagram slot (Epic 10)
+- [x] Concept chapter template: kicker, title, thesis, body blocks, why,
       supporting changes (collapsible list of refs with one-line
       summaries), bridge, question slot (Epic 12)
-- [ ] Synthesis chapter: flow diagram slot, summary, 7 answers, optional
+      _The question slot waits on Epic 12_
+- [x] Synthesis chapter: flow diagram slot, summary, 7 answers, optional
       "check yourself" toggle
-- [ ] Other Changes appendix: ledger, row expansion → file list → inline
+- [x] Other Changes appendix: ledger, row expansion → file list → inline
       diff (Epic 11 `<DiffView>`), and a "why it's here" reason per row
 - [ ] Empty and scale-down states (no meaningful changes; single concept)
 
 ### Scenes
-- [ ] `prose-then-excerpt`
-- [ ] `diagram-then-excerpt`
-- [ ] `code-stage` (expanded stage with line-anchored annotations)
-- [ ] `before-after-code`
-- [ ] `ref-tour` (file breadcrumb, cross-file transitions)
-- [ ] `diagram-only`
+- [x] `prose-then-excerpt`
+- [x] `diagram-then-excerpt`
+      _Diagram blocks take the stage via the generic flow planner_
+- [x] `code-stage` (expanded stage with line-anchored annotations)
+- [x] `before-after-code`
+- [x] `ref-tour` (file breadcrumb, cross-file transitions)
+      _Per-block ref frames; the file breadcrumb is not built yet_
+- [x] `diagram-only`
+      _Generic flow planner_
 
 ### Inline behaviors
-- [ ] RichText token renderers: `{{ref}}` (hover preview, click focus,
+- [x] RichText token renderers: `{{ref}}` (hover preview, click focus,
       mod-click → Diff), `{{concept}}` (link to chapter), `{{claim}}`
       (evidence marker → sidenote)
-- [ ] Evidence sidenotes (observed: quote + source link; inferred:
+- [x] Evidence sidenotes (observed: quote + source link; inferred:
       reasoning + ref; uncertain: dotted underline)
+      _Rendered below the paragraph_
 - [ ] Bridges ("You now know … / Next …") at chapter ends; "Previously …"
       recap line at chapter starts (from the previous bridge)
+      _"learned" and "next" lines done; the "Previously …" recap is not_
 
 ### Progressive generation UX
 - [ ] Running state: `ProgressNarration` at the top (stages as sentences),
@@ -226,9 +239,10 @@ long-form automatically.
       error copy from Epic 15
 
 ### Context files & export readiness
-- [ ] Render refs to context files (`X` IDs) as "unchanged context"
+- [x] Render refs to context files (`X` IDs) as "unchanged context"
       excerpts (a distinct, quieter treatment; not in Diff mode's changed
       list)
+      _Labelled "unchanged"; no Diff link_
 - [ ] Verify every story component works through `FixtureDataSource` and
       with precomputed tokens/layouts (Epic 16 reader)
 - [ ] An "Export" entry point in the story header (Epic 16)
@@ -240,11 +254,13 @@ long-form automatically.
       reachable by Tab, with visible focus
 
 ### Tests (with Epic 14)
-- [ ] Component tests for step derivation and each scene with fixtures
-- [ ] Playwright: navigate a fixture story end to end with the keyboard
+- [x] Component tests for step derivation and each scene with fixtures
+- [x] Playwright: navigate a fixture story end to end with the keyboard
       only. Deep link reload. Story → Diff → Story keeps position
+      _`apps/web/e2e/story.spec.ts`: keyboard, deep link, Story → Diff → Story. Keeping the exact position across the switch is still open_
 - [ ] Visual snapshots for each scene, light and dark
-- [ ] axe accessibility checks on the story page
+- [x] axe accessibility checks on the story page
+      _`apps/web/e2e/a11y.spec.ts`: home, both stories, diff; light and dark_
 
 ## Definition of done
 

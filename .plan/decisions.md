@@ -122,3 +122,7 @@ and must be frugal (Epic 14 D14.6).
 | 2026-10-03 | impl | `models → schema` allowed (errors + JSON Schema helpers only); `qa → inventory` allowed; test files exempt from dependency rules (must still declare deps) | Shared error type; integration tests wire real packages |
 | 2026-10-03 | Q3.1 | No API key → Claude Code CLI runner is the only live runner | API runner kept, fixture-tested |
 | 2026-10-03 | Q8 | Deterministic retrieval + bounded read-only agentic investigation | Validated by evals; toggleable |
+| 2026-10-03 | impl | Web: Vite + React 19 + CSS Modules, no component library; Shiki (custom themes) and ELK.js with our own SVG renderer | Keeps the editorial look of Epic 08 and avoids default UI kits |
+| 2026-10-03 | impl | The sticky stage is driven by a precomputed **frame plan** per chapter (`story/frames.ts`); each layout maps blocks to frames | Testable without a browser; stage changes only when the frame changes |
+| 2026-10-03 | impl | `--ink-3` raised to ≥ 4.5:1 on paper and diff rows (day `#68635a`, night `#9a9488`); the diff highlight replaces the add/del wash instead of stacking on it | axe found tertiary text at 2.7:1; contrast is now enforced by the e2e suite |
+| 2026-10-03 | impl | Playwright e2e in `apps/web/e2e` (desktop + mobile projects, axe in both themes) runs as a separate Ubuntu CI job | Fixture mode needs no server or model |

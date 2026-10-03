@@ -1,0 +1,217 @@
+.figure {
+  margin: 0;
+  font-family: var(--font-sans);
+}
+
+.title {
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin-bottom: var(--s-3);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.placeholder {
+  width: 100%;
+}
+
+.caption {
+  margin-top: var(--s-4);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.95rem;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+/* ── nodes ─────────────────────────────────────────────── */
+.node {
+  transition:
+    transform var(--dur-4) var(--ease-in-out),
+    opacity var(--dur-3) var(--ease-out);
+  opacity: 0;
+}
+
+.node[data-visible] {
+  opacity: 1;
+}
+
+.box {
+  fill: var(--paper);
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.node[data-role="external"] .box {
+  stroke-dasharray: 3 3;
+}
+
+.node[data-role="data"] .box {
+  stroke: var(--ink-2);
+}
+
+.node[data-role="actor"] .box {
+  stroke: none;
+}
+
+.node[data-status="added"] .box {
+  stroke: var(--mark);
+  stroke-width: 1.4;
+}
+
+.node[data-status="removed"] .box {
+  stroke-dasharray: 2 3;
+  opacity: 0.6;
+}
+
+.node[data-status="failing"] .box {
+  stroke: var(--mark);
+}
+
+.tick {
+  fill: var(--mark);
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 500;
+  fill: var(--ink);
+  letter-spacing: 0.005em;
+}
+
+.node[data-status="added"] .label {
+  fill: var(--mark-ink);
+}
+
+.node[data-status="removed"] .label {
+  fill: var(--before);
+  text-decoration: line-through;
+}
+
+.node[data-role="actor"] .label {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.sublabel {
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+
+.node[data-clickable] {
+  cursor: pointer;
+}
+
+.node[data-clickable]:hover .box,
+.node[data-clickable]:focus-visible .box {
+  fill: var(--mark-wash);
+}
+
+.node:focus-visible {
+  outline: none;
+}
+
+/* ── edges ─────────────────────────────────────────────── */
+.edges {
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+
+.edges[data-visible] {
+  opacity: 1;
+}
+
+.edge path {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1;
+}
+
+.edge[data-style="async"] path {
+  stroke-dasharray: 5 4;
+}
+
+.edge[data-style="data"] path {
+  stroke-dasharray: 1.5 3;
+}
+
+.edge[data-status="added"] path,
+.edge[data-status="changed"] path {
+  stroke: var(--mark);
+}
+
+.edge[data-status="failing"] path {
+  stroke: var(--mark);
+  stroke-dasharray: 4 3;
+}
+
+.edge[data-status="removed"] path {
+  stroke: var(--ink-3);
+  stroke-dasharray: 2 3;
+}
+
+.arrow {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1.3;
+}
+
+.arrow-mark {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 1.3;
+}
+
+.edge-label {
+  font-size: 12px;
+  fill: var(--ink-2);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.edge[data-status="failing"] .edge-label,
+.edge[data-status="added"] .edge-label {
+  fill: var(--mark-ink);
+}
+
+/* ── before / after switch ─────────────────────────────── */
+.switch {
+  display: flex;
+  justify-content: center;
+  gap: var(--s-5);
+  margin-bottom: var(--s-4);
+}
+
+.switch-item {
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding-bottom: 2px;
+  border-bottom: 1px solid transparent;
+  transition:
+    color var(--dur-1),
+    border-color var(--dur-1);
+}
+
+.switch-item[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--mark);
+}
+
+.switch-item:hover {
+  color: var(--ink);
+}
