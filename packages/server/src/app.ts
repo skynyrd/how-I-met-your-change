@@ -1,0 +1,151 @@
+// HTTP API (Epic 02 routes). Bound to 127.0.0.1; every /api call needs the launch token.
+import {
+  CreateStoryRequest,
+  type JobEvent,
+  type LibraryItem,
+  type StoryPending,
+} from "@himyc/schema";
+import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
+import { z } from "zod";
+import type { Engine } from "./engine";
+import type { JobRunner } from "./jobs";
+import { guard, securityHeaders } from "./security";
+import { serveWeb } from "./static";
+
+export interface AppOptions {
+  engine: Engine;
+  jobs: JobRunner;
+  token: string;
+  port: () => number;
+  webRoot?: string;
+  allowedOrigins?: string[];
+}
+
+/** Story ids are 16 hex characters; anything else never reaches the file system. */
+const STORY_ID = /^[0-9a-f]{16}$/;
+const JOB_ID = /^[0-9a-f-]{36}$/;
+
+const error = (code: string, message: string, hint?: string) => ({
+  code,
+  message,
+  ...(hint ? { hint } : {}),
+});
+
+export function createApp(opts: AppOptions) {
+  const { engine, jobs } = opts;
+  const app = new Hono();
+  app.use("*", securityHeaders);
+  app.use(
+    "*",
+    guard({
+      token: opts.token,
+      port: opts.port,
+      ...(opts.allowedOrigins ? { allowedOrigins: opts.allowedOrigins } : {}),
+    }),
+  );
+
+  app.get("/api/health", (c) => c.json({ ok: true }));
+
+  app.get("/api/providers", async (c) => {
+    const r = engine.runner;
+    return c.json([{ ...r.info, status: await r.status() }]);
+  });
+
+  app.get("/api/stories", (c) => c.json(engine.store.listStories() satisfies LibraryItem[]));
+
+  app.get("/api/stories/:id", (c) => {
+    const id = c.req.param("id");
+    if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
+    const saved = engine.store.loadStory(id);
+    const running = jobs.forStory(id);
+    if (running)
+      return c.json({ status: "running", jobId: running.id } satisfies StoryPending, 202);
+    if (saved) return c.json(saved);
+    return c.json(error("NOT_FOUND", "No such story"), 404);
+  });
+
+  app.delete("/api/stories/:id", (c) => {
+    const id = c.req.param("id");
+    if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
+    engine.store.deleteStory(id);
+    return c.body(null, 204);
+  });
+
+  app.post("/api/stories", async (c) => {
+    const body = CreateStoryRequest.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(error("INPUT_INVALID", "Expected {input: string}"), 400);
+    const job = jobs.start(body.data);
+    return c.json({ jobId: job.id }, 202);
+  });
+
+  app.get("/api/jobs", (c) => c.json(jobs.list()));
+
+  app.get("/api/jobs/:id", (c) => {
+    const job = JOB_ID.test(c.req.param("id")) ? jobs.get(c.req.param("id")) : undefined;
+    if (!job) return c.json(error("NOT_FOUND", "No such job"), 404);
+    return c.json({
+      id: job.id,
+      input: job.input,
+      status: job.status,
+      storyId: job.storyId,
+      createdAt: job.createdAt,
+      events: job.events,
+    });
+  });
+
+  app.post("/api/jobs/:id/consent", async (c) => {
+    const body = z.object({ accept: z.boolean() }).safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(error("INPUT_INVALID", "Expected {accept: boolean}"), 400);
+    if (!jobs.consent(c.req.param("id"), body.data.accept))
+      return c.json(error("CONFLICT", "This job isn't waiting for consent"), 409);
+    return c.body(null, 204);
+  });
+
+  app.post("/api/jobs/:id/cancel", (c) =>
+    jobs.cancel(c.req.param("id"))
+      ? c.body(null, 204)
+      : c.json(error("CONFLICT", "This job isn't running"), 409),
+  );
+
+  /** Server-sent events: past events first, then live ones, until done or error. */
+  app.get("/api/jobs/:id/events", (c) => {
+    const id = c.req.param("id");
+    const job = JOB_ID.test(id) ? jobs.get(id) : undefined;
+    if (!job) return c.json(error("NOT_FOUND", "No such job"), 404);
+    return streamSSE(c, async (stream) => {
+      const queue: JobEvent[] = [];
+      let wake: (() => void) | null = null;
+      const unsubscribe = jobs.subscribe(id, (e) => {
+        queue.push(e);
+        wake?.();
+      });
+      stream.onAbort(() => {
+        unsubscribe();
+        wake?.();
+      });
+      let n = 0;
+      try {
+        while (!stream.aborted) {
+          while (queue.length) {
+            const e = queue.shift()!;
+            await stream.writeSSE({ event: e.type, data: JSON.stringify(e), id: String(n++) });
+            if (e.type === "done" || e.type === "error") return;
+          }
+          await new Promise<void>((r) => {
+            wake = r;
+            setTimeout(r, 15_000); // keep-alive tick
+          });
+          wake = null;
+          if (!queue.length && !stream.aborted) await stream.write(": keep-alive\n\n");
+        }
+      } finally {
+        unsubscribe();
+      }
+    });
+  });
+
+  app.all("/api/*", (c) => c.json(error("NOT_FOUND", "No such endpoint"), 404));
+  app.use("*", serveWeb(opts.webRoot));
+  return app;
+}

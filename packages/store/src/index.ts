@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, posix, win32 } from "node:path";
-import { ChangeStory, DiffBundle } from "@himyc/schema";
+import { ChangeStory, DiffBundle, describeSource } from "@himyc/schema";
 
 /** Platform data directory (XDG / macOS / Windows), overridable via HIMYC_DATA_DIR. */
 export function dataDir(
@@ -71,8 +71,12 @@ export class Store {
     };
   }
 
+  storyDir(id: string): string {
+    return join(this.root, "stories", id);
+  }
+
   saveStory(story: ChangeStory, bundle: DiffBundle): string {
-    const dir = join(this.root, "stories", story.id);
+    const dir = this.storyDir(story.id);
     writeJson(join(dir, "story.json"), story);
     writeJson(join(dir, "bundle.json"), bundle);
     return dir;
@@ -102,7 +106,7 @@ export class Store {
           ? {
               id,
               title: s.headline,
-              source: JSON.stringify(s.source),
+              source: describeSource(s.source),
               generatedAt: s.provenance.generatedAt,
               status: s.status,
             }

@@ -25,20 +25,21 @@
 
 | Area | State |
 |---|---|
-| 02 Foundation | Workspace, TS 7, Biome, Vitest, dependency rules, CI (3 OSes + Playwright e2e), AGENTS.md, minimal store, CLI (`himyc <input>`, `doctor`, `ls`), web shell (Vite + React, fixture mode) ✅ — local HTTP server not started |
+| 02 Foundation | Workspace, TS 7, Biome, Vitest, dependency rules, CI (3 OSes + Playwright e2e), AGENTS.md, minimal store, CLI (`himyc <input>` opens the reader, `open`, `doctor`, `ls`), engine server (Hono, jobs, SSE, consent, static reader), web shell ✅ — device flow, export, settings, rerun routes pending |
 | 03 Schema | Schemas, ids, RichText, ref resolution, validators, portable JSON Schema, 2 hand-written reference stories + a partial variant ✅ — refactor story and pathological fixtures pending |
 | 04 Sources | Input parsing, local git, GitHub (API + cached blobless clone), device-flow client ✅ — `himyc login` + keychain storage pending |
 | 05 Inventory | Diff parser, signals, units (hunk-level), packer ✅ — tree-sitter units and deterministic retrieval (layer B) pending |
 | 06 Models | Runtime, router, validate/repair, ToolExecutor, MCP tool server, Claude Code runner ✅ — **live spike on the owner's machine pending**; API runner pending |
 | 07 Pipeline | Compact plan, all stages, prompts v1, checks, assembly, cache, events ✅ — evals (Epic 14) needed to tune |
 | 08 Design language | Tokens (day/night, AA contrast), fonts, Shiki themes, primitives, `/specimen` ✅ — icon set, sidenotes, review checklist pending |
-| 09 Story experience | Scrollytelling with rail, sticky stage, frame plan per chapter, all chapters, evidence notes, check-yourself, Other Changes ledger, keyboard, mobile single column ✅ — live generation UX, read-state persistence, `?` overlay pending |
+| 09 Story experience | Scrollytelling with rail, sticky stage, frame plan per chapter, all chapters, evidence notes, check-yourself, Other Changes ledger, keyboard, mobile single column, generation progress + consent in the browser ✅ — progressive chapters, read-state persistence, `?` overlay pending |
 | 10 Diagrams | ELK layout + own SVG renderer, before → after morph, text alternatives ✅ — sequence/timeline, worker, hover notes pending |
 | 11 Code & diff | Code exhibits (emphasis, dim, annotations, before/after), Diff mode (tier tree, filters, concept labels, `#ref=` highlight) ✅ — split view, context expansion, virtualization pending |
-| 14 Quality | Unit/integration tests (134), Playwright e2e + axe (23 tests) ✅ — evals and visual snapshots pending |
+| 13 Security | Consent + egress preview, runner isolation, local server hardening (loopback, token, Host/Origin, CSP) ✅ — keychain secrets, fuzzing, redaction utility pending |
+| 14 Quality | Unit/integration tests (145), Playwright e2e + axe (27 tests, incl. the real engine with a fake `claude`) ✅ — evals and visual snapshots pending |
 | 12, 15, 16 | Not started |
 
-Try it (Claude Code installed and logged in): `pnpm install && pnpm himyc doctor && pnpm himyc <PR URL | path | rev>`.
+Try it (Claude Code installed and logged in): `pnpm install && pnpm build:web && pnpm himyc doctor && pnpm himyc <PR URL | path | rev>` — the story opens in your browser.
 Read the reference stories: `pnpm dev:web`, then open `/fixture/retry-idempotency`. E2E: `pnpm e2e` (set `CHROMIUM` to use a preinstalled browser).
 
 ## Reading order

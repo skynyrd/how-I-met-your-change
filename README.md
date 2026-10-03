@@ -17,11 +17,16 @@ Requirements: Node ≥ 22, pnpm 10, git.
 ```sh
 pnpm install
 pnpm check        # typecheck, lint, dependency rules, tests
-pnpm dev:web      # the reader, with the hand-written reference stories
-pnpm e2e          # Playwright + axe against fixture mode
+pnpm build:web    # build the reader that `himyc` serves
+pnpm himyc <PR URL | path | rev>   # tell a story; it opens in your browser
+pnpm himyc open   # your library of stories
+pnpm e2e          # Playwright + axe (fixture mode and the real engine)
 ```
 
-`pnpm e2e` needs Playwright's Chromium (`pnpm --filter @himyc/web exec
+Working on the UI: run `pnpm himyc open --dev --port 5174` and `pnpm dev:web`
+side by side, then open the link `himyc` prints (Vite proxies `/api`).
+
+`pnpm e2e` needs `pnpm build:web` and Playwright's Chromium (`pnpm --filter @himyc/web exec
 playwright install chromium`), or set `CHROMIUM` to a browser binary you
 already have.
 

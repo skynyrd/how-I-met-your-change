@@ -1,4 +1,11 @@
-import { ChangeStory, DiffBundle } from "@himyc/schema";
+import {
+  type ApiError,
+  ChangeStory,
+  type CreateStoryRequest,
+  DiffBundle,
+  JobEvent,
+  type LibraryItem,
+} from "@himyc/schema";
 
 export interface StoryPayload {
   story: ChangeStory;
@@ -19,7 +26,17 @@ export interface StoryListItem {
  */
 export interface DataSource {
   list(): Promise<StoryListItem[]>;
-  get(id: string): Promise<StoryPayload>;
+  /** A story, or the job still generating it. */
+  get(id: string): Promise<StoryPayload | { pendingJob: string }>;
+}
+
+export class ApiRequestError extends Error {
+  constructor(
+    readonly status: number,
+    readonly error: ApiError,
+  ) {
+    super(error.message);
+  }
 }
 
 const fixtureFiles = import.meta.glob<{ default: unknown }>(
@@ -58,37 +75,111 @@ export class ApiDataSource implements DataSource {
     private readonly token = readToken(),
   ) {}
 
-  private async json<T>(path: string): Promise<T> {
+  /** True when this page was opened by `himyc` (it carries the launch token). */
+  get connected(): boolean {
+    return !!this.token;
+  }
+
+  private async request(path: string, init: RequestInit = {}): Promise<Response> {
     const res = await fetch(`${this.base}${path}`, {
-      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+      ...init,
+      headers: {
+        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+      },
     });
-    if (!res.ok) throw new Error(`${res.status} ${await res.text().catch(() => "")}`);
-    return (await res.json()) as T;
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as ApiError | null;
+      throw new ApiRequestError(res.status, body ?? { code: "HTTP", message: `${res.status}` });
+    }
+    return res;
   }
 
   async list(): Promise<StoryListItem[]> {
-    const items = await this.json<{ id: string; title: string; source: string }[]>("/api/stories");
+    if (!this.token) return [];
+    const items = (await (await this.request("/api/stories")).json()) as LibraryItem[];
     return items.map((s) => ({ id: s.id, title: s.title, subtitle: s.source, kind: "story" }));
   }
 
-  async get(id: string): Promise<StoryPayload> {
-    const raw = await this.json<{ story: unknown; bundle: unknown }>(
-      `/api/stories/${encodeURIComponent(id)}`,
-    );
+  async get(id: string): Promise<StoryPayload | { pendingJob: string }> {
+    if (!this.token)
+      throw new ApiRequestError(401, {
+        code: "NO_TOKEN",
+        message: "Open stories through the link himyc prints.",
+        hint: "Run `himyc open` to get a fresh link to your library.",
+      });
+    const res = await this.request(`/api/stories/${encodeURIComponent(id)}`);
+    const raw = (await res.json()) as { story?: unknown; bundle?: unknown; jobId?: string };
+    if (res.status === 202 && raw.jobId) return { pendingJob: raw.jobId };
     return { story: ChangeStory.parse(raw.story), bundle: DiffBundle.parse(raw.bundle) };
+  }
+
+  async create(req: CreateStoryRequest): Promise<string> {
+    const res = await this.request("/api/stories", { method: "POST", body: JSON.stringify(req) });
+    return ((await res.json()) as { jobId: string }).jobId;
+  }
+
+  async consent(jobId: string, accept: boolean): Promise<void> {
+    await this.request(`/api/jobs/${jobId}/consent`, {
+      method: "POST",
+      body: JSON.stringify({ accept }),
+    });
+  }
+
+  async cancel(jobId: string): Promise<void> {
+    await this.request(`/api/jobs/${jobId}/cancel`, { method: "POST" });
+  }
+
+  /**
+   * Follows a job's server-sent events. Uses fetch (not EventSource) so the
+   * token travels in a header, never in a URL.
+   */
+  async follow(jobId: string, onEvent: (e: JobEvent) => void, signal: AbortSignal): Promise<void> {
+    const res = await fetch(`${this.base}/api/jobs/${jobId}/events`, {
+      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+      signal,
+    });
+    if (!res.ok || !res.body)
+      throw new ApiRequestError(res.status, {
+        code: "HTTP",
+        message: "The job could not be followed.",
+      });
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      buf += value;
+      let i = buf.indexOf("\n\n");
+      while (i !== -1) {
+        const data = buf
+          .slice(0, i)
+          .split("\n")
+          .filter((l) => l.startsWith("data:"))
+          .map((l) => l.slice(5).trim())
+          .join("\n");
+        buf = buf.slice(i + 2);
+        if (data) {
+          const parsed = JobEvent.safeParse(JSON.parse(data));
+          if (parsed.success) onEvent(parsed.data);
+        }
+        i = buf.indexOf("\n\n");
+      }
+    }
   }
 }
 
 function readToken(): string | undefined {
   const m = /token=([\w-]+)/.exec(globalThis.location?.hash ?? "");
-  if (m) {
-    sessionStorage.setItem("himyc-token", m[1]!);
-    history.replaceState(null, "", location.pathname + location.search);
-    return m[1];
-  }
   try {
+    if (m) {
+      // keep it for reloads of this tab only; drop it from the address bar
+      sessionStorage.setItem("himyc-token", m[1]!);
+      history.replaceState(null, "", location.pathname + location.search);
+      return m[1];
+    }
     return sessionStorage.getItem("himyc-token") ?? undefined;
   } catch {
-    return undefined;
+    return m?.[1];
   }
 }

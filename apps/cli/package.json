@@ -13,6 +13,7 @@
     "@himyc/inventory": "workspace:*",
     "@himyc/models": "workspace:*",
     "@himyc/pipeline": "workspace:*",
+    "@himyc/server": "workspace:*",
     "@himyc/store": "workspace:*"
   },
   "devDependencies": {

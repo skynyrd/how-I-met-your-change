@@ -167,9 +167,9 @@ long-form automatically.
 ## TODO
 
 ### Structure & routing
-- [ ] `/s/:storyId` route loads story + diff bundle (API or fixture mode),
+- [x] `/s/:storyId` route loads story + diff bundle (API or fixture mode),
       and subscribes to SSE while running
-      _routes `/s/:id` and `/fixture/:id` exist with `ApiDataSource`/`FixtureDataSource`; the server and SSE are Epic 02 work_
+      _`/s/:id` shows `RunningStory` while the engine answers 202, then the story; `/run/:jobId` for stories started in the browser_
 - [x] Derive the **step model** from the story:
       `chapters[] → steps[] {id, chapterId, blockRef, stageState}`.
       Unit-test it against fixtures
@@ -235,6 +235,7 @@ long-form automatically.
 - [ ] Running state: `ProgressNarration` at the top (stages as sentences),
       chapters appearing as they are delivered, and placeholders using
       known titles
+      _stage sentences, tool reads, the headline and chapter titles as placeholders once known; chapters don't render until the story is complete_
 - [ ] Partial/failed states: per-chapter fallbacks and warnings, using the
       error copy from Epic 15
 

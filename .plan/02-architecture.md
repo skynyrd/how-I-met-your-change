@@ -272,9 +272,12 @@ reuses the analysis stages.
 - [ ] Flags: `--profile`, `--port`, `--no-open`, `--json` (print the story
       JSON and exit, which is also useful for evals), `--rerun-from <stage>`,
       `--verbose`
-- [ ] Start the engine server on `127.0.0.1` with a random free port, generate
+      _`--port`, `--no-open`, `--json`, `--out`, `--model`, `--yes` done; `--profile`, `--rerun-from`, `--verbose` remain_
+- [x] Start the engine server on `127.0.0.1` with a random free port, generate
       a per-launch token, and open `http://127.0.0.1:<port>/#token=…`
-- [ ] Clean shutdown: kill child processes (model CLIs) on SIGINT
+      _`himyc <input>` (interactive terminals) and `himyc open`; `HIMYC_SERVER_TOKEN` fixes the token for browser tests_
+- [x] Clean shutdown: kill child processes (model CLIs) on SIGINT
+      _Ctrl-C cancels the job (the runner kills `claude`) and closes the server; a second Ctrl-C exits at once_
 - [x] `himyc doctor`: checks node, git, GitHub connection (and app
       installation coverage), Claude Code install + `auth status`, and
       Anthropic API key presence (uses Epic 06 detection)
@@ -282,14 +285,19 @@ reuses the analysis stages.
 ### Engine server (`packages/server`)
 - [ ] Hono app with the routes above. Request/response DTOs come from
       `packages/schema`
-- [ ] Token auth middleware, plus Host/Origin validation (Epic 13 spec)
-- [ ] Job runner: one analysis job per story, cancellable, with progress
+      _stories (list/get/delete/create), jobs (get/events/consent/cancel), providers, health. Device flow, export, preflight, questions, settings and rerun are still to do_
+- [x] Token auth middleware, plus Host/Origin validation (Epic 13 spec)
+- [x] Job runner: one analysis job per story, cancellable, with progress
       events. Jobs are in-memory, and results are persisted via the store
-- [ ] SSE endpoint with event types: `stage:start`, `stage:progress`,
+      _`JobRunner`: in-memory jobs, consent pause, replayable events_
+- [x] SSE endpoint with event types: `stage:start`, `stage:progress`,
       `stage:done`, `story:partial`, `warning`, `error`, `done`
-- [ ] Serve the built `apps/web` assets in production mode. Dev mode proxies
+      _Event types follow `JobEvent` (`source`, `consent`, `story-id`, `stage`, `tool`, `partial`, `warning`, `done`, `error`)_
+- [x] Serve the built `apps/web` assets in production mode. Dev mode proxies
       to Vite
+      _Dev mode is the other way round: Vite proxies `/api` to `himyc open --dev --port 5174`_
 - [ ] Error mapping (typed errors → HTTP status + `{code, message, hint}`)
+      _engine errors reach the UI as `{code, message, hint}` over SSE; HTTP statuses cover validation/404/409 only_
 
 ### Store (`packages/store`)
 - [x] Resolve the platform data dir (XDG / macOS / Windows)
@@ -302,16 +310,19 @@ reuses the analysis stages.
 - [ ] `himyc cache ls|clear` commands
 
 ### Web app shell (`apps/web`) — structure only; visuals are in Epics 08–12
-- [ ] Vite + React app with routing: `/` (input/library),
+- [x] Vite + React app with routing: `/` (input/library),
       `/s/:storyId` (story), `/s/:storyId/diff` (diff),
       `/settings`
-- [ ] API client generated or typed from `packages/schema` DTOs. SSE hook
-- [ ] **`DataSource` abstraction** (`ApiDataSource`, `FixtureDataSource`,
+      _`/`, `/s/:id`, `/s/:id/diff`, `/run/:jobId`, `/fixture/:id`, `/specimen`; `/settings` not yet_
+- [x] API client generated or typed from `packages/schema` DTOs. SSE hook
+      _`ApiDataSource` typed from `@himyc/schema` DTOs; SSE via fetch streaming_
+- [x] **`DataSource` abstraction** (`ApiDataSource`, `FixtureDataSource`,
       and later `StaticDataSource` for exports, Epic 16). Components never
       call `fetch` directly
-- [ ] **Fixture mode**: `?fixture=<name>` loads a story and diff bundle from
+- [x] **Fixture mode**: `?fixture=<name>` loads a story and diff bundle from
       `packages/fixtures` with no server. This is required by Epics 09–11
       so they can start before the pipeline exists
+      _`/fixture/:id` instead of `?fixture=`_
 - [ ] Global state: current story, current chapter or concept, story/diff
       mode, question threads (a small store such as Zustand or React context.
       No heavy framework)

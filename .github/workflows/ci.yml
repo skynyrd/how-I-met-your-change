@@ -40,6 +40,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @himyc/web exec playwright install --with-deps chromium
+      - run: git config --global user.email ci@example.com && git config --global user.name CI
+      - run: pnpm build:web
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // A fake `claude` that answers ANY pipeline stage with minimal valid JSON by
-// parsing the prompt (labelled diff format). Used for CLI end-to-end tests.
+// parsing the prompt (labelled diff format). Used by CLI, server and browser
+// end-to-end tests (`SMART_FAKE_CLAUDE`).
 import { appendFileSync, readFileSync } from "node:fs";
 
 const args = process.argv.slice(2);
@@ -15,6 +16,9 @@ if (args[0] === "auth") {
 }
 let prompt = "";
 for await (const c of process.stdin) prompt += c;
+// slow down on purpose to observe progress UIs
+if (process.env.HIMYC_FAKE_DELAY_MS)
+  await new Promise((r) => setTimeout(r, Number(process.env.HIMYC_FAKE_DELAY_MS)));
 const flag = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
 if (process.env.HIMYC_FAKE_LOG)
   appendFileSync(process.env.HIMYC_FAKE_LOG, `${prompt.split("\n")[0]}\n`);

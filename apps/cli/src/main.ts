@@ -3,51 +3,46 @@
  * himyc — How I Met Your Change (Epic 02 CLI).
  *
  *   himyc <PR / commit URL | local path, revision or range>
+ *   himyc open
  *   himyc doctor
  *   himyc ls
  */
+import { spawn } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { buildInventory, isHardMechanical } from "@himyc/inventory";
-import { ClaudeCodeRunner, DEFAULT_PROFILES, ModelRouter, type Profile } from "@himyc/models";
-import { analyzeChange, DEFAULT_INVESTIGATION, type PipelineEvent } from "@himyc/pipeline";
-import {
-  type ChangeStory,
-  describeSource,
-  EngineError,
-  isEngineError,
-  type SourceRef,
-} from "@himyc/schema";
-import {
-  GitHubSource,
-  GitRunner,
-  INPUT_EXAMPLES,
-  LocalGitSource,
-  parseInput,
-  type RawChange,
-  TokenChain,
-} from "@himyc/sources";
+import { ClaudeCodeRunner } from "@himyc/models";
+import { describeSource, EngineError, type ErrorCode, isEngineError } from "@himyc/schema";
+import { Engine, type RunningServer, startServer } from "@himyc/server";
+import { GitRunner, INPUT_EXAMPLES, parseInput, TokenChain } from "@himyc/sources";
 import { Store } from "@himyc/store";
-import { renderSummary, StageNarrator } from "./output";
+import { renderPreview, renderSummary, StageNarrator } from "./output";
 
 const HELP = `How I Met Your Change — understand a commit or pull request as a story.
 
 Usage
-  himyc <input> [options]
-  himyc doctor            check git, Claude Code and GitHub access
-  himyc ls                list stories you generated
+  himyc <input> [options]   tell the story of a change and open it in your browser
+  himyc open                open your library of stories in the browser
+  himyc doctor              check git, Claude Code and GitHub access
+  himyc ls                  list stories you generated
 
 Input
   ${INPUT_EXAMPLES.join("\n  ")}
 
 Options
-  --json                  print the story JSON to stdout
+  --json                  print the story JSON to stdout (no browser)
   --out <file>            also write {story, bundle} JSON to a file
   --model <alias|id>      use one model for every stage (e.g. opus, sonnet)
   --no-investigation      don't let the model read the repository beyond the diff
   --yes                   don't ask before sending code to the model provider
   --allow-large           continue even when the change is very large
+  --no-open               don't open the browser; print the reader's address
+  --port <n>              serve the reader on this port (default: a free one)
   -h, --help              show this help
+
+When the terminal isn't interactive (or with --json), himyc prints the story
+and exits instead of serving the reader.
 
 Models run through your own installed Claude Code (your Claude plan).
 See .plan/research/ai-execution.md for details and caveats.
@@ -64,6 +59,9 @@ async function main(argv: string[]): Promise<number> {
       "no-investigation": { type: "boolean" },
       yes: { type: "boolean", short: "y" },
       "allow-large": { type: "boolean" },
+      "no-open": { type: "boolean" },
+      port: { type: "string" },
+      dev: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -72,169 +70,166 @@ async function main(argv: string[]): Promise<number> {
     return positionals.length === 0 && !values.help ? 1 : 0;
   }
   const store = new Store();
+  const port = values.port ? Number(values.port) : undefined;
+  if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536))
+    throw new EngineError("INPUT_INVALID", `Not a port number: ${values.port}`);
   if (positionals[0] === "doctor") return doctor(store);
   if (positionals[0] === "ls") {
     for (const s of store.listStories())
       console.log(`${s.id}  ${s.generatedAt.slice(0, 16)}  ${s.status.padEnd(8)}  ${s.title}`);
     return 0;
   }
-
-  const input = positionals.join(" ");
-  const ref = parseInput(input);
-  const narrator = new StageNarrator(process.stderr);
-
-  narrator.line(`Reading ${describeSource(ref)}`);
-  const raw = await resolve(ref, store, narrator);
-  const inventory = await buildInventory(raw.unifiedDiff, {
-    ...(raw.repoContext.gitattributes ? { gitattributes: raw.repoContext.gitattributes } : {}),
-    readHead: (path, side) => raw.files.read(path, side),
-  });
-  for (const w of raw.warnings) narrator.warn(w.message);
-
-  const runner = new ClaudeCodeRunner();
-  const status = await runner.status();
-  if (!status.available || status.authenticated === false)
-    throw new EngineError(
-      status.available ? "PROVIDER_AUTH_FAILED" : "PROVIDER_NOT_INSTALLED",
-      status.detail,
-      {
-        ...(status.fix ? { hint: status.fix } : {}),
-      },
-    );
-
-  const investigation = { ...DEFAULT_INVESTIGATION, enabled: !values["no-investigation"] };
-  if (
-    !(await consent(
-      store,
-      ref,
-      raw,
-      inventory,
-      runner,
-      status.billingNote,
-      investigation,
-      !!values.yes,
-    ))
-  ) {
-    narrator.line("Cancelled. Nothing was sent.");
-    return 1;
+  const engine = new Engine({ store });
+  if (positionals[0] === "open") {
+    const server = await serveReader(engine, { port, dev: !!values.dev });
+    show(server, "/", !values["no-open"], !!values.dev);
+    process.stderr.write("Press Ctrl-C to stop the reader.\n");
+    await stopOnInterrupt(server);
+    return 0;
   }
 
-  const base = DEFAULT_PROFILES["claude-plan"]!;
-  const profile: Profile = values.model
-    ? { runner: base.runner, default: values.model, roles: {} }
-    : base;
-  const router = new ModelRouter(new Map([[runner.info.id, runner]]), profile);
+  const input = positionals.join(" ");
+  const narrator = new StageNarrator(process.stderr);
+  narrator.line(`Reading ${describeSource(parseInput(input))}`);
+  const prepared = await engine.prepare(input, (phase, detail) => narrator.progress(phase, detail));
+  for (const w of prepared.raw.warnings) narrator.warn(w.message);
+  const status = await engine.checkRunner();
+
+  const investigation = !values["no-investigation"];
+  if (!engine.hasConsent(prepared)) {
+    process.stderr.write(renderPreview(engine.preview(prepared, status, investigation)));
+    if (!values.yes && !(await ask("Continue? [y/N] "))) {
+      narrator.line("Cancelled. Nothing was sent.");
+      return 1;
+    }
+    engine.recordConsent(prepared);
+  }
+  const opts = {
+    investigation,
+    allowLarge: !!values["allow-large"],
+    ...(values.model ? { model: values.model } : {}),
+    onEvent: narrator.event.bind(narrator),
+  };
+
+  // Interactive: serve the reader and follow along in the browser.
+  if (!values.json && process.stdout.isTTY) {
+    const server = await serveReader(engine, { port, dev: !!values.dev });
+    const job = server.jobs.startPrepared(prepared, opts, input);
+    const path = `/s/${engine.storyId(prepared, values.model)}`;
+    show(server, path, !values["no-open"], !!values.dev);
+    let stopping = false;
+    const stop = () => {
+      if (stopping) process.exit(130);
+      stopping = true;
+      narrator.line("Stopping…");
+      server.jobs.cancel(job.id);
+    };
+    process.on("SIGINT", stop);
+    await job.done;
+    process.off("SIGINT", stop);
+    const end = job.events.at(-1);
+    if (end?.type === "error") {
+      await server.close();
+      throw new EngineError(end.error.code as ErrorCode, end.error.message, {
+        ...(end.error.hint ? { hint: end.error.hint } : {}),
+      });
+    }
+    narrator.done();
+    const saved = store.loadStory(job.storyId!)!;
+    if (values.out) writeOut(values.out, saved);
+    process.stdout.write(
+      renderSummary(saved.story, store.storyDir(saved.story.id), saved.bundle.inventory),
+    );
+    process.stderr.write(`Reading at ${server.origin}${path} — press Ctrl-C to stop the reader.\n`);
+    await stopOnInterrupt(server);
+    return saved.story.status === "failed" ? 1 : 0;
+  }
+
   const ac = new AbortController();
   process.once("SIGINT", () => {
     narrator.line("Stopping…");
     ac.abort();
   });
-
-  const { story, bundle } = await analyzeChange(
-    {
-      source: raw.source,
-      meta: raw.meta,
-      repoContext: raw.repoContext,
-      inventory,
-      reader: raw.files,
-      warnings: raw.warnings,
-    },
-    {
-      router,
-      investigation,
-      cache: store.stageCache(),
-      signal: ac.signal,
-      allowLarge: !!values["allow-large"],
-      onEvent: (e: PipelineEvent) => narrator.event(e),
-    },
-  );
+  const { story, bundle, dir } = await engine.generate(prepared, { ...opts, signal: ac.signal });
   narrator.done();
-
-  const dir = store.saveStory(story, bundle);
-  if (values.out) {
-    const { writeFileSync } = await import("node:fs");
-    writeFileSync(values.out, JSON.stringify({ story, bundle }, null, 2));
-  }
+  if (values.out) writeOut(values.out, { story, bundle });
   if (values.json) process.stdout.write(`${JSON.stringify(story, null, 2)}\n`);
   else process.stdout.write(renderSummary(story, dir, bundle.inventory));
   return story.status === "failed" ? 1 : 0;
 }
 
-async function resolve(ref: SourceRef, store: Store, narrator: StageNarrator): Promise<RawChange> {
-  const onProgress = (e: { phase: string; detail?: string }) =>
-    narrator.progress(e.phase, e.detail);
-  if (ref.kind === "local-commit" || ref.kind === "local-range")
-    return new LocalGitSource().resolve(ref, { onProgress });
-  return new GitHubSource({ cacheDir: store.reposDir, auth: new TokenChain() }).resolve(ref, {
-    onProgress,
-  });
+function writeOut(file: string, value: unknown) {
+  writeFileSync(file, JSON.stringify(value, null, 2));
 }
 
-/** Egress preview + consent before any code leaves the machine (Epic 13 D13.1). */
-async function consent(
-  store: Store,
-  ref: SourceRef,
-  raw: RawChange,
-  inventory: Awaited<ReturnType<typeof buildInventory>>,
-  runner: ClaudeCodeRunner,
-  billingNote: string | undefined,
-  investigation: typeof DEFAULT_INVESTIGATION,
-  yes: boolean,
-): Promise<boolean> {
-  const repoKey = "repoPath" in ref ? ref.repoPath : `${ref.host}/${ref.owner}/${ref.repo}`;
-  const sent = inventory.units.filter((u) => !isHardMechanical(u));
-  const files = new Set(sent.map((u) => u.fileId));
-  const excluded = inventory.files.length - files.size;
-  const lines = inventory.hunks.filter((h) => files.has(h.fileId)).flatMap((h) => h.lines);
-  const kb = Math.ceil(lines.reduce((a, l) => a + l.text.length + 1, 0) / 1024);
-  const e = runner.info.egress;
-  const preview = [
-    "",
-    `This story will send code to ${e.recipient} through your Claude Code.`,
-    `  Repository     ${repoKey}`,
-    `  Code included  ${files.size} file${files.size === 1 ? "" : "s"} · ~${kb} KB of diff, plus surrounding code`,
-    `  Also included  ${[
-      raw.meta.description ? "the description" : "",
-      `${raw.meta.commits.length} commit message${raw.meta.commits.length === 1 ? "" : "s"}`,
-      raw.meta.linkedIssues.length
-        ? `${raw.meta.linkedIssues.length} linked issue${raw.meta.linkedIssues.length === 1 ? "" : "s"}`
-        : "",
-      raw.repoContext.readme ? "a README excerpt" : "",
-    ]
-      .filter(Boolean)
-      .join(", ")}`,
-    investigation.enabled
-      ? `  Investigation  the model may read up to ${investigation.budget.maxCalls} more files (read-only); they're listed afterwards`
-      : "  Investigation  off (diff only)",
-    ...(excluded
-      ? [
-          `  Never sent     ${excluded} generated/lock/vendored/binary file${excluded === 1 ? "" : "s"}`,
-        ]
-      : []),
-    `  Billing        ${billingNote ?? "Claude Code's configured account"}`,
-    `  Data policy    ${e.policySummary}`,
-    "",
-  ].join("\n");
-  if (store.hasConsent(repoKey, runner.info.id)) return true;
-  process.stderr.write(preview);
-  if (yes) {
-    store.recordConsent(repoKey, runner.info.id);
-    return true;
-  }
+async function ask(question: string): Promise<boolean> {
   if (!process.stdin.isTTY)
     throw new EngineError(
       "INPUT_INVALID",
       "Consent is required before sending code to a model provider",
-      {
-        hint: "Re-run with --yes to accept, or run in an interactive terminal.",
-      },
+      { hint: "Re-run with --yes to accept, or run in an interactive terminal." },
     );
   const rl = createInterface({ input: process.stdin, output: process.stderr });
-  const answer = (await rl.question("Continue? [y/N] ")).trim().toLowerCase();
+  const answer = (await rl.question(question)).trim().toLowerCase();
   rl.close();
-  if (answer !== "y" && answer !== "yes") return false;
-  store.recordConsent(repoKey, runner.info.id);
-  return true;
+  return answer === "y" || answer === "yes";
+}
+
+/** The built reader (apps/web/dist), unless HIMYC_WEB_ROOT points elsewhere. */
+function webRoot(): string | undefined {
+  const root =
+    process.env.HIMYC_WEB_ROOT ?? fileURLToPath(new URL("../../web/dist", import.meta.url));
+  return existsSync(root) ? root : undefined;
+}
+
+const VITE_DEV = "http://localhost:5173";
+
+async function serveReader(engine: Engine, o: { port: number | undefined; dev: boolean }) {
+  const root = webRoot();
+  if (!root && !o.dev)
+    process.stderr.write("The reader isn't built yet — run `pnpm build:web` first.\n");
+  return startServer({
+    engine,
+    ...(o.port ? { port: o.port } : {}),
+    ...(root ? { webRoot: root } : {}),
+    // a fixed token for automated browser tests
+    ...(process.env.HIMYC_SERVER_TOKEN ? { token: process.env.HIMYC_SERVER_TOKEN } : {}),
+    ...(o.dev ? { allowedOrigins: [VITE_DEV] } : {}),
+  });
+}
+
+/** Print the reader's address (with its token) and open the browser. */
+function show(server: RunningServer, path: string, open: boolean, dev: boolean) {
+  const url = dev ? `${VITE_DEV}${path}#token=${server.token}` : server.url(path);
+  process.stderr.write(`\nThe reader: ${url}\n\n`);
+  if (open) openBrowser(url);
+}
+
+function openBrowser(url: string) {
+  const [cmd, args] =
+    process.platform === "darwin"
+      ? ["open", [url]]
+      : process.platform === "win32"
+        ? ["cmd", ["/c", "start", "", url]]
+        : ["xdg-open", [url]];
+  try {
+    const child = spawn(cmd, args as string[], { stdio: "ignore", detached: true });
+    child.on("error", () => {}); // the address is printed anyway
+    child.unref();
+  } catch {}
+}
+
+/** Ctrl-C closes the reader; a second Ctrl-C (or a stuck close) exits at once. */
+function stopOnInterrupt(server: RunningServer): Promise<void> {
+  return new Promise((resolve) => {
+    let stopping = false;
+    process.on("SIGINT", () => {
+      if (stopping) process.exit(130);
+      stopping = true;
+      setTimeout(() => process.exit(0), 2000).unref();
+      server.close().then(resolve);
+    });
+  });
 }
 
 async function doctor(store: Store): Promise<number> {
@@ -274,5 +269,3 @@ main(process.argv.slice(2)).then(
     process.exit(2);
   },
 );
-
-export type { ChangeStory };

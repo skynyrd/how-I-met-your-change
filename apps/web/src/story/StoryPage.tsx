@@ -170,7 +170,7 @@ function TitleCard({ model }: { model: StoryModel }) {
   return (
     <section className={styles.title} id="start" data-chapter="title">
       <p className={styles.dateline}>
-        <span>{describeSource(s.source).split(/[#@ ]/)[0]}</span>
+        <span>{describeSource(s.source, { short: true }).split(/[#@ ]/)[0]}</span>
         <span>{kind}</span>
         {date ? (
           <span>

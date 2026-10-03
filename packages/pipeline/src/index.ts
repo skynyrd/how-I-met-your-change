@@ -13,6 +13,7 @@ export {
   type PipelineEvent,
   type StageCache,
   type StageId,
+  storyIdFor,
 } from "./pipeline";
 export * as prompts from "./prompts";
 export { ContextRegistry, type RepoReader, repoTools } from "./repo-tools";

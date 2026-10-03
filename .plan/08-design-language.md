@@ -248,8 +248,10 @@ light and dark.
 - [x] `Ledger`
       _A list of disclosure rows (not an ARIA table)_
 - [ ] `Figure` / `Caption` (with figure numbering)
-- [ ] `QuietInput`
-- [ ] `ProgressNarration`
+- [x] `QuietInput`
+      _The home page's story input_
+- [x] `ProgressNarration`
+      _`run/RunningStory.tsx`_
 - [x] `ModeSwitch`
       _Story · Diff in the top bar_
 - [x] `Rule`, `Kbd`, focus styles, link styles

@@ -3,12 +3,12 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FixtureRepo } from "@himyc/fixtures";
+import { FixtureRepo, SMART_FAKE_CLAUDE } from "@himyc/fixtures";
 import { ChangeStory } from "@himyc/schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const FAKE = fileURLToPath(new URL("./smart-fake-claude.mjs", import.meta.url));
+const FAKE = SMART_FAKE_CLAUDE;
 
 function himyc(args: string[], env: Record<string, string>) {
   return spawnSync(

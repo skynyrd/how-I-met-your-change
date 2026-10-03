@@ -1,6 +1,6 @@
 import { describeSource } from "@himyc/schema";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { BrowserRouter, Route, Routes, useParams } from "react-router";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
 import styles from "./App.module.css";
 import { StoryModel } from "./data/model";
 import {
@@ -11,6 +11,7 @@ import {
 } from "./data/source";
 import { DiffPage } from "./diff/DiffPage";
 import { HomePage } from "./home/HomePage";
+import { RunningStory } from "./run/RunningStory";
 import { TopBar } from "./shell/TopBar";
 import { SpecimenPage } from "./specimen/SpecimenPage";
 import { StoryPage } from "./story/StoryPage";
@@ -22,7 +23,8 @@ export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<HomePage sources={[api, fixtures]} />} />
+        <Route path="/" element={<HomePage sources={[api, fixtures]} api={api} />} />
+        <Route path="/run/:jobId" element={<RunRoute />} />
         <Route path="/specimen" element={<SpecimenPage />} />
         <Route
           path="/fixture/:id"
@@ -43,6 +45,22 @@ export function App() {
   );
 }
 
+function RunRoute() {
+  const { jobId = "" } = useParams();
+  const navigate = useNavigate();
+  const input = (useLocation().state as { input?: string } | null)?.input;
+  const onDone = useCallback(
+    (storyId: string) => navigate(`/s/${storyId}`, { replace: true }),
+    [navigate],
+  );
+  return (
+    <>
+      <TopBar />
+      <RunningStory api={api} jobId={jobId} {...(input ? { input } : {})} onDone={onDone} />
+    </>
+  );
+}
+
 function StoryRoute({
   source,
   prefix,
@@ -54,19 +72,30 @@ function StoryRoute({
 }) {
   const { id = "" } = useParams();
   const [payload, setPayload] = useState<StoryPayload | null>(null);
+  const [pendingJob, setPendingJob] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-fetches after a running story finishes
   useEffect(() => {
     let alive = true;
     setPayload(null);
+    setPendingJob(null);
     setError(null);
     source
       .get(id)
-      .then((p) => alive && setPayload(p))
-      .catch((e: Error) => alive && setError(e.message));
+      .then((p) => {
+        if (!alive) return;
+        if ("pendingJob" in p) setPendingJob(p.pendingJob);
+        else setPayload(p);
+      })
+      .catch((e: Error & { error?: { hint?: string } }) => {
+        if (alive) setError(e.error?.hint ? `${e.message} ${e.error.hint}` : e.message);
+      });
     return () => {
       alive = false;
     };
-  }, [source, id]);
+  }, [source, id, attempt]);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const model = useMemo(
     () => (payload ? new StoryModel(payload.story, payload.bundle) : null),
     [payload],
@@ -77,6 +106,13 @@ function StoryRoute({
   }, [model]);
 
   if (error) return <Message title="This story could not be opened">{error}</Message>;
+  if (pendingJob)
+    return (
+      <>
+        <TopBar />
+        <RunningStory api={api} jobId={pendingJob} onDone={reload} />
+      </>
+    );
   if (!model)
     return (
       <>
@@ -86,7 +122,7 @@ function StoryRoute({
     );
   return (
     <>
-      <TopBar source={describeSource(model.story.source)} basePath={basePath} />
+      <TopBar source={describeSource(model.story.source, { short: true })} basePath={basePath} />
       {view === "story" ? (
         <StoryPage model={model} basePath={basePath} />
       ) : (

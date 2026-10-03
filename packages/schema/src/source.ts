@@ -91,7 +91,10 @@ export const ChangeMeta = z.object({
 export type ChangeMeta = z.infer<typeof ChangeMeta>;
 
 /** Human-readable one-liner for a source, e.g. "org/repo#482". */
-export function describeSource(ref: SourceRef): string {
+/** A one-line name for a source. `short` names local repositories by their folder only. */
+export function describeSource(ref: SourceRef, opts: { short?: boolean } = {}): string {
+  const repo = (path: string) =>
+    opts.short ? (path.split(/[\\/]/).filter(Boolean).pop() ?? path) : path;
   switch (ref.kind) {
     case "github-pr":
       return `${ref.owner}/${ref.repo}#${ref.number}`;
@@ -100,8 +103,8 @@ export function describeSource(ref: SourceRef): string {
     case "github-compare":
       return `${ref.owner}/${ref.repo} ${ref.base}...${ref.head}`;
     case "local-commit":
-      return `${ref.repoPath}@${ref.rev}`;
+      return `${repo(ref.repoPath)}@${ref.rev}`;
     case "local-range":
-      return `${ref.repoPath} ${ref.base}${ref.mergeBase ? "..." : ".."}${ref.head}`;
+      return `${repo(ref.repoPath)} ${ref.base}${ref.mergeBase ? "..." : ".."}${ref.head}`;
   }
 }

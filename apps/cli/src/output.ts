@@ -3,6 +3,7 @@ import {
   type ChangeInventory,
   type ChangeStory,
   describeSource,
+  type EgressPreview,
   richTextToPlain,
 } from "@himyc/schema";
 
@@ -167,4 +168,25 @@ export function renderSummary(story: ChangeStory, dir: string, inv: ChangeInvent
     "",
   );
   return out.join("\n");
+}
+
+/** The egress preview shown before consent (Epic 13 D13.1). */
+export function renderPreview(p: EgressPreview): string {
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  return [
+    "",
+    `This story will send code to ${p.recipient} through your Claude Code.`,
+    `  Repository     ${p.repo}`,
+    `  Code included  ${plural(p.files, "file")} · ~${p.diffKb} KB of diff, plus surrounding code`,
+    `  Also included  ${p.alsoIncluded.join(", ")}`,
+    p.investigation.enabled
+      ? `  Investigation  the model may read up to ${p.investigation.maxCalls} more files (read-only); they're listed afterwards`
+      : "  Investigation  off (diff only)",
+    ...(p.neverSent
+      ? [`  Never sent     ${plural(p.neverSent, "generated/lock/vendored/binary file")}`]
+      : []),
+    `  Billing        ${p.billing}`,
+    `  Data policy    ${p.policy}`,
+    "",
+  ].join("\n");
 }

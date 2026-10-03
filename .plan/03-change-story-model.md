@@ -382,6 +382,7 @@ deterministically.
 - [ ] API DTOs (see Epic 02 routes): `CreateStoryRequest`, `StoryEvent` (SSE
       union), `EgressPreview`, `ProviderStatus`, `Settings`, `QuestionRequest`,
       `AnswerEvent`
+      _`api.ts`: `CreateStoryRequest`, `JobEvent` (SSE union), `JobInfo`, `EgressPreview`, `LibraryItem`, `StoryPending`, `ApiError`; questions and settings DTOs come with Epics 12/15_
 
 ### Validation
 - [x] `validateStory(story, inventory) → Violation[]` implementing

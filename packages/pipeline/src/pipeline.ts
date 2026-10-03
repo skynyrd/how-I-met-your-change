@@ -1,6 +1,13 @@
 import { createHash } from "node:crypto";
 import { batchUnits, isHardMechanical, packUnits } from "@himyc/inventory";
-import type { ModelRouter, Role, ToolBudget, ToolCallRecord, ToolDef } from "@himyc/models";
+import type {
+  ModelRouter,
+  Profile,
+  Role,
+  ToolBudget,
+  ToolCallRecord,
+  ToolDef,
+} from "@himyc/models";
 import {
   type ChangeInventory,
   type ChangeMeta,
@@ -116,6 +123,30 @@ const OTHER = new Set<string>(OTHER_CATEGORIES);
 export interface AnalyzeResult {
   story: ChangeStory;
   bundle: DiffBundle;
+}
+
+/**
+ * Stable story id: the same change analysed with the same model profile maps
+ * to the same id, so the engine knows it before the analysis starts.
+ */
+export function storyIdFor(
+  source: SourceRef,
+  meta: Pick<ChangeMeta, "baseSha" | "headSha">,
+  profile: Pick<Profile, "runner" | "default" | "roles">,
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        source,
+        meta.baseSha,
+        meta.headSha,
+        profile.runner,
+        profile.default,
+        profile.roles,
+      ]),
+    )
+    .digest("hex")
+    .slice(0, 16);
 }
 
 /** The product-level API from the brief: change → story (Epic 07). */
@@ -980,20 +1011,7 @@ class StoryRun {
   }
 
   private storyId(): string {
-    const p = this.opts.router.profile;
-    return createHash("sha256")
-      .update(
-        JSON.stringify([
-          this.input.source,
-          this.input.meta.baseSha,
-          this.input.meta.headSha,
-          p.runner,
-          p.default,
-          p.roles,
-        ]),
-      )
-      .digest("hex")
-      .slice(0, 16);
+    return storyIdFor(this.input.source, this.input.meta, this.opts.router.profile);
   }
 
   // ── model calls ────────────────────────────────────────────────
