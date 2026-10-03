@@ -21,6 +21,20 @@
 > place, keeps a local library, and exports any story as a single
 > self-contained HTML file.
 
+## Implementation status (2026-10-03)
+
+| Area | State |
+|---|---|
+| 02 Foundation | Workspace, TS 7, Biome, Vitest, dependency rules, CI, AGENTS.md, minimal store, CLI (`himyc <input>`, `doctor`, `ls`) ✅ — server/UI shell not started |
+| 03 Schema | Schemas, ids, RichText, ref resolution, validators, portable JSON Schema ✅ — hand-written fixture stories **pending** (needed for UI work) |
+| 04 Sources | Input parsing, local git, GitHub (API + cached blobless clone), device-flow client ✅ — `himyc login` + keychain storage pending |
+| 05 Inventory | Diff parser, signals, units (hunk-level), packer ✅ — tree-sitter units and deterministic retrieval (layer B) pending |
+| 06 Models | Runtime, router, validate/repair, ToolExecutor, MCP tool server, Claude Code runner ✅ — **live spike on the owner's machine pending**; API runner pending |
+| 07 Pipeline | Compact plan, all stages, prompts v1, checks, assembly, cache, events ✅ — evals (Epic 14) needed to tune |
+| 08–12, 15, 16 | Not started |
+
+Try it (Claude Code installed and logged in): `pnpm install && pnpm himyc doctor && pnpm himyc <PR URL | path | rev>`.
+
 ## Reading order
 
 1. [`01-product-definition.md`](./01-product-definition.md): what and why,

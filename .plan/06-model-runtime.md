@@ -278,8 +278,14 @@ The MVP UI chooses one profile. Per-role models are editable in an
       `FileId` assignment
 - [x] Path normalization and sandbox tests (no `..`, no absolute paths,
       only known SHAs)
-- [ ] Stdio MCP server wrapper (`himyc mcp-tools`) exposing the same tools
-      for the CLI runner
+- [x] MCP server exposing the same tools for the CLI runner — implemented
+      as an in-process Streamable-HTTP server (`McpToolServer`), not a stdio
+      subprocess; see the decision log
+- [ ] Note (2026-10-03): flags verified against Claude Code 2.1.288 without
+      model calls. `--help` omits `--system-prompt-file` and `--max-turns`,
+      but both are accepted. Still unverified: whether `--safe-mode` keeps
+      explicit `--mcp-config` servers (the runner falls back to
+      `--restricted` automatically) — confirm in the spike
 
 ### ClaudeCodeCliRunner
 - [x] **Re-verify** Anthropic's legal, headless, CLI-reference and support
