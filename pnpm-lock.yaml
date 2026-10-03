@@ -56,6 +56,10 @@ importers:
       '@himyc/schema':
         specifier: workspace:*
         version: link:../schema
+    devDependencies:
+      '@himyc/fixtures':
+        specifier: workspace:*
+        version: link:../fixtures
 
   packages/models:
     dependencies:
