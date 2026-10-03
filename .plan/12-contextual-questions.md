@@ -1,7 +1,8 @@
 # Epic 12 — Contextual Questions
 
-> Status: DRAFT. How far answers may reach beyond the diff is decision
-> **Q8**.
+> Status: DECIDED. Q8 → answers use deterministic retrieval and may
+> investigate the repository through read-only **RepoTools** (Epic 06),
+> within a per-question budget.
 
 ## Purpose
 
@@ -21,7 +22,7 @@ In scope:
   bubbles
 - Thread persistence per concept (local)
 - Optional suggested questions (generated in S7, Epic 07)
-- Optional retrieval beyond the diff (pending Q8)
+- Retrieval beyond the diff: deterministic retrieval + RepoTools (Q8, decided)
 
 Out of scope: a general chat about the repository with no step context.
 (Q&A on the synthesis or the title card *is* allowed: the context is the
@@ -61,7 +62,9 @@ QuestionContext =
 + current concept (full: body, why, claims, refs → code with enclosing symbols, supporting units)
 + neighbor concepts (titles + theses, and full content of `requires` targets)
 + thread history (previous Q/A in this concept, truncated)
-+ [Q8] retrieved repo code (head side): definitions of symbols mentioned, grep hits for named identifiers, related tests
++ deterministic retrieval for the question: definitions of symbols mentioned, grep hits for named identifiers, related tests
++ S2b investigation findings already in the story
++ RepoTools available during the answer (budget e.g. 8 calls / 120 KB), for "where else…?" / "what did it do before…?" questions
 ```
 
 The packer (Epic 05) builds it with a budget, and the stable prefix (story
@@ -114,12 +117,12 @@ simplest robust path is preferred.
 
 ## Risks / open questions
 
-- **Q8:** retrieval beyond the diff improves answers like "where else is
-  this used?", but sends more code to the provider and needs a retrieval
-  design. Options: (a) diff + enclosing context only; (b) deterministic
-  retrieval (symbol definitions/usages via `git grep`, related tests);
-  (c) an agentic runner with read-only tools in the cloned repo. (c) is
-  risky with CLI runners: tools + repo content = prompt-injection surface.
+- Tool use makes answers slower (several tool turns). Stream tool progress
+  ("Looking at `RetryPolicy.ts`…") so waiting feels like reading over
+  someone's shoulder. Keep the budget small.
+- Prompt injection via repo content read by tools. The tools are
+  read-only and network-free, so impact is limited to a misleading answer.
+  Refs are validated (Epic 13).
 - Latency expectations. Target first token in under 2.5 s on API runners.
   CLI runners will be slower; show honest progress.
 - Users may try to use it as a general chat. Answers stay anchored, but
@@ -132,12 +135,15 @@ simplest robust path is preferred.
       thread, profile, {signal}) → AsyncIterable<AnswerEvent>`
 - [ ] Context builder using the Epic 05 packer `question` profile, with
       the stable-prefix ordering for caching
-- [ ] (Q8 = b) Deterministic retrieval: extract identifiers from the
+- [ ] Deterministic retrieval per question: extract identifiers from the
       question and concept; `git grep` on the head tree; symbol definitions
-      via tree-sitter; budgeted inclusion; add retrieved files to the
-      inventory as context-only `FileId`s so refs can resolve
-- [ ] (Q8 = c) Agentic retrieval spike: read-only tool set over the cache
-      clone, API runners only, with an injection-risk review (Epic 13)
+      via tree-sitter; budgeted inclusion; new files become `ContextFile`s
+      so refs resolve
+- [ ] RepoTools during answers (both runners, Epic 06), with a per-question
+      budget, tool progress events in the stream, and a tool trace stored
+      with the answer
+- [ ] Persist new context files discovered by answers into the story's
+      diff bundle (so exports include them)
 - [ ] Prompt v1 (grounding rules, scope labels, anti-goals, length), plus
       few-shot examples
 - [ ] Streaming path + final validation of refs and evidence. Repair or

@@ -1,5 +1,10 @@
 # Research — How can the app actually execute AI models?
 
+> **Decision (Q3, 2026-10-03): MVP uses Anthropic only — the Claude Code
+> CLI runner (mode F, the owner's Claude plan) and the Anthropic API runner
+> (mode A).** Everything else below is reference material for later
+> runners.
+>
 > Researched 2026-10-03. Policies in this area changed several times in 2026,
 > so **re-verify before implementing** each runner (Epic 06 has a TODO for
 > this).

@@ -1,6 +1,6 @@
 # Epic 01 — Product Definition
 
-> Status: DRAFT — several items depend on open decisions in [`decisions.md`](./decisions.md).
+> Status: DECIDED SCOPE — see [`decisions.md`](./decisions.md) (Q1–Q8 decided 2026-10-03).
 
 ## Purpose
 
@@ -19,8 +19,8 @@ It is a **change-understanding** product. It is **not** an AI code reviewer.
 
 ### In scope (MVP)
 
-- Input: one change, a commit or a PR. Which kinds of change source the MVP
-  accepts is set by decision Q4.
+- Input: one change, a commit or a PR, from GitHub (public or private,
+  via "Connect GitHub") or from a local repository (Q4, Q5).
 - A generated **Change Story** containing:
   1. **Problem**: what was wrong or missing, and who or what experienced it.
      Every claim is labelled with how well the evidence supports it.
@@ -33,8 +33,14 @@ It is a **change-understanding** product. It is **not** an AI code reviewer.
      counted, and expandable down to the raw diff.
 - **Story ↔ Diff** switching, with links both ways.
 - **Contextual questions** tied to the step being read.
-- **Model choice** behind a provider abstraction. Which execution modes ship
-  is set by decision Q3.
+- **Model choice** behind a provider abstraction. MVP: Anthropic models
+  through either the user's own Claude Code (Claude plan) or an Anthropic
+  API key (Q3).
+- **Context beyond the diff**: deterministic retrieval plus a bounded,
+  read-only investigation of the repository, so the story can explain how
+  things worked *before* (Q8).
+- **Library and export**: past stories are kept locally, and any story can
+  be exported as one self-contained HTML file to share (Q7).
 
 ### Out of scope (MVP) — explicitly
 
@@ -55,7 +61,7 @@ part of the codebase (assumption A1 in `decisions.md`). Typical situations:
 | Reviewer / teammate | "I have to review or approve PR #482 and I don't know this subsystem." | The why and the shape of the change before reading any line-by-line diff. |
 | Newcomer | "I'm onboarding; I want to learn how the payments module works via its key changes." | Concepts and vocabulary, and how the pieces connect. |
 | Archaeologist | "Why does this code look like this? What did commit `a1b2c3` actually do?" | The problem, with evidence, and what changed vs. what was noise. |
-| Author | "I want to explain my change to someone." | A shareable story they can check for accuracy. Sharing depends on Q7. |
+| Author | "I want to explain my change to someone." | A story they can check for accuracy and export as an HTML file. |
 
 ## Definition of success
 
@@ -183,7 +189,7 @@ Story mode and Diff mode are always one keystroke apart (Epic 09 and 11).
 
 ## TODO
 
-- [ ] Confirm decisions Q1–Q8 with the product owner and update this file.
+- [x] Confirm decisions Q1–Q8 with the product owner and update this file.
 - [ ] Write 3 **reference stories by hand**, as Markdown, for real public
       commits or PRs of different shapes. Use them as the target experience:
   - [ ] Small bug fix (≤ 30 lines) with a linked issue

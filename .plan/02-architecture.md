@@ -1,8 +1,7 @@
 # Epic 02 — Architecture & Foundation
 
-> Status: DRAFT. The runtime topology depends on decision **Q2** (deployment
-> shape). The recommended option is written below as the default, and the
-> alternatives are noted.
+> Status: DECIDED. Q2 → **local-first** (CLI + local engine + browser UI).
+> Q3 → Anthropic-only runners. Q7 → library + HTML export (Epic 16).
 
 ## Purpose
 
@@ -24,7 +23,7 @@ In scope:
 
 Out of scope: the internals of each package (owned by their epics).
 
-## Recommended topology (pending Q2): local-first
+## Topology (decided, Q2): local-first
 
 ```
 ┌──────────────────────────── user's machine ────────────────────────────┐
@@ -63,7 +62,7 @@ Why local-first is recommended:
   path).
 - No accounts, no backend ops, no database hosting for the MVP.
 
-Alternatives (Q2):
+Alternatives considered (not built, kept possible):
 - **Desktop app (Tauri/Electron):** the same engine, packaged. It can be added
   later, because the engine runs as a separate process from the UI.
 - **Hosted web app:** API-key-only providers, GitHub OAuth, and server-side
@@ -86,6 +85,7 @@ Alternatives (Q2):
 │  ├─ models/       # ModelRunner interface + providers + router                (Epic 06)
 │  ├─ pipeline/     # staged analysis, prompts, validation/repair               (Epic 07)
 │  ├─ qa/           # contextual question answering                             (Epic 12)
+│  ├─ export/       # library index + self-contained HTML export               (Epic 16)
 │  ├─ server/       # local HTTP API, SSE progress, auth token, store           (Epic 02)
 │  ├─ store/        # cache + settings + secrets abstraction                    (Epic 02/13)
 │  └─ fixtures/     # golden corpus, hand-written stories, recorded model I/O  (Epic 03/14)
@@ -105,7 +105,8 @@ pipeline    → schema, inventory, models
 qa          → schema, models
 server      → schema, sources, inventory, pipeline, qa, models, store
 web         → schema (types + DTOs) only; talks to server over HTTP. Never imports engine packages.
-cli         → server
+export      → schema (+ the built web reader bundle as an asset)
+cli         → server, export, models (for `himyc mcp-tools`)
 ```
 
 Key rules:
@@ -146,7 +147,12 @@ memory (Epic 13). The server binds only to `127.0.0.1` and validates
 
 ```
 POST   /api/stories                    {input: string, profileId?: string}  → {storyId, status}
-GET    /api/stories                    → recent stories (library)            [if Q7 includes a library]
+GET    /api/stories                    → library listing (Epic 16)
+DELETE /api/stories/:id                → remove from library
+POST   /api/stories/:id/export         {includeFullFiles, includeOtherDiffs, includeQA} → .html (Epic 16)
+POST   /api/github/device/start        → {userCode, verificationUri, interval}  (Epic 04 device flow)
+GET    /api/github/device/poll         → pending | connected | error
+DELETE /api/github/connection          → disconnect
 GET    /api/stories/:id                → ChangeStory (partial while running)
 GET    /api/stories/:id/events         → SSE: stage progress, partial results, warnings, errors
 GET    /api/stories/:id/diff           → DiffBundle (files, hunks, lines, full-file contents on demand)
@@ -193,7 +199,7 @@ reuses the analysis stages.
 
 ## Important design decisions
 
-- **D2.1** Local-first engine plus browser UI (pending Q2).
+- **D2.1** Local-first engine plus browser UI (decided, Q2).
 - **D2.2** The UI is a pure renderer of `ChangeStory` + `DiffBundle`. This
   enables fixture-driven development, static export and a future hosted mode.
 - **D2.3** The ModelRunner, ChangeSource and Store interfaces are the only
@@ -226,7 +232,8 @@ reuses the analysis stages.
 ## TODO
 
 ### Decisions
-- [ ] Resolve Q2 (topology) and A3 (stack). Update this file and `decisions.md`.
+- [x] Resolve Q2 (topology). A3 (stack) stays an assumption unless the
+      owner objects
 - [ ] Record ADRs (short "context / decision / consequences" notes) in
       `docs/adr/` for D2.1–D2.6.
 
@@ -252,19 +259,25 @@ reuses the analysis stages.
   - [ ] "Never change `packages/schema` without bumping `schemaVersion` and
         updating fixtures"
   - [ ] Commands to run before committing
-- [ ] `.gitignore`, `LICENSE` (pending Q1), minimal `README.md`
+- [ ] `.gitignore` and a minimal `README.md`. No LICENSE yet (personal
+      tool, Q1; decided before any public release)
 
 ### CLI (`apps/cli`)
-- [ ] `himyc <input>` where input is a GitHub PR, commit or compare URL, or
-      (pending Q4) a local path/ref/range
+- [ ] `himyc <input>` where input is a GitHub PR, commit or compare URL,
+      or a local path/ref/range (Epic 04 formats)
+- [ ] Subcommands: `himyc login` / `logout` (GitHub device flow),
+      `himyc export <storyId> -o file.html`, `himyc ls` (library),
+      `himyc mcp-tools` (internal: RepoTools MCP server for the Claude
+      Code runner, Epic 06), `himyc doctor`, `himyc cache`
 - [ ] Flags: `--profile`, `--port`, `--no-open`, `--json` (print the story
       JSON and exit, which is also useful for evals), `--rerun-from <stage>`,
       `--verbose`
 - [ ] Start the engine server on `127.0.0.1` with a random free port, generate
       a per-launch token, and open `http://127.0.0.1:<port>/#token=…`
 - [ ] Clean shutdown: kill child processes (model CLIs) on SIGINT
-- [ ] `himyc doctor`: checks node, git, GitHub auth, and each provider's
-      availability and login status (uses Epic 06 detection)
+- [ ] `himyc doctor`: checks node, git, GitHub connection (and app
+      installation coverage), Claude Code install + `auth status`, and
+      Anthropic API key presence (uses Epic 06 detection)
 
 ### Engine server (`packages/server`)
 - [ ] Hono app with the routes above. Request/response DTOs come from
@@ -293,6 +306,9 @@ reuses the analysis stages.
       `/s/:storyId` (story), `/s/:storyId/diff` (diff),
       `/settings`
 - [ ] API client generated or typed from `packages/schema` DTOs. SSE hook
+- [ ] **`DataSource` abstraction** (`ApiDataSource`, `FixtureDataSource`,
+      and later `StaticDataSource` for exports, Epic 16). Components never
+      call `fetch` directly
 - [ ] **Fixture mode**: `?fixture=<name>` loads a story and diff bundle from
       `packages/fixtures` with no server. This is required by Epics 09–11
       so they can start before the pipeline exists

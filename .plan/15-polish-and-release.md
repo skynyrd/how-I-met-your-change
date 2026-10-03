@@ -1,7 +1,8 @@
 # Epic 15 — Polish, Onboarding & Release
 
-> Status: DRAFT. Distribution depends on Q1 (audience/licensing) and Q2
-> (deployment shape).
+> Status: DECIDED CONTEXT. Personal tool first (Q1), local-first `npx`
+> (Q2), Anthropic runners (Q3), GitHub device flow (Q5), library + export
+> (Q7).
 
 ## Purpose
 
@@ -12,8 +13,9 @@ packaging and docs to ship it.
 ## Scope
 
 In scope:
-- Home/input page and the recent-stories library (if Q7 includes it)
-- First-run onboarding: pick a model runner, connect GitHub (per Q5)
+- Home/input page with the story library (Epic 16 provides the data)
+- First-run onboarding: choose Claude Code (plan) or an Anthropic API key;
+  connect GitHub
 - Settings: profiles and roles, providers status, privacy and consents,
   data deletion, theme
 - Generation (waiting) experience end to end
@@ -29,7 +31,7 @@ Out of scope: the core features owned by Epics 04–12.
 ## Important design decisions
 
 - **D15.1** The home page is a single, quiet input: "Paste a pull request
-  or commit URL". Below it are recent stories (if Q7). No marketing hero.
+  or commit URL". Below it is the story library (Q7). No marketing hero.
 - **D15.2** The first run detects what is available (API keys in env,
   installed CLIs and their login state, Ollama running, `gh` auth) and
   proposes the best option. It is honest about mechanism, billing and data
@@ -41,7 +43,7 @@ Out of scope: the core features owned by Epics 04–12.
 - **D15.4** Every typed error code (Epic 02) has user copy, a cause and a
   next action. No raw stack traces in the UI (they're available behind
   "details").
-- **D15.5** Distribution (pending Q1/Q2): `npx how-i-met-your-change <url>`
+- **D15.5** Distribution (Q1/Q2): `npx how-i-met-your-change <url>`
   (binary alias `himyc`). A desktop app comes later if chosen.
 
 ## Dependencies
@@ -61,22 +63,28 @@ Out of scope: the core features owned by Epics 04–12.
 ## TODO
 
 ### Entry & library
-- [ ] Home: URL input with validation and examples; paste-to-start; recent
-      stories list (title, repo, date, status) if Q7 includes a library
+- [ ] Home: URL/path input with validation and examples; paste-to-start;
+      library list (title, repo, date, status), from Epic 16
 - [ ] Re-open a cached story instantly. "Regenerate with another model"
       action (uses `rerun`)
 
 ### Onboarding
 - [ ] Environment detection summary (from `/api/providers` + GitHub auth
       status)
-- [ ] Runner choice screen: recommended option first, with mechanism,
-      billing, data recipient and caveats per option
+- [ ] Runner choice screen with two options:
+  - [ ] "Claude Code (your Claude plan)": detected/not installed/not
+        logged in, with the caveat notice
+  - [ ] "Anthropic API key": metered billing
+  - [ ] Each shows mechanism, billing, data recipient and caveat
 - [ ] API key entry flow (secrets store), with validation by a cheap test
       call
-- [ ] CLI runner guidance ("Install Claude Code / run `claude auth
+- [ ] Claude Code guidance ("Install Claude Code / run `claude auth
       login`"), and re-check
-- [ ] GitHub connection per Q5 (token paste, `gh` detection, or device
-      flow)
+- [ ] "Connect GitHub" device-flow dialog (code, open github.com, waiting,
+      connected as @user), with app-installation guidance for private
+      org repos
+- [ ] Investigation toggle and budget (Advanced), with an explanation of
+      what it does and its egress
 
 ### Settings
 - [ ] Profiles: pick the active profile; advanced per-role overrides
@@ -118,8 +126,10 @@ Out of scope: the core features owned by Epics 04–12.
 - [ ] Responsive pass: 1440, 1280, 1024, 768 and 390 px widths
 
 ### Release
-- [ ] Choose the license (Q1). Add `LICENSE`, plus NOTICE for fonts and
-      grammars
+- [ ] (Only before any public release, Q1) Choose a license, add
+      `LICENSE` and NOTICE for fonts and grammars, ship a project-owned
+      GitHub App client ID, and re-verify Anthropic's terms for the Claude
+      Code runner
 - [ ] README: what it is / isn't, quickstart, runner options with honest
       caveats, privacy summary, screenshots
 - [ ] `docs/`: usage, configuration, privacy, runners, troubleshooting,

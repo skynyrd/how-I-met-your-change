@@ -1,136 +1,116 @@
 # Decisions & Assumptions
 
 This file is the **single source of truth for product and architecture
-decisions**. Epics reference these IDs. When a decision is made, update its
-status, record the answer and the date, and update the affected epics.
+decisions**. Epics reference these IDs. When a decision is made or changed,
+update its status here, record it in the log, and update the affected
+epics.
 
-Status legend: 🟡 OPEN (needs product-owner input) · 🟢 DECIDED ·
-⚪ ASSUMED (default chosen by the planner; override any time)
+Status legend: 🟡 OPEN · 🟢 DECIDED · ⚪ ASSUMED (planner default; override
+any time)
 
-## Open decisions (need your input)
+## Decisions
 
-### Q1 🟡 Audience & distribution
-Who is this for?
-- **a)** A personal tool for you only
-- **b)** An open-source tool that others install and run locally with their
-  own credentials
-- **c)** A commercial product
+### Q1 🟢 Audience & distribution → **personal tool first; open source stays possible**
+- Built for the product owner's own use. No commercial product.
+- Nothing in the design blocks open-sourcing later. Our code doesn't
+  restrict the license. The Claude Code runner only ever drives *each
+  user's own* installed, unmodified `claude` binary with their own login.
+  Anthropic's legal page explicitly does not prevent that.
+- Before any public release: re-verify Anthropic's terms, pick a license,
+  and add NOTICE files for fonts and grammars (Epic 15).
 
-Why it matters: it shapes the Claude Code runner (Anthropic frames
-subscription use as "ordinary, individual usage"; products that run Claude
-Code fall under extra conditions) and "Sign in with ChatGPT" eligibility
-(self-serve only for open source). It also sets the license and how much
-onboarding polish is needed.
-Affects: 06, 13, 15. **Recommendation: b**, or a now and b later. Either way,
-the subscription runners only ever drive each user's *own* installed CLI.
+### Q2 🟢 Deployment shape → **local-first**
+`npx himyc <url>` starts a local engine on 127.0.0.1 and opens the UI in the
+browser. Keep the engine UI-agnostic so a desktop wrapper or hosted mode
+stays possible, but don't build either.
 
-### Q2 🟡 Deployment shape
-- **a)** Local-first: `npx himyc <url>` starts a local engine and opens the UI
-  in your browser
-- **b)** Desktop app (Tauri/Electron) wrapping the same engine
-- **c)** Hosted web app
+### Q3 🟢 AI execution → **Anthropic only for the MVP**, behind the generic `ModelRunner`
+MVP runners:
+- **`claude-code-cli`**: spawns the user's installed, logged-in Claude Code
+  (`claude -p`, locked down), using the **Claude plan**. Primary for the
+  product owner. Opt-in caveat notice per Epic 06.
+- **`anthropic-api`**: an Anthropic API key (Console billing). The clean,
+  documented path. Cheap to build alongside.
 
-Why it matters: only a) and b) can use your Claude subscription (via your
-local Claude Code), local models, and local repos without sending private
-code to a server we run. c) is API-key only and needs server-side security
-for private code.
-Affects: 02, 04, 06, 13, 15. **Recommendation: a**, designed so b and c stay
-possible later.
+Later, without touching product code: OpenAI / Gemini / OpenRouter APIs,
+local models (Ollama), Codex, Copilot SDK, "Sign in with ChatGPT", and the
+"run inside Claude Code" bridge (mode J). See `research/ai-execution.md`.
 
-### Q3 🟡 AI execution modes for the MVP (multi-select)
-See [`research/ai-execution.md`](./research/ai-execution.md) for evidence.
+Still open: **Q3.1 🟡** whether an Anthropic API key will be available for
+development and evals. Until answered, evals run on the Claude plan, with
+the small smoke subset and recorded outputs to save plan usage (Epic 14).
 
-| Option | What it is | Recommendation |
-|---|---|---|
-| A/B/C | Anthropic, OpenAI, Gemini **API keys** (one unified client) | ✅ MVP |
-| D | OpenRouter (one key, many models) | optional |
-| E | **Local models** (Ollama / LM Studio / llama.cpp) | ✅ MVP (privacy mode) |
-| F | **Claude Code CLI using your Claude plan** (we spawn your installed, logged-in `claude`; locked down; personal use; visible caveat) | ✅ MVP as opt-in |
-| G | Codex CLI/SDK using a ChatGPT plan | optional |
-| H | GitHub Copilot SDK using a Copilot plan | optional |
-| I | "Sign in with ChatGPT" OAuth | phase 2 |
-| J | **Run inside Claude Code** (plugin + MCP; Claude Code drives, the browser renders) | phase 2 (cleanest subscription path, more work) |
+### Q4 🟢 Change sources → **PRs and commits, from GitHub (public + private) or local repos**
+- GitHub: PR URLs, commit URLs and compare URLs; public and private repos
+  (private via Q5 auth).
+- Local: a repo path plus a commit, range or branch (`himyc .`,
+  `himyc HEAD~1`, `himyc main..feature`, `himyc ~/code/app@a1b2c3`). If the
+  local repo has a GitHub remote and the commits belong to a PR, offer to
+  enrich with PR metadata.
 
-Sub-question: **do you have, or would you get, any API key** (Anthropic,
-OpenAI or Gemini) for development and evals? Running the eval corpus
-repeatedly through a Claude *plan* would eat your usage limits.
-Affects: 06, 07, 12, 13, 14, 15.
+### Q5 🟢 GitHub auth → **"Connect GitHub" via the OAuth device flow**
+- The UI and CLI show a code and open github.com/login/device. The token is
+  stored in the OS keychain.
+- Sub-decision **Q5.1 ⚪ (planner default: GitHub App)**. A **GitHub App**
+  with device flow gives *fine-grained, read-only* permissions (Contents,
+  Pull requests, Issues, Metadata: read) and expiring, refreshable user
+  tokens. But it must be **installed** on each account/org whose private
+  repos you read. An **OAuth App** is simpler (no installation), but private
+  access needs the `repo` scope, which includes **write** access. The
+  default is a GitHub App for least privilege. Switch to an OAuth App if
+  installation is a hassle.
+- Fallbacks (developer convenience, also used in tests): `GITHUB_TOKEN` /
+  `GH_TOKEN` env and `gh auth token`.
 
-### Q4 🟡 Change sources in the MVP
-- **a)** GitHub **PRs and commits** (and compare URLs), via a pasted URL.
-  Same pipeline for all of them.
-- **b)** Public repositories only, or **private too**?
-- **c)** **Local repositories** (`himyc .`, `himyc HEAD~1`,
-  `himyc main..feature`)?
+### Q6 🟢 Navigation → **chapters + scrollytelling** with a sticky code/diagram stage and chapter rail; long-form fallback on narrow screens.
 
-Recommendation: a + private + c. With the git-based ingestion design,
-private repos and local repos cost very little extra.
-Affects: 04, 13, 15.
+### Q7 🟢 Persistence & sharing → **local library + export as a self-contained HTML file**
+- Library: past stories reopen instantly and can be regenerated with another
+  model.
+- Export: a single `.html` file with the story, the needed code and saved
+  Q&A, readable offline in any browser with no server. New epic:
+  [16-export-and-sharing](./16-export-and-sharing.md).
 
-### Q5 🟡 GitHub authentication
-- **a)** None: public only. Metadata is rate-limited to roughly 60 requests
-  per hour.
-- **b)** Reuse what you have: `GITHUB_TOKEN`/`GH_TOKEN`, `gh auth token`, or
-  a pasted fine-grained read-only token
-- **c)** GitHub OAuth device flow ("Connect GitHub" button; needs a
-  registered OAuth app)
-- **d)** GitHub App
+### Q8 🟢 Context beyond the diff → **deterministic retrieval (B) as baseline + bounded agentic investigation (C)**
+- **B (always):** the engine deterministically gathers definitions/usages of
+  changed symbols, related tests and callers from the repo at base/head.
+- **C (on by default, toggleable):** a bounded, read-only investigation step
+  in which the model explores the repository through **our own tools**
+  (`read_file`, `grep`, `list_dir`, `find_symbol`) served from git objects
+  at the base/head SHAs. No checkout, no shell, no network, and a
+  tool-call/byte budget. Used for the story (stage S2b, Epic 07) and for
+  questions (Epic 12).
+- Same tools for both runners: an AI SDK tool loop for `anthropic-api`, and
+  a local MCP server passed to `claude -p` for `claude-code-cli`.
+- **Keep C only if the evals show it helps** (Epic 14: B vs. B+C on the
+  corpus).
 
-Recommendation: **b** for the MVP, c later.
-Affects: 04, 13, 15.
-
-### Q6 🟡 Navigation model of the story
-- **a)** Chapters + **scrollytelling**: prose scrolls; a sticky code/diagram
-  "stage" updates beside it; there's a chapter rail; it falls back to
-  long-form on narrow screens
-- **b)** **Paged scenes**: one full-viewport scene at a time, moved with
-  arrow keys, keynote/exhibition-like
-- **c)** **Pure long-form** article: code and diagrams inline between
-  paragraphs
-
-Recommendation: **a**.
-Affects: 08, 09, 11.
-
-### Q7 🟡 Persistence & sharing
-- **a)** Ephemeral: cache only, no library UI
-- **b)** A **local library** of past stories (reopen instantly, regenerate
-  with another model)
-- **c)** b + **export a story as a self-contained HTML file** to share with
-  teammates. No server needed; the architecture already allows it.
-
-Recommendation: **b** in the MVP. c as the first post-MVP feature, unless
-sharing is central for you.
-Affects: 02, 09, 15.
-
-### Q8 🟡 How far beyond the diff may the AI look?
-- **a)** Only the diff, the enclosing code, and PR/commit/issue text
-- **b)** a + **deterministic retrieval** from the repo at head (definitions
-  and usages of mentioned symbols, related tests). Better answers, but more
-  code is sent to the provider.
-- **c)** b + **agentic exploration** (the model gets read-only tools over the
-  cloned repo). Best answers, highest complexity and prompt-injection risk.
-
-Recommendation: **a for story generation, b for questions**. c is
-post-MVP and API-runner only.
-Affects: 05, 07, 12, 13.
-
-## Assumptions (defaults chosen by the planner; override any time)
+## Assumptions (planner defaults; override any time)
 
 | ID | Assumption | Affects |
 |---|---|---|
-| A1 ⚪ | Default reader: a competent developer unfamiliar with this area of the codebase. One depth level in the MVP; a "familiarity" setting later. | 01, 07 |
+| A1 ⚪ | Default reader: a competent developer unfamiliar with this area of the codebase. One depth level in the MVP. | 01, 07 |
 | A2 ⚪ | Desktop-first (≥ 1280 px); tablet/phone get a readable long-form fallback. | 08, 09 |
-| A3 ⚪ | Stack: TypeScript, Node ≥ 22, pnpm workspaces, React 19 + Vite, Hono, Zod 4, Vercel AI SDK v7 (API runners), Shiki, ELK.js, web-tree-sitter, Vitest, Playwright, Biome, CSS Modules (**no Tailwind/shadcn**). | 02, all |
+| A3 ⚪ | Stack: TypeScript, Node ≥ 22, pnpm workspaces, React 19 + Vite, Hono, Zod 4, Vercel AI SDK v7 (`@ai-sdk/anthropic`), Shiki, ELK.js, web-tree-sitter, Vitest, Playwright, Biome, CSS Modules (**no Tailwind/shadcn**). | 02, all |
 | A4 ⚪ | English UI and English stories in the MVP. | 07, 15 |
-| A5 ⚪ | Linked context = PR body, commit messages, same-repo linked issues. No review comments, no Jira/Linear in the MVP. | 04, 07 |
+| A5 ⚪ | Human context = PR body, commit messages, same-repo linked issues. No review comments or Jira/Linear in the MVP. | 04, 07 |
 | A6 ⚪ | No telemetry, no accounts, single local user. | 02, 13 |
 | A7 ⚪ | Size targets: excellent up to ~2k "relevant" changed lines; supported up to ~8k via map-reduce; beyond that, warn and confirm. | 05, 07 |
 | A8 ⚪ | npm package `how-i-met-your-change`, CLI binary `himyc`. | 02, 15 |
-| A9 ⚪ | github.com only in the MVP (GitHub Enterprise / GitLab later; interfaces stay host-agnostic). | 04 |
-| A10 ⚪ | Stories are generated on demand. No background pre-generation, no PR webhooks (consistent with "no CI integration"). | 02, 07 |
+| A9 ⚪ | github.com only (no GitHub Enterprise/GitLab in the MVP; interfaces stay host-agnostic). | 04 |
+| A10 ⚪ | Stories are generated on demand. No background generation, no webhooks. | 02, 07 |
+| A11 ⚪ | Default models (Anthropic): analysis → Opus, writing → Opus, questions → Sonnet, light/classification → Haiku. Tuned by evals. | 06, 14 |
 
 ## Decision log
 
 | Date | ID | Decision | Notes |
 |---|---|---|---|
 | 2026-10-03 | — | Plan drafted; Q1–Q8 opened | Research in `research/ai-execution.md` |
+| 2026-10-03 | Q1 | Personal first; open source not blocked | OSS doesn't conflict with the Claude Code runner design (user's own binary + login) |
+| 2026-10-03 | Q2 | Local-first CLI + browser UI | |
+| 2026-10-03 | Q3 | Anthropic only: Claude Code CLI (plan) + Anthropic API | Other runners deferred; the interface stays generic |
+| 2026-10-03 | Q4 | PRs + commits; GitHub (public/private) + local repos | |
+| 2026-10-03 | Q5 | OAuth device flow ("Connect GitHub"); GitHub App by default (Q5.1) | env / `gh` token fallbacks kept |
+| 2026-10-03 | Q6 | Chapters + scrollytelling | |
+| 2026-10-03 | Q7 | Local library + self-contained HTML export | New Epic 16 |
+| 2026-10-03 | Q8 | Deterministic retrieval + bounded read-only agentic investigation | Validated by evals; toggleable |

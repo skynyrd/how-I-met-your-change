@@ -1,7 +1,8 @@
 # Epic 13 — Security & Privacy
 
-> Status: DRAFT. The deployment shape (Q2) and runner set (Q3) change the
-> threat model. This plan assumes the recommended **local-first** topology.
+> Status: DECIDED CONTEXT. Local-first (Q2); Anthropic runners only
+> (Q3: Claude Code CLI on the user's plan, Anthropic API key); GitHub device
+> flow (Q5); read-only repo investigation tools (Q8); HTML export (Q7).
 
 ## Purpose
 
@@ -22,8 +23,8 @@ In scope:
 - Logging, redaction, caches and data deletion
 - Provider policy copy (retention/training), with sources and review dates
 
-Out of scope: hosted multi-tenant security (only relevant if Q2 = hosted;
-that would need its own epic).
+Out of scope: hosted multi-tenant security (not planned; Q2 chose
+local-first).
 
 ## Data inventory (local-first)
 
@@ -35,7 +36,9 @@ that would need its own epic).
 | Stage outputs / story JSON | local `stories/<id>/` | — | Contains code excerpts (quotes) and narrative |
 | Q&A threads | local `stories/<id>/qa/` | Model provider (as follow-up context) | |
 | Model API keys | OS keychain (fallback: env vars) | That provider only | Never in `settings.json`, logs or the UI after entry |
-| GitHub token | OS keychain / env / `gh auth token` (read at use time) | github.com only | Never in git config or remotes |
+| GitHub user token + refresh token (device flow) | OS keychain | github.com only | Never in git config or remotes; env / `gh` fallbacks read at use time |
+| Investigation tool reads (Q8) | tool trace in story provenance | Model provider (as tool results) | Read-only, git objects only; listed after the run |
+| Exported HTML files (Q7) | wherever the user saves them | wherever the user sends them | Contain code excerpts; privacy summary before export |
 | Claude/Codex/Copilot CLI credentials | **Never read by us** | — | The vendor's binary manages them |
 | Logs | off by default; local `logs/` when enabled | — | Redacted; prompts excluded unless `--debug-prompts` |
 | Telemetry | none | none | MVP has no telemetry at all |
@@ -66,8 +69,11 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
   line describes **consumer data controls** (e.g. "Uses your Claude plan;
   whether chats may be used for training follows your Claude privacy
   settings") with a link.
-- Q&A with retrieval (Q8) shows an inline notice the first time extra
-  files are included.
+- **Investigation (Q8):** the model chooses which extra files to read, so
+  the preview can't list them in advance. It says "The model may also read
+  up to 25 additional files (≤ 400 KB) from this repository, read-only."
+  After the run, the provenance panel lists exactly which files were read.
+  Consent covers this. A setting disables investigation.
 
 ## Threat model (local-first)
 
@@ -79,7 +85,9 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
 | Token leakage via git | Per-command auth headers or `GIT_ASKPASS`; never persisted in config; redaction in logs/errors |
 | Repo-controlled config executes code via a CLI runner (`.claude/settings.json` hooks, `.mcp.json`, Codex config) | CLI runners run in an **empty temp cwd**, never in the repo; `--safe-mode`/`--strict-mcp-config`/`--tools ""`; Codex read-only sandbox |
 | Prompt injection via PR body/code ("ignore previous instructions…") | Runners have **no tools**; data is delimited and labelled untrusted; outputs are schema-validated; quotes must verbatim-match sources; injection can at worst skew narrative, and that risk is documented |
-| Prompt injection with retrieval tools (Q8 = c) | Read-only tools only; path allowlist inside the cached clone; no network tools; API runners only; review before enabling |
+| Prompt injection with investigation tools (Q8) | Tools are our own, read-only, and backed only by git objects at two SHAs (no filesystem, shell or network); budget caps; the Claude Code runner has all built-in tools disabled and only our MCP tools allowed; outputs validated |
+| Device flow token theft | Keychain storage; least-privilege GitHub App permissions (read-only); expiring tokens with refresh; "Disconnect" revokes |
+| Exported files leaking code | Export privacy summary (Epic 16 D16.5); no secrets ever in exports; Q&A inclusion opt-in |
 | XSS from model output or repo content rendered in UI | RichText is parsed into an AST and rendered as React nodes; **never `dangerouslySetInnerHTML`**; code is rendered as text tokens; URLs in content are not auto-linked except known GitHub URLs |
 | Malicious diffs (e.g. path traversal names, enormous lines) | Paths are treated as opaque strings and never used to write files; line-length caps in rendering |
 | Supply chain (npm deps) | Lockfile, minimal deps, `pnpm audit` in CI, pinned GitHub Actions |
@@ -115,7 +123,7 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
 - Users may paste a Claude `setup-token` OAuth token into the "API key"
   field. Detect the token prefix if feasible, and explain why it's not
   accepted.
-- If Q2 = hosted, this epic must be re-planned (multi-tenant isolation,
+- If a hosted mode is ever added, this epic must be re-planned (multi-tenant isolation,
   server-side key storage, data retention commitments).
 
 ## TODO
@@ -137,6 +145,10 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
       delete
 - [ ] Token-shape checks (e.g. reject a Claude OAuth subscription token in
       an API-key field, with an explanation)
+- [ ] GitHub device-flow token storage, refresh and revocation (with Epic
+      04)
+- [ ] Ensure the Claude Code runner's environment allowlist doesn't pass
+      our GitHub or Anthropic tokens to the `claude` process
 
 ### Local server hardening
 - [ ] Bind 127.0.0.1 only. Random port
@@ -161,6 +173,8 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
 - [ ] RichText renderer: AST-only; fuzz test with hostile strings
       (HTML, `javascript:` URLs, giant tokens)
 - [ ] Prompt "untrusted data" delimiters and instructions (with Epic 07)
+- [ ] RepoTools sandbox tests (path traversal, unknown SHAs, budget
+      exhaustion) and the egress trace (Epic 06)
 - [ ] Injection test fixtures: PR bodies and code comments that try to
       steer the narrative or exfiltrate; verify validators and the
       no-tools posture (Epic 14)

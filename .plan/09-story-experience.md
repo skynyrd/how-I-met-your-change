@@ -1,8 +1,9 @@
 # Epic 09 — Story Experience (the walkthrough UI)
 
-> Status: DRAFT. The navigation model is decision **Q6**. The recommended
-> option is described here. It is built against **fixtures** (Epic 03), so it
-> can start before the pipeline exists.
+> Status: DECIDED. Q6 → **chapters + scrollytelling**. It is built against
+> **fixtures** (Epic 03), so it can start before the pipeline exists. All
+> data access goes through the `DataSource` abstraction (Epic 02), so the
+> same components render inside exported HTML files (Epic 16).
 
 ## Purpose
 
@@ -29,7 +30,7 @@ In scope:
 Out of scope: visual primitives (08), diagram rendering internals (10),
 code highlighting and the diff viewer (11), the Q&A backend (12).
 
-## Recommended navigation model (pending Q6): "chapters + scrollytelling"
+## Navigation model (decided, Q6): "chapters + scrollytelling"
 
 - The story is **one continuous document**, divided into chapters
   (`01 Problem`, `02 Solution`, `03…` concepts, `How it fits together`,
@@ -46,7 +47,7 @@ code highlighting and the diff viewer (11), the Q&A backend (12).
 - The URL reflects position (`/s/:id#c3/step2`), so it can be reloaded,
   shared locally and used with browser back.
 
-Alternatives (Q6):
+Alternatives considered and rejected (kept for reference):
 - **Paged scenes:** one full-viewport scene at a time, advanced with
   arrows. Most "exhibition-like", but it fights long code and native
   scrolling.
@@ -132,6 +133,12 @@ long-form automatically.
   ⌘/Ctrl-click jumps to Diff mode at that location (Epic 11).
 - **D9.5** Reading position and "read" state are stored locally per story
   (so the rail shows progress after a reload).
+- **D9.7** Investigation findings (Q8) appear as evidence, not as a
+  chapter. Sidenotes like "○ Inferred from how `charge()` worked before
+  (Worker.ts:88, unchanged)" link to context files, which open in a
+  read-only excerpt marked "unchanged context".
+- **D9.8** Components must work with precomputed highlight tokens and
+  diagram layouts, so they render in the export reader (Epic 16).
 - **D9.6** No modal walls. Overlays (questions, ref previews) are anchored
   and dismissible, and never block scrolling.
 
@@ -217,6 +224,14 @@ long-form automatically.
       known titles
 - [ ] Partial/failed states: per-chapter fallbacks and warnings, using the
       error copy from Epic 15
+
+### Context files & export readiness
+- [ ] Render refs to context files (`X` IDs) as "unchanged context"
+      excerpts (a distinct, quieter treatment; not in Diff mode's changed
+      list)
+- [ ] Verify every story component works through `FixtureDataSource` and
+      with precomputed tokens/layouts (Epic 16 reader)
+- [ ] An "Export" entry point in the story header (Epic 16)
 
 ### Mode switch & keyboard
 - [ ] Story ⇄ Diff switch (keeps context: the current concept's first

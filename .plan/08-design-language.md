@@ -1,8 +1,8 @@
 # Epic 08 — Design Language & Visual Identity
 
 > Status: DRAFT. Can start immediately, in parallel with the engine work. It
-> needs only Epic 01. The navigation model (Q6) affects Epic 09 more than
-> this epic.
+> needs only Epic 01. Navigation is decided (Q6: chapters +
+> scrollytelling, see Epic 09).
 
 ## Purpose
 

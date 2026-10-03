@@ -26,6 +26,9 @@ In scope:
 - **Context packing**: token-budgeted, labelled views of the change for
   each pipeline stage
 - Size estimation and "too large" detection
+- **Deterministic retrieval** (Q8 layer B): definitions and usages of
+  changed symbols, callers, and related tests from the repo at base/head,
+  packed as citable context files
 
 Out of scope: semantic significance decisions. Signals are *hints*; the
 classifier (Epic 07) makes the final call. Git access is Epic 04.
@@ -198,6 +201,22 @@ unified diff ──▶ parse ──▶ files/hunks/lines (IDs)
 - [ ] Token estimator plus a hook for provider-specific counters
 - [ ] Deterministic output (the same input gives byte-identical packs), for
       caching
+
+### Deterministic retrieval (Q8, layer B)
+- [ ] For each meaningful-candidate unit: find callers/usages of its
+      symbol (`git grep -n -w` on head, then confirm via tree-sitter),
+      capped at 5 per symbol
+- [ ] Definitions of identifiers referenced in changed lines but defined
+      outside the diff (types, functions), capped by budget
+- [ ] Related tests: test files that reference changed symbols or sit
+      beside changed files by naming convention
+- [ ] Old-side behavior: for modified symbols, include the full old body
+      (already in packs) and old-side callers if they differ
+- [ ] Register everything retrieved as `ContextFile` windows (`X` IDs) so
+      models can cite them (Epic 03). Record bytes for the egress preview
+      (Epic 13)
+- [ ] Deterministic ordering and budget for retrieval, with tests on fixture
+      repos
 
 ### Size management
 - [ ] Compute "story-relevant size" = changed lines excluding

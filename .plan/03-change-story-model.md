@@ -50,8 +50,8 @@ type SourceRef =
   | { kind: 'github-pr';     host: string; owner: string; repo: string; number: number }
   | { kind: 'github-commit'; host: string; owner: string; repo: string; sha: string }
   | { kind: 'github-compare';host: string; owner: string; repo: string; base: string; head: string }
-  | { kind: 'local-commit';  repoPath: string; sha: string }            // pending Q4
-  | { kind: 'local-range';   repoPath: string; base: string; head: string } // pending Q4
+  | { kind: 'local-commit';  repoPath: string; sha: string; enrichedFrom?: GitHubPrRef }
+  | { kind: 'local-range';   repoPath: string; base: string; head: string; enrichedFrom?: GitHubPrRef }
 
 interface ChangeMeta {
   title: string; description?: string;           // PR title/body or commit subject/body
@@ -99,12 +99,23 @@ type MechanicalSignal =
   | 'whitespace-only' | 'import-only' | 'rename-only' | 'moved-code' | 'comment-only'
   | 'repetitive-pattern' | 'dependency-version' | 'test-file' | 'docs-file' | 'config-file';
 
+// Context files: files NOT in the diff, read by deterministic retrieval or
+// by the investigation tools (Q8). Citable by models, shown as "unchanged
+// context" in the UI.
+interface ContextFile {
+  id: ContextFileId;                // "X1"
+  path: string; side: 'old' | 'new';
+  ranges: { start: number; end: number }[];   // the line windows actually retrieved
+  via: 'retrieval' | 'investigation';
+}
+
 // ── code references (anchors) ─────────────────────────────────────
 interface CodeRef {
   id: RefId;                        // "R5" — unique within story
-  fileId: FileId;
+  fileId: FileId | ContextFileId;   // changed file, or unchanged context file (X…)
   side: 'old' | 'new';              // which version the excerpt shows
-  span: { from: LineId; to: LineId } | { unitId: UnitId };
+  span: { from: LineId; to: LineId } | { unitId: UnitId }
+      | { contextLines: { start: number; end: number } };  // only for ContextFileId; must lie within retrieved ranges
   emphasis?: LineId[];              // lines to highlight; others in excerpt dimmed
   role: 'primary' | 'supporting' | 'context' | 'test';
   label?: string;                   // short caption, e.g. "the new guard"
@@ -238,6 +249,9 @@ interface ChangeStory {
                                    summary: string; confidence: number }>;
   coverage: { totalUnits: number; meaningful: number; supporting: number; other: number;
               unassigned: UnitId[] };   // must be [] when status = complete
+  contextFiles: ContextFile[];
+  investigation?: { enabled: boolean; toolCalls: number; bytesRead: number;
+                    findings: { question: string; answer: RichText; refs: RefId[]; evidence: Evidence }[] };
   provenance: { pipelineVersion: string;
                 stages: { name: string; runner: string; model: string; durationMs: number;
                           inputTokens?: number; outputTokens?: number; costUsd?: number;
@@ -248,6 +262,7 @@ interface ChangeStory {
 // ── diff bundle (Diff mode, Epic 11) ──────────────────────────────
 interface DiffBundle {
   inventory: ChangeInventory;
+  contextFiles: ContextFile[];      // + their retrieved text windows
   unitToConcept: Record<UnitId, { conceptId?: ConceptId; tier: string; groupId?: string }>;
 }
 ```
@@ -347,6 +362,8 @@ deterministically.
 - [ ] `SourceRef`, `ChangeMeta`, `Person`
 - [ ] Inventory: `ChangedFile`, `Hunk`, `DiffLine`, `ChangeUnit`,
       `MechanicalSignal`
+- [ ] `ContextFile` (`X` IDs) and context-line span validation (must lie in
+      retrieved windows)
 - [ ] `CodeRef` + span resolution helper:
       `resolveRef(ref, inventory) → {path, side, startLine, endLine, emphasisLines}`
 - [ ] Evidence: `EvidenceLevel`, `EvidenceSource`, `Claim`
@@ -361,6 +378,7 @@ deterministically.
 - [ ] `ChangeStory`, `DiffBundle`
 - [ ] Stage IR schemas: `ClassifyOutput`, `ConceptsOutput`, `ProblemOutput`,
       `SolutionOutput`, `OrderOutput`, `PresentOutput`, `SynthesisOutput`
+- [ ] `ExportEnvelope` schema (Epic 16)
 - [ ] API DTOs (see Epic 02 routes): `CreateStoryRequest`, `StoryEvent` (SSE
       union), `EgressPreview`, `ProviderStatus`, `Settings`, `QuestionRequest`,
       `AnswerEvent`

@@ -1,7 +1,9 @@
 # Epic 14 — Quality: Testing & Story Evaluation
 
-> Status: DRAFT. The golden corpus can start immediately. The eval harness
-> needs Epic 07.
+> Status: DRAFT (decisions applied). The golden corpus can start
+> immediately. The eval harness needs Epic 07. Runners: Anthropic only
+> (Q3). Evals may run on the owner's Claude plan (Q3.1 open), so they must
+> be usage-frugal.
 
 ## Purpose
 
@@ -94,6 +96,15 @@ result.
   on at least the 6-entry "smoke" subset.
 - **D14.4** Visual regression for the specimen page and every scene/layout
   (fixture-driven), in both themes.
+- **D14.6** **Plan-frugal evals.** Until an API key exists (Q3.1), evals
+  run through the Claude Code runner on the owner's plan. So: a 6-entry
+  smoke subset by default; stage-level caching (only re-run changed
+  stages); recorded outputs for everything deterministic; full-corpus runs
+  are deliberate, not automatic.
+- **D14.7** **The Q8 experiment is first-class.** Every full eval run
+  compares *retrieval only* (B) with *retrieval + investigation* (B+C) on
+  concept recall, problem-evidence quality, hallucination rate, latency and
+  usage. Investigation stays on by default only if it wins.
 - **D14.5** Accessibility: axe-core on key pages in CI, plus a manual
   keyboard and screen-reader pass per release.
 
@@ -135,7 +146,10 @@ result.
 - [ ] Select the 6-entry smoke subset first, then grow to ~20 per the
       coverage table
 - [ ] Write expectations for each entry (human)
-- [ ] Synthetic prompt-injection repo and change
+- [ ] Synthetic prompt-injection repo and change (including injection
+      inside *unchanged* files that investigation might read)
+- [ ] At least 2 entries from a private repo of the owner's (not
+      committed, local-only manifest) and 2 local-repo entries
 - [ ] Script to fetch and pin each entry (via Epic 04) into a local cache
       for repeatable runs
 
@@ -149,8 +163,12 @@ result.
 - [ ] Report generator: a per-entry table, aggregates, a diff against the
       baseline, cost/latency charts (Markdown)
 - [ ] Baseline storage and comparison (`eval-reports/baseline.json`)
-- [ ] Model comparison run: each selected runner/model from Q3 on the smoke
-      subset. Feeds the defaults in Epic 06
+- [ ] Model comparison: Opus vs. Sonnet per role, and the Claude Code CLI
+      vs. the API runner (same model), on the smoke subset. Feeds the
+      defaults (A11)
+- [ ] B vs. B+C investigation comparison (D14.7), with a report section
+- [ ] Usage tracking per eval run (tokens, subscription estimate),
+      displayed prominently
 - [ ] Human review protocol: a form (Markdown or simple local page) where a
       reviewer reads a story, answers the 7 questions, and rates clarity,
       ordering and trust (1–5). Stored alongside reports

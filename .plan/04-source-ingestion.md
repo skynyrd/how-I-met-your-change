@@ -1,12 +1,15 @@
 # Epic 04 — Source Ingestion (GitHub & Git)
 
-> Status: DRAFT. Scope depends on **Q4** (which change sources and
-> repositories) and **Q5** (GitHub authentication).
+> Status: DECIDED SCOPE.
+> - **Q4:** PRs and commits (plus compare URLs) from GitHub, public and
+>   private, and from **local repositories**.
+> - **Q5:** "Connect GitHub" via the **OAuth device flow** (GitHub App by
+>   default, Q5.1), with env / `gh` token fallbacks.
 
 ## Purpose
 
-Turn a user input, such as a PR URL, a commit URL or (pending Q4) a local
-ref, into a normalized `RawChange`: metadata, base and head SHAs, the unified
+Turn a user input (a PR URL, a commit or compare URL, or a local repo
+path plus ref/range) into a normalized `RawChange`: metadata, base and head SHAs, the unified
 diff, lazy access to full file contents at both sides, and the human context
 around the change (PR body, commit messages, linked issues).
 
@@ -21,7 +24,10 @@ In scope:
   context" in Diff mode
 - Repository context: README, manifest files, top-level tree, and code owners
   where useful
-- Auth handling (pending Q5), rate limits, retries, caching
+- Auth: the GitHub device flow, token storage/refresh, fallbacks; rate
+  limits, retries, caching
+- Local repositories (read-only), with optional PR enrichment through a
+  GitHub remote
 
 Out of scope: diff parsing and classification (Epic 05). Non-GitHub hosts
 such as GitLab and Bitbucket are later; the interface stays host-agnostic.
@@ -46,7 +52,7 @@ interface RawChange {
 interface FileAccessor {
   read(path: string, side: 'old' | 'new'): Promise<string | null>;  // null if absent/binary
   list(side: 'old' | 'new', dir?: string): Promise<string[]>;       // for tree overviews
-  grep?(pattern: string, side: 'new'): Promise<GrepHit[]>;          // optional; enables Q&A retrieval (Q8)
+  grep(pattern: string, side: 'old' | 'new', pathGlob?: string): Promise<GrepHit[]>;  // retrieval + RepoTools (Q8)
 }
 interface RepoContext {
   readme?: string;                    // truncated
@@ -98,10 +104,28 @@ built in the MVP.
 - **D4.3** Credentials are **never written into `.git/config`** or a remote
   URL. Pass the token per command (`git -c http.extraHeader="Authorization:
   Bearer …"`, or `GIT_ASKPASS`) and redact it from logs (Epic 13).
-- **D4.4** Auth discovery order (pending Q5, proposed): explicit setting →
-  `GITHUB_TOKEN`/`GH_TOKEN` env → `gh auth token` (if the GitHub CLI is
-  installed and logged in) → unauthenticated (public only). The UI shows
-  which one is in use.
+- **D4.4** Auth order: **the connected account (device flow token from the
+  keychain)** → `GITHUB_TOKEN`/`GH_TOKEN` env → `gh auth token` →
+  unauthenticated (public only). The UI shows which one is in use.
+- **D4.7** **Device flow via a GitHub App (Q5.1 default).**
+  - Permissions: Contents (read), Pull requests (read), Issues (read),
+    Metadata (read). Expiring user tokens with refresh.
+  - The app must be installed on each account/org whose **private** repos
+    are read. Public repos work without installation (verify).
+  - The client ID is configurable. Since the tool is personal for now (Q1),
+    the owner registers the app once (setup doc in this epic); an
+    open-source release would ship a project-owned client ID.
+  - Device flow needs no client secret.
+  - The alternative, an OAuth App with the `repo` scope, grants write access
+    too. Supported only behind a setting.
+- **D4.8** For private repos, git uses the same token
+  (`http.extraHeader` per command). A GitHub App user token works for
+  `git fetch` over HTTPS on repos the installation covers (verify in the
+  spike).
+- **D4.9** Local sources are **strictly read-only**: no checkout, no index
+  or worktree changes, and no fetch unless the user asks for PR enrichment.
+  Uncommitted changes are out of scope for the MVP (the input is
+  commits/ranges).
 - **D4.5** Linked context is limited for the MVP: the PR body, commit
   messages, and issues referenced from them in the same repository (title +
   body, truncated). Cross-repo issues, Jira and Linear are later.
@@ -114,13 +138,15 @@ built in the MVP.
 - Upstream: Epic 02 (store/data dir, error model), Epic 03 (`SourceRef`,
   `ChangeMeta`), Epic 13 (token storage and redaction rules).
 - Downstream: Epic 05 (consumes `unifiedDiff` and `FileAccessor`), Epic 07
-  (`meta`, `repoContext`), Epic 12 (`FileAccessor.grep`, if Q8 allows
-  retrieval).
+  (`meta`, `repoContext`), Epic 05/06/12 (`FileAccessor` read/list/grep
+  back deterministic retrieval and the RepoTools).
 
 ## Risks / open questions
 
-- **Q4/Q5** decide the auth matrix: public-only vs. private, and token vs.
-  `gh` reuse vs. OAuth.
+- **GitHub App installation friction** for private org repos (an org admin
+  may need to approve). Fallbacks: env/`gh` token, or an OAuth App.
+- Token refresh races when several requests hit an expired token. Use a
+  single-flight refresh.
 - Very large monorepos: even blobless clones fetch all commits and trees,
   which can mean hundreds of MB. Mitigations: `--depth` + `--shallow-since`
   for the relevant range, `--filter=tree:0`, or falling back to the API
@@ -141,18 +167,31 @@ built in the MVP.
 - [ ] Parse GitHub URLs: `/pull/N`, `/pull/N/files`, `/pull/N/commits/<sha>`,
       `/commit/<sha>`, `/compare/<base>...<head>`, plus short forms
       `owner/repo#N` and `owner/repo@sha`
-- [ ] (Q4) Parse local inputs: `.`, `<path>`, `<path>@<ref>`,
+- [ ] Parse local inputs: `.`, `<path>`, `<path>@<ref>`,
       `<path> <base>..<head>`, and `HEAD~1` relative to the cwd
 - [ ] Clear `ParseError` messages with examples of accepted formats
 - [ ] Unit tests over a URL table, including trailing slashes, query strings
       and anchors
 
 ### Auth
-- [ ] Implement the auth discovery chain (D4.4) as a `GitHubAuthProvider`
-- [ ] Token validation call (`GET /user` or `/rate_limit`) and scope
-      detection. Report it in `himyc doctor` and Settings
-- [ ] (Q5) Optional GitHub OAuth device flow, *only* if chosen
-- [ ] Integrate with the secrets store (Epic 13) for a pasted token
+- [ ] Register a GitHub App (owner, one-time). Write
+      `docs/github-app-setup.md`: permissions per D4.7, device flow enabled,
+      expiring tokens on, install on the needed accounts/orgs
+- [ ] Device flow: `POST /login/device/code` → show `user_code` +
+      verification URI (UI dialog and CLI `himyc login`) → poll
+      `/login/oauth/access_token` (honoring `interval` and `slow_down`) →
+      store access and refresh tokens in the keychain (Epic 13)
+- [ ] Token refresh (single-flight) and revocation/"Disconnect GitHub"
+- [ ] Detect "repo not covered by installation" (404 on a private repo
+      while connected), and show "Install the app on <owner>" with a link
+- [ ] The auth chain (D4.4) as a `GitHubAuthProvider`, including env and
+      `gh auth token` fallbacks
+- [ ] Token validation (`GET /user`, `/rate_limit`), reported in
+      `himyc doctor` and Settings
+- [ ] Optional OAuth App mode behind a setting (D4.7 alternative)
+- [ ] Spike: a GitHub App user token can `git fetch` private repos over
+      HTTPS via `http.extraHeader`; public repos are readable without
+      installation
 
 ### GitHub metadata client
 - [ ] Thin REST client (fetch-based or Octokit) with ETag caching,
@@ -181,10 +220,14 @@ built in the MVP.
 - [ ] Binary and large-file detection (`git diff --numstat` shows `-` for
       binary; size check via `git cat-file -s`)
 - [ ] Cache eviction policy (LRU by last use, size cap, `himyc cache clear`)
-- [ ] (Q4) `LocalGitSource` reuses the same `GitRunner` on the user's repo
-      path, **read-only**: never checkout, never modify the working tree.
-      Metadata comes from the commit message only. Optionally, detect a
-      GitHub remote and offer to enrich with PR metadata
+- [ ] `LocalGitSource` reuses the same `GitRunner` on the user's repo
+      path, **read-only** (D4.9). Metadata comes from commit messages
+- [ ] PR enrichment for local sources: detect a github.com remote; find the
+      PR containing the head commit (`GET /repos/{o}/{r}/commits/{sha}/pulls`);
+      offer it to the user; use its title, body and linked issues
+- [ ] Local input forms: `.`/`<path>` (HEAD vs. parent), `<sha>`,
+      `<base>..<head>`, `<branch>` (merge-base with the default branch →
+      branch tip)
 
 ### Repo context
 - [ ] README (first ~6 KB), manifest detection by language, and a top-level
@@ -209,7 +252,8 @@ built in the MVP.
 
 ## Definition of done
 
-- `resolve()` returns a correct `RawChange` for PR, commit and compare URLs on
-  public repos (and, per Q4/Q5, private repos and local repos).
+- `resolve()` returns a correct `RawChange` for PR, commit and compare URLs
+  on public and private repos (connected via the device flow), and for
+  local repo commits and ranges.
 - No token ever appears in git config, logs, or error messages.
 - Works on macOS, Linux and Windows CI.

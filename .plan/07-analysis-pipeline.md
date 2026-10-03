@@ -1,7 +1,9 @@
 # Epic 07 — Analysis Pipeline (from change to story)
 
-> Status: DRAFT. This is the core of the product's value. It depends on the
-> schemas (03), the inventory (05) and the runtime (06).
+> Status: DRAFT (decisions applied). This is the core of the product's
+> value. It depends on the schemas (03), the inventory (05) and the
+> runtime (06). Q8 → deterministic retrieval always, plus a bounded
+> read-only **investigation** stage (S2b).
 
 ## Purpose
 
@@ -37,6 +39,11 @@ Out of scope: Q&A (Epic 12), rendering (09–11), runners (06).
  S0 pre-triage (det.)      S1 classify  [light]          S2 context brief [light]
  hard-mechanical → Other   per-unit tier/category        what the PR/issues/commits
                            (batched)                     say; vocabulary; repo gist
+       │                          │                             │
+       │                          ▼                             ▼
+       │            S2b investigate [analysis + RepoTools, bounded, toggleable]
+       │            how did it work BEFORE? who calls the changed code? what do
+       │            tests assert? → findings with refs into base/head files
        └──────────────┬───────────┘                             │
                       ▼                                         │
               S3 concepts  [analysis]  ◀────────────────────────┘
@@ -72,8 +79,8 @@ calls when the runner is slow (CLI) or expensive:
 
 | Plan | Calls | Use when |
 |---|---|---|
-| `granular` | S1 (n batches), S2, S3, S4, S5, S6, S7 (×concepts), S8 | API runners, best quality, parallelism |
-| `compact` | S1+S2, S3+S6, S4+S5, S7 (×concepts), S8 | CLI runners (fewer process spawns) |
+| `granular` | S1 (n batches), S2, S2b, S3, S4, S5, S6, S7 (×concepts), S8 | API runners, best quality, parallelism |
+| `compact` | S1+S2, S2b, S3+S6, S4+S5, S7 (×concepts), S8 | CLI runners (fewer process spawns) |
 | `minimal` | S1–S3+S6, S4+S5+S7+S8 | tiny changes, or local models with long context |
 
 A merged call returns a composite schema made of the stage IRs. The executor
@@ -86,9 +93,10 @@ splits it and caches each part as if it came from separate stages.
 | **S0 pre-triage** (det.) | inventory signals | units → `other` with reason | Only hard-mechanical signals (Epic 05 D5.1). |
 | **S1 classify** | unit-level packs (changed lines + symbol header + signals), batched by budget; PR title for orientation | `{unitId, tier, category, summary(≤20 words), confidence, rationale}` | Signals are hints. A test that demonstrates new behavior can be meaningful. A dependency bump with behavioral impact can be meaningful. Rationale is mandatory for `other` (shown in UI). |
 | **S2 context brief** | PR body, commit messages, linked issues, README excerpt, manifest names | `{statedIntent?, statedProblem?, quotes[], domainVocabulary[], repoGist}` | Extract only; no invention. Quotes verbatim. |
+| **S2b investigate** (Q8) | S1 results (meaningful candidates), S2 brief, deterministic retrieval pack (Epic 05: definitions, usages, callers, related tests), RepoTools with budget | `{findings[{question, answer, refs(CodeRef incl. context files), evidence}], priorBehavior, callers[], openQuestions[]}` | Read-only tools over base/head git objects only. Goal: understand behavior **before** the change and how changed code is reached, which is the evidence S4/S5 need. Budget-bounded. Skipped when disabled or the change is tiny. Every finding cites refs. |
 | **S3 concepts** | meaningful + supporting units (enclosing symbols), S1 results, S2 brief | `{concepts[{id,title,thesis,unitIds,supportingUnitIds,relations}], otherGroups[]}` | A concept is a *teachable idea*, not a file. 1–8 concepts (scale with size). Every meaningful unit is assigned. Supporting units are attached to the concept they serve. Leftovers go to `otherGroups`. |
-| **S4 problem** | S2 brief, S3 concepts (titles/theses), removed/changed code of key units, test names | `ProblemChapter` | Evidence levels on every claim. Choose perspective (end-user → developer → operator → system). If undocumented, say so. **Never invent user impact.** |
-| **S5 solution** | S3 concepts + relations, key units, S4 headline | `SolutionChapter` incl. `beforeAfter` diagrams | Conceptual, not code-level. Shared node IDs across before/after. `whyItWorks` required. |
+| **S4 problem** | S2 brief, S2b findings (prior behavior), S3 concepts (titles/theses), removed/changed code of key units, test names | `ProblemChapter` | Evidence levels on every claim. Choose perspective (end-user → developer → operator → system). If undocumented, say so. **Never invent user impact.** |
+| **S5 solution** | S3 concepts + relations, key units, S2b callers/flow findings, S4 headline | `SolutionChapter` incl. `beforeAfter` diagrams | Conceptual, not code-level. Shared node IDs across before/after. `whyItWorks` required. |
 | **S6 order** | S3 graph (+ S4/S5 headlines) | `{teachingOrder, rationale, bridges[]}` | Must satisfy `requires` edges. Prefer: new concept/data model → core behavior → API/interface → consumers/UI → tests. Explain why the next step matters. |
 | **S7 present** (per concept) | that concept's units (both sides, full enclosing symbols), neighbors' titles, S4/S5 summaries | `{body, why, refs(CodeRef[]), presentation, claims, suggestedQuestions?}` | Pick a layout from the allowed set. Emphasize ≤ 12 lines per ref. Annotations are short (≤ 90 chars). Cite with `{{ref:Rn}}`. |
 | **S8 synthesis** | all IRs (titles, theses, bridges), other-groups stats | `Synthesis` | Flow diagram ≤ 10 nodes, linked to concepts. Each of the 7 answers ≤ 60 words. |
@@ -131,6 +139,19 @@ splits it and caches each part as if it came from separate stages.
   for the units it selects as primary. S7 stays per concept with its own
   budget.
 
+- **D7.11** (Q8) **Two layers of context beyond the diff.**
+  1. *Deterministic retrieval* (Epic 05) always runs. It costs nothing
+     extra in model calls, and the egress is predictable.
+  2. *Investigation* (S2b) lets the model ask its own questions of the
+     repo through read-only RepoTools (Epic 06) within a budget
+     (default 25 calls / 400 KB). It runs **once per story**, and its
+     findings feed S3–S8 as cited evidence. Later stages don't get tools,
+     which keeps them fast and focused.
+
+  The S2b toggle exists so evals (Epic 14) can compare B vs. B+C. Keep C on
+  only if it improves concept recall, problem evidence and hallucination
+  rate.
+
 ## Dependencies
 
 - Upstream: Epic 03 (IR schemas, validators), Epic 05 (inventory, packs),
@@ -149,6 +170,9 @@ splits it and caches each part as if it came from separate stages.
 - **Diagram quality** from models is often generic. Mitigation: a strict
   DiagramSpec, node limits, and a rule that nodes must map to real
   components (conceptId/codeRef) or clearly external actors.
+- **Investigation cost/latency**: S2b may dominate time on the CLI runner.
+  Cap the budget, stream tool progress to the UI ("Reading how `charge()`
+  worked before…"), and measure B vs. B+C in evals.
 - **Latency**: 6–12 calls. With parallelism, the target is under 90 s for a
   medium PR on API runners. CLI runners will be slower. Progressive
   delivery hides some of it.
@@ -179,6 +203,11 @@ splits it and caches each part as if it came from separate stages.
 - [ ] S1 classify: batcher (budget-aware), prompt, IR, validator (every
       input unit classified exactly once)
 - [ ] S2 context brief: prompt, IR, verbatim-quote validator
+- [ ] S2b investigate: prompt (investigation goals: prior behavior, entry
+      points/callers, test intent; stop when enough), IR, tool budget from
+      settings, findings validator (refs resolve, including context
+      files), skip rules (disabled / tiny change), and tool-trace
+      provenance
 - [ ] S3 concepts: prompt, IR, validators (coverage of meaningful units, no
       unit in two concepts, relation targets exist, no `requires` cycles)
 - [ ] S4 problem: prompt with the perspective ladder and the "insufficient
