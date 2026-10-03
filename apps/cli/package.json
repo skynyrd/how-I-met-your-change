@@ -1,0 +1,16 @@
+{
+  "name": "how-i-met-your-change",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "How I Met Your Change \u2014 understand a commit or PR as a story",
+  "bin": {
+    "himyc": "./src/main.ts"
+  },
+  "dependencies": {
+    "@himyc/schema": "workspace:*",
+    "@himyc/sources": "workspace:*",
+    "@himyc/inventory": "workspace:*",
+    "@himyc/models": "workspace:*"
+  }
+}

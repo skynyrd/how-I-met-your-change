@@ -1,0 +1,13 @@
+{
+  "name": "@himyc/store",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local data dir, story/stage cache, settings, secrets",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@himyc/schema": "workspace:*"
+  }
+}

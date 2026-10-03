@@ -1,0 +1,14 @@
+{
+  "name": "@himyc/qa",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Contextual question answering",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@himyc/schema": "workspace:*",
+    "@himyc/models": "workspace:*"
+  }
+}

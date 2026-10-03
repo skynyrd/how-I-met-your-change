@@ -1,0 +1,13 @@
+{
+  "name": "@himyc/models",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ModelRunner interface, router, Claude Code CLI + Anthropic API runners",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
+  }
+}

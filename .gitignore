@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+eval-reports/
+playwright-report/
+test-results/
+.DS_Store
+.env
+.env.*

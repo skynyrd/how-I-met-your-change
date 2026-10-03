@@ -1,0 +1,13 @@
+{
+  "name": "@himyc/inventory",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Unified diff parsing, mechanical-change signals, change units, context packing",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@himyc/schema": "workspace:*"
+  }
+}

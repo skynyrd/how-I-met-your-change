@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+import {
+  ChangeStory,
+  extractTokens,
+  indexInventory,
+  parseLineId,
+  parseRichText,
+  portabilityIssues,
+  resolveRef,
+  richTextToPlain,
+  STAGE_SCHEMAS,
+  toJsonSchema,
+  validateStory,
+} from "../src";
+import { tinyInventory, tinyStory } from "./helpers";
+
+describe("ids", () => {
+  it("parses line ids", () => {
+    expect(parseLineId("F3.H2.L14")).toEqual({ file: 3, hunk: 2, line: 14 });
+    expect(parseLineId("F3.H2")).toBeNull();
+  });
+});
+
+describe("rich text", () => {
+  it("parses inline marks and tokens", () => {
+    const [p] = parseRichText("Use `key` with **care** and *calm*, see {{ref:R5}}.");
+    expect(p).toEqual({
+      t: "p",
+      c: [
+        { t: "text", v: "Use " },
+        { t: "code", v: "key" },
+        { t: "text", v: " with " },
+        { t: "strong", c: [{ t: "text", v: "care" }] },
+        { t: "text", v: " and " },
+        { t: "em", c: [{ t: "text", v: "calm" }] },
+        { t: "text", v: ", see " },
+        { t: "token", kind: "ref", id: "R5" },
+        { t: "text", v: "." },
+      ],
+    });
+  });
+  it("parses lists and paragraphs", () => {
+    const blocks = parseRichText("Intro line\ncontinues.\n\n- one\n- two");
+    expect(blocks.map((b) => b.t)).toEqual(["p", "ul"]);
+  });
+  it("never produces markup from hostile input", () => {
+    const blocks = parseRichText("<script>alert(1)</script> [x](javascript:alert(1))");
+    expect(JSON.stringify(blocks)).toContain("<script>");
+    expect(blocks[0]).toMatchObject({ t: "p", c: [{ t: "text" }] });
+  });
+  it("leaves a lone asterisk alone", () => {
+    expect(richTextToPlain("a * b * c")).toBe("a * b * c");
+  });
+  it("extracts tokens", () => {
+    expect(extractTokens("{{concept:C2}} and {{claim:P1}}")).toEqual([
+      { kind: "concept", id: "C2" },
+      { kind: "claim", id: "P1" },
+    ]);
+  });
+});
+
+describe("stage schemas", () => {
+  it.each(Object.entries(STAGE_SCHEMAS))("%s is portable", (_name, schema) => {
+    expect(portabilityIssues(toJsonSchema(schema))).toEqual([]);
+  });
+  it("flags non-portable constructs", () => {
+    expect(portabilityIssues({ type: "string", pattern: "x" })).toEqual(["$.pattern"]);
+  });
+});
+
+describe("resolveRef", () => {
+  const idx = indexInventory(tinyInventory());
+  it("resolves a span on the new side", () => {
+    const r = resolveRef(
+      {
+        id: "R1",
+        fileId: "F1",
+        side: "new",
+        span: { from: "F1.H1.L1", to: "F1.H1.L5" },
+        role: "primary",
+      },
+      idx,
+    );
+    expect(r.ok && [r.value.startLine, r.value.endLine]).toEqual([1, 4]);
+  });
+  it("resolves a unit span", () => {
+    const r = resolveRef(
+      { id: "R2", fileId: "F1", side: "old", span: { unitId: "U1" }, role: "primary" },
+      idx,
+    );
+    expect(r.ok && [r.value.startLine, r.value.endLine]).toEqual([2, 2]);
+  });
+  it("rejects unknown lines and emphasis outside the span", () => {
+    expect(
+      resolveRef(
+        {
+          id: "R3",
+          fileId: "F1",
+          side: "new",
+          span: { from: "F1.H1.L9", to: "F1.H1.L9" },
+          role: "primary",
+        },
+        idx,
+      ).ok,
+    ).toBe(false);
+    expect(
+      resolveRef(
+        {
+          id: "R4",
+          fileId: "F1",
+          side: "new",
+          span: { from: "F1.H1.L3", to: "F1.H1.L4" },
+          emphasis: ["F1.H1.L1"],
+          role: "primary",
+        },
+        idx,
+      ).ok,
+    ).toBe(false);
+  });
+});
+
+describe("validateStory", () => {
+  it("accepts a valid story", () => {
+    const story = ChangeStory.parse(tinyStory());
+    expect(validateStory(story, tinyInventory())).toEqual([]);
+  });
+
+  it("detects coverage gaps and double placement", () => {
+    const s = tinyStory();
+    s.otherChanges = [];
+    expect(validateStory(s, tinyInventory()).map((v) => v.code)).toContain("COVERAGE");
+    const t = tinyStory();
+    t.concepts[0]!.supportingUnitIds = ["U2"];
+    expect(
+      validateStory(t, tinyInventory()).some((v) => v.message.includes("placed 2 times")),
+    ).toBe(true);
+  });
+
+  it("detects unresolved tokens and fabricated quotes", () => {
+    const s = tinyStory();
+    s.problem!.body = [{ type: "prose", text: "See {{ref:R9}}" }];
+    s.problem!.claims[0]!.evidence.sources = [
+      { kind: "pr-description", ref: "pr", quote: "Users were furious" },
+    ];
+    const codes = validateStory(s, tinyInventory()).map((v) => v.code);
+    expect(codes).toContain("TOKEN");
+    expect(codes).toContain("EVIDENCE");
+  });
+
+  it("matches quotes despite whitespace and smart quotes", () => {
+    const s = tinyStory();
+    s.meta.description = "It’s   broken:\nretries could charge twice.";
+    s.problem!.claims[0]!.evidence.sources = [
+      { kind: "pr-description", ref: "pr", quote: "it's broken: retries could charge twice." },
+    ];
+    expect(validateStory(s, tinyInventory())).toEqual([]);
+  });
+
+  it("enforces teaching order prerequisites", () => {
+    const s = tinyStory();
+    const c2 = structuredClone(s.concepts[0]!);
+    c2.id = "C2";
+    c2.unitIds = [];
+    c2.refs = [];
+    c2.body = [];
+    c2.relations = [{ kind: "requires", target: "C1" }];
+    s.concepts.push(c2);
+    s.teachingOrder = ["C2", "C1"];
+    expect(validateStory(s, tinyInventory()).map((v) => v.code)).toContain("ORDER");
+  });
+
+  it("flags 'other' units used as concept subjects", () => {
+    const s = tinyStory();
+    s.otherChanges = [];
+    s.concepts[0]!.unitIds = ["U1", "U2"];
+    expect(validateStory(s, tinyInventory()).map((v) => v.code)).toContain("CLASSIFICATION");
+  });
+});

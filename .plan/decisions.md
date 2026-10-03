@@ -36,9 +36,10 @@ Later, without touching product code: OpenAI / Gemini / OpenRouter APIs,
 local models (Ollama), Codex, Copilot SDK, "Sign in with ChatGPT", and the
 "run inside Claude Code" bridge (mode J). See `research/ai-execution.md`.
 
-Still open: **Q3.1 🟡** whether an Anthropic API key will be available for
-development and evals. Until answered, evals run on the Claude plan, with
-the small smoke subset and recorded outputs to save plan usage (Epic 14).
+**Q3.1 🟢 No Anthropic API key.** The `claude-code-cli` runner is the
+only live runner. `anthropic-api` is still built behind the same interface,
+but it's tested against recorded fixtures only. Evals run on the Claude plan
+and must be frugal (Epic 14 D14.6).
 
 ### Q4 🟢 Change sources → **PRs and commits, from GitHub (public + private) or local repos**
 - GitHub: PR URLs, commit URLs and compare URLs; public and private repos
@@ -113,4 +114,6 @@ the small smoke subset and recorded outputs to save plan usage (Epic 14).
 | 2026-10-03 | Q5 | OAuth device flow ("Connect GitHub"); GitHub App by default (Q5.1) | env / `gh` token fallbacks kept |
 | 2026-10-03 | Q6 | Chapters + scrollytelling | |
 | 2026-10-03 | Q7 | Local library + self-contained HTML export | New Epic 16 |
+| 2026-10-03 | — | Implementation started: TypeScript 7, pnpm workspaces, Vitest 5, Biome 2, Zod 4 | Internal packages export TS source; run via tsx |
+| 2026-10-03 | Q3.1 | No API key → Claude Code CLI runner is the only live runner | API runner kept, fixture-tested |
 | 2026-10-03 | Q8 | Deterministic retrieval + bounded read-only agentic investigation | Validated by evals; toggleable |

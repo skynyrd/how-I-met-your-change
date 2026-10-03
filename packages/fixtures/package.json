@@ -1,0 +1,13 @@
+{
+  "name": "@himyc/fixtures",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fixture repos, diffs and hand-written stories for tests and UI development",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@himyc/schema": "workspace:*"
+  }
+}

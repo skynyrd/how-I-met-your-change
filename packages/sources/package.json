@@ -1,0 +1,13 @@
+{
+  "name": "@himyc/sources",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ChangeSource: GitHub + local git ingestion",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@himyc/schema": "workspace:*"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@himyc/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local HTTP API (Hono) + SSE",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@himyc/schema": "workspace:*",
+    "@himyc/sources": "workspace:*",
+    "@himyc/inventory": "workspace:*",
+    "@himyc/pipeline": "workspace:*",
+    "@himyc/qa": "workspace:*",
+    "@himyc/models": "workspace:*",
+    "@himyc/store": "workspace:*"
+  }
+}

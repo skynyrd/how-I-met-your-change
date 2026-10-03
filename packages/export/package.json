@@ -1,0 +1,13 @@
+{
+  "name": "@himyc/export",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Story library and self-contained HTML export",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@himyc/schema": "workspace:*"
+  }
+}
