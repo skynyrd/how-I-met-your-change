@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "deps:check": "node scripts/check-deps.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm deps:check && pnpm test",
-    "himyc": "tsx apps/cli/src/main.ts"
+    "himyc": "tsx apps/cli/src/main.ts",
+    "fixtures:build": "pnpm --filter @himyc/fixtures build"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

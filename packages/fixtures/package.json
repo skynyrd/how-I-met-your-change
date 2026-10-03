@@ -5,9 +5,14 @@
   "type": "module",
   "description": "Fixture repos, diffs and hand-written stories for tests and UI development",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./data/*": "./data/*"
   },
   "dependencies": {
-    "@himyc/schema": "workspace:*"
+    "@himyc/schema": "workspace:*",
+    "@himyc/inventory": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsx scripts/build-fixtures.ts"
   }
 }

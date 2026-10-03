@@ -57,6 +57,9 @@ importers:
 
   packages/fixtures:
     dependencies:
+      '@himyc/inventory':
+        specifier: workspace:*
+        version: link:../inventory
       '@himyc/schema':
         specifier: workspace:*
         version: link:../schema

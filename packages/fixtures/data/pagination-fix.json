@@ -1,0 +1,441 @@
+{
+ "story": {
+  "schemaVersion": 1,
+  "id": "fixture-pagination-fix",
+  "source": {
+   "kind": "local-commit",
+   "repoPath": "~/code/catalog",
+   "rev": "95b5e5f"
+  },
+  "meta": {
+   "title": "Fix page count",
+   "authors": [
+    {
+     "name": "Ada Lovelace",
+     "email": "ada@example.com"
+    }
+   ],
+   "createdAt": "2026-01-01T00:00:01Z",
+   "baseSha": "6ebbffdf6d856d18b81d9ca99ff0198fa48e025b",
+   "headSha": "95b5e5febc97ad1baa709999eb31f76e77e05fb7",
+   "commits": [
+    {
+     "sha": "95b5e5febc97ad1baa709999eb31f76e77e05fb7",
+     "subject": "Fix page count",
+     "author": {
+      "name": "Ada Lovelace",
+      "email": "ada@example.com"
+     }
+    }
+   ],
+   "linkedIssues": []
+  },
+  "status": "complete",
+  "shape": "compact",
+  "headline": "`pageCount()` now rounds up, so a partly filled last page is no longer dropped.",
+  "problem": {
+   "headline": "The last page of results could disappear.",
+   "perspective": "end-user",
+   "affected": "Anyone browsing a list whose length isn't an exact multiple of the page size. {{claim:P1}}",
+   "body": [
+    {
+     "type": "prose",
+     "text": "The change does not state its motivation. Here is what the code suggests: `pageCount()` divided and rounded *down* {{ref:R1}}, so 21 items at 10 per page made 2 pages, and the 21st item had no page to live on."
+    }
+   ],
+   "claims": [
+    {
+     "id": "P1",
+     "text": "Lists with a partial last page lost their last page.",
+     "evidence": {
+      "level": "inferred",
+      "sources": [
+       {
+        "kind": "code",
+        "codeRef": "R1"
+       }
+      ],
+      "reasoning": "Math.floor(21 / 10) is 2, but 21 items need 3 pages; the new test asserts exactly this case."
+     }
+    }
+   ],
+   "evidenceSummary": "undocumented"
+  },
+  "solution": {
+   "headline": "Round up instead of down.",
+   "body": [
+    {
+     "type": "prose",
+     "text": "A page that is only partly filled is still a page. Rounding the division *up* counts it."
+    }
+   ],
+   "claims": [],
+   "whyItWorks": "`Math.ceil(21 / 10)` is 3, while exact multiples are unaffected: `Math.ceil(20 / 10)` is still 2."
+  },
+  "concepts": [
+   {
+    "id": "C1",
+    "kicker": "The fix",
+    "title": "Rounding up",
+    "thesis": "One character of intent: `floor` becomes `ceil`, and a test pins the partial-page case.",
+    "significance": [
+     "business-logic",
+     "test-behavioral"
+    ],
+    "body": [
+     {
+      "type": "prose",
+      "text": "Compare the two versions {{ref:R1}} {{ref:R2}}. Only the rounding changed."
+     },
+     {
+      "type": "prose",
+      "text": "The new test uses 21 items {{ref:R3}} — the smallest case where the old code was wrong."
+     }
+    ],
+    "why": "Rounding up is the standard way to count containers for items; rounding down silently drops the remainder.",
+    "refs": [
+     {
+      "id": "R1",
+      "fileId": "F2",
+      "side": "old",
+      "span": {
+       "from": "F2.H1.L3",
+       "to": "F2.H1.L3"
+      },
+      "role": "primary",
+      "label": "before"
+     },
+     {
+      "id": "R2",
+      "fileId": "F2",
+      "side": "new",
+      "span": {
+       "from": "F2.H1.L4",
+       "to": "F2.H1.L4"
+      },
+      "role": "primary",
+      "label": "after"
+     },
+     {
+      "id": "R3",
+      "fileId": "F1",
+      "side": "new",
+      "span": {
+       "from": "F1.H1.L5",
+       "to": "F1.H1.L7"
+      },
+      "role": "test",
+      "label": "the new test"
+     }
+    ],
+    "unitIds": [
+     "U2",
+     "U1"
+    ],
+    "supportingUnitIds": [],
+    "relations": [],
+    "presentation": {
+     "layout": "before-after-code",
+     "dimUnrelated": true
+    },
+    "bridge": {
+     "learned": "Partial pages are counted now, and a test keeps it that way."
+    },
+    "claims": [],
+    "suggestedQuestions": [
+     "Could perPage be zero here?"
+    ]
+   }
+  ],
+  "teachingOrder": [
+   "C1"
+  ],
+  "synthesis": {
+   "summary": "A rounding bug dropped the last, partly filled page of a list; `pageCount()` now rounds up {{concept:C1}}, and a test covers the partial page.",
+   "flow": {
+    "id": "flow",
+    "kind": "flow",
+    "nodes": [
+     {
+      "id": "list",
+      "label": "21 items",
+      "role": "data",
+      "status": "unchanged"
+     },
+     {
+      "id": "count",
+      "label": "pageCount()",
+      "role": "component",
+      "status": "changed",
+      "conceptId": "C1"
+     },
+     {
+      "id": "pages",
+      "label": "3 pages",
+      "role": "data",
+      "status": "changed"
+     }
+    ],
+    "edges": [
+     {
+      "from": "list",
+      "to": "count"
+     },
+     {
+      "from": "count",
+      "to": "pages",
+      "label": "rounds up"
+     }
+    ]
+   },
+   "answers": {
+    "problem": "Lists whose length wasn't a multiple of the page size lost their last page (inferred; the commit doesn't say).",
+    "affected": "People browsing paginated lists.",
+    "solution": "Round the page count up instead of down.",
+    "whyItWorks": "Rounding up counts the partly filled last page; exact multiples are unaffected.",
+    "keyPieces": [
+     {
+      "conceptId": "C1",
+      "oneLiner": "floor → ceil, plus a partial-page test"
+     }
+    ],
+    "connections": "The page count feeds the page links; with one more page, the last items are reachable again.",
+    "otherChanges": "Nothing else changed."
+   }
+  },
+  "otherChanges": [],
+  "classification": {
+   "U2": {
+    "tier": "meaningful",
+    "category": "business-logic",
+    "summary": "Rounds the page count up",
+    "confidence": 0.95
+   },
+   "U1": {
+    "tier": "meaningful",
+    "category": "test-behavioral",
+    "summary": "Tests a partial last page",
+    "confidence": 0.9
+   }
+  },
+  "contextFiles": [],
+  "coverage": {
+   "totalUnits": 2,
+   "meaningful": 2,
+   "supporting": 0,
+   "other": 0,
+   "unassigned": []
+  },
+  "provenance": {
+   "pipelineVersion": "fixture",
+   "generatedAt": "2026-10-03T00:00:00Z",
+   "stages": [
+    {
+     "name": "hand-written",
+     "runner": "human",
+     "model": "—",
+     "durationMs": 0,
+     "cached": false
+    }
+   ]
+  },
+  "warnings": []
+ },
+ "bundle": {
+  "inventory": {
+   "version": 1,
+   "files": [
+    {
+     "id": "F1",
+     "path": "src/api/pagination.test.ts",
+     "status": "modified",
+     "isBinary": false,
+     "additions": 4,
+     "deletions": 0,
+     "signals": [
+      {
+       "signal": "test-file",
+       "reason": "Test file"
+      }
+     ],
+     "language": "typescript"
+    },
+    {
+     "id": "F2",
+     "path": "src/api/pagination.ts",
+     "status": "modified",
+     "isBinary": false,
+     "additions": 1,
+     "deletions": 1,
+     "signals": [],
+     "language": "typescript"
+    }
+   ],
+   "hunks": [
+    {
+     "id": "F1.H1",
+     "fileId": "F1",
+     "header": "@@ -3,3 +3,7 @@ import { pageCount } from \"./pagination\";",
+     "oldStart": 3,
+     "oldLines": 3,
+     "newStart": 3,
+     "newLines": 7,
+     "lines": [
+      {
+       "id": "F1.H1.L1",
+       "kind": "context",
+       "text": "test(\"exact pages\", () => {",
+       "oldNo": 3,
+       "newNo": 3
+      },
+      {
+       "id": "F1.H1.L2",
+       "kind": "context",
+       "text": "  expect(pageCount(20, 10)).toBe(2);",
+       "oldNo": 4,
+       "newNo": 4
+      },
+      {
+       "id": "F1.H1.L3",
+       "kind": "context",
+       "text": "});",
+       "oldNo": 5,
+       "newNo": 5
+      },
+      {
+       "id": "F1.H1.L4",
+       "kind": "add",
+       "text": "",
+       "newNo": 6
+      },
+      {
+       "id": "F1.H1.L5",
+       "kind": "add",
+       "text": "test(\"a partial last page still counts\", () => {",
+       "newNo": 7
+      },
+      {
+       "id": "F1.H1.L6",
+       "kind": "add",
+       "text": "  expect(pageCount(21, 10)).toBe(3);",
+       "newNo": 8
+      },
+      {
+       "id": "F1.H1.L7",
+       "kind": "add",
+       "text": "});",
+       "newNo": 9
+      }
+     ]
+    },
+    {
+     "id": "F2.H1",
+     "fileId": "F2",
+     "header": "@@ -1,4 +1,4 @@",
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      {
+       "id": "F2.H1.L1",
+       "kind": "context",
+       "text": "/** Number of pages needed to show `total` items, `perPage` at a time. */",
+       "oldNo": 1,
+       "newNo": 1
+      },
+      {
+       "id": "F2.H1.L2",
+       "kind": "context",
+       "text": "export function pageCount(total: number, perPage: number): number {",
+       "oldNo": 2,
+       "newNo": 2
+      },
+      {
+       "id": "F2.H1.L3",
+       "kind": "del",
+       "text": "  return Math.floor(total / perPage);",
+       "oldNo": 3
+      },
+      {
+       "id": "F2.H1.L4",
+       "kind": "add",
+       "text": "  return Math.ceil(total / perPage);",
+       "newNo": 3
+      },
+      {
+       "id": "F2.H1.L5",
+       "kind": "context",
+       "text": "}",
+       "oldNo": 4,
+       "newNo": 4
+      }
+     ]
+    }
+   ],
+   "units": [
+    {
+     "id": "U1",
+     "fileId": "F1",
+     "hunkIds": [
+      "F1.H1"
+     ],
+     "lineIds": [
+      "F1.H1.L4",
+      "F1.H1.L5",
+      "F1.H1.L6",
+      "F1.H1.L7"
+     ],
+     "signals": [
+      {
+       "signal": "test-file",
+       "reason": "Test file"
+      }
+     ],
+     "stats": {
+      "additions": 4,
+      "deletions": 0
+     },
+     "symbol": {
+      "name": "import { pageCount } from \"./pagination\";",
+      "kind": "other",
+      "side": "both"
+     }
+    },
+    {
+     "id": "U2",
+     "fileId": "F2",
+     "hunkIds": [
+      "F2.H1"
+     ],
+     "lineIds": [
+      "F2.H1.L3",
+      "F2.H1.L4"
+     ],
+     "signals": [],
+     "stats": {
+      "additions": 1,
+      "deletions": 1
+     }
+    }
+   ],
+   "stats": {
+    "files": 2,
+    "additions": 5,
+    "deletions": 1
+   }
+  },
+  "contextFiles": [],
+  "contextWindows": [],
+  "unitToConcept": {
+   "U2": {
+    "conceptId": "C1",
+    "tier": "meaningful"
+   },
+   "U1": {
+    "conceptId": "C1",
+    "tier": "meaningful"
+   }
+  }
+ }
+}

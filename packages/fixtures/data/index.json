@@ -1,0 +1,17 @@
+[
+ {
+  "name": "retry-idempotency",
+  "description": "Medium cross-layer feature with mechanical noise (the reference story)",
+  "headline": "Payment retries now carry an idempotency key, so a retry can no longer charge a customer twice."
+ },
+ {
+  "name": "pagination-fix",
+  "description": "A one-line fix with no stated motivation (scale-down path)",
+  "headline": "`pageCount()` now rounds up, so a partly filled last page is no longer dropped."
+ },
+ {
+  "name": "retry-idempotency-partial",
+  "description": "The reference story with a degraded step and no synthesis",
+  "headline": "Payment retries now carry an idempotency key, so a retry can no longer charge a customer twice."
+ }
+]

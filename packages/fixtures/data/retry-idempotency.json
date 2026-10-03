@@ -1,0 +1,2402 @@
+{
+ "story": {
+  "schemaVersion": 1,
+  "id": "fixture-retry-idempotency",
+  "source": {
+   "kind": "github-pr",
+   "host": "github.com",
+   "owner": "acme",
+   "repo": "shop",
+   "number": 482
+  },
+  "meta": {
+   "title": "Make payment retries idempotent",
+   "description": "Checkout sometimes times out while Stripe is still processing the charge. The payment worker then retries, and the customer is charged twice.\n\nThis gives every payment attempt an idempotency key, sends it to Stripe, and stores it with the payment, so a retry returns the original payment instead of charging again.\n\nFixes #212.",
+   "authors": [
+    {
+     "name": "Ada Lovelace",
+     "login": "ada"
+    }
+   ],
+   "createdAt": "2026-09-21T10:12:00Z",
+   "mergedAt": "2026-09-23T08:40:00Z",
+   "baseSha": "179d46ec5dce167f1b992b00a43cbf377302e52d",
+   "headSha": "345b915e66a93064e95c2728e60179ba36238227",
+   "mergeBaseSha": "179d46ec5dce167f1b992b00a43cbf377302e52d",
+   "commits": [
+    {
+     "sha": "345b915e66a93064e95c2728e60179ba36238227",
+     "subject": "Make payment retries idempotent",
+     "author": {
+      "name": "Ada Lovelace",
+      "email": "ada@example.com"
+     },
+     "date": "2026-01-01T00:00:01Z"
+    }
+   ],
+   "linkedIssues": [
+    {
+     "ref": "#212",
+     "title": "Customers charged twice after checkout timeout",
+     "body": "Support reported 14 double charges this week. In every case checkout showed a timeout error and the payment worker retried the order.",
+     "url": "https://github.com/acme/shop/issues/212",
+     "state": "closed"
+    }
+   ],
+   "labels": [
+    "payments",
+    "bug"
+   ],
+   "url": "https://github.com/acme/shop/pull/482"
+  },
+  "status": "complete",
+  "shape": "full",
+  "headline": "Payment retries now carry an idempotency key, so a retry can no longer charge a customer twice.",
+  "problem": {
+   "headline": "A retried payment could charge the customer twice.",
+   "perspective": "end-user",
+   "affected": "Customers whose checkout timed out while Stripe was still processing — {{claim:P2}} — and the support team handling the refunds.",
+   "body": [
+    {
+     "type": "prose",
+     "text": "When checkout times out, the payment worker doesn't know whether Stripe charged the card. It retries — up to three times {{ref:R1}} — and each retry is a brand-new charge request. If the first one actually went through, the customer pays twice. {{claim:P1}}"
+    },
+    {
+     "type": "diagram",
+     "diagram": {
+      "id": "problem-flow",
+      "kind": "flow",
+      "caption": "Before: a timeout looks like a failure, so the worker charges again.",
+      "nodes": [
+       {
+        "id": "customer",
+        "label": "Customer",
+        "role": "actor",
+        "status": "unchanged"
+       },
+       {
+        "id": "checkout",
+        "label": "Checkout",
+        "role": "component",
+        "status": "unchanged"
+       },
+       {
+        "id": "worker",
+        "label": "Payment worker",
+        "role": "component",
+        "status": "unchanged",
+        "sublabel": "retries on timeout"
+       },
+       {
+        "id": "stripe",
+        "label": "Stripe",
+        "role": "external",
+        "status": "unchanged"
+       }
+      ],
+      "edges": [
+       {
+        "from": "customer",
+        "to": "checkout",
+        "label": "pays"
+       },
+       {
+        "from": "checkout",
+        "to": "worker",
+        "style": "async"
+       },
+       {
+        "from": "worker",
+        "to": "stripe",
+        "label": "charge"
+       },
+       {
+        "from": "worker",
+        "to": "stripe",
+        "label": "retry = new charge",
+        "status": "failing"
+       }
+      ]
+     }
+    },
+    {
+     "type": "prose",
+     "text": "Nothing in `charge()` told Stripe that the second request was the same payment as the first {{ref:R2}}, and nothing in our own database could recognise it either."
+    }
+   ],
+   "claims": [
+    {
+     "id": "P1",
+     "text": "Retries after a timeout double-charged customers.",
+     "evidence": {
+      "level": "observed",
+      "sources": [
+       {
+        "kind": "pr-description",
+        "ref": "pr",
+        "quote": "The payment worker then retries, and the customer is charged twice."
+       }
+      ]
+     }
+    },
+    {
+     "id": "P2",
+     "text": "14 double charges were reported in one week.",
+     "evidence": {
+      "level": "observed",
+      "sources": [
+       {
+        "kind": "issue",
+        "ref": "#212",
+        "quote": "Support reported 14 double charges this week."
+       }
+      ]
+     }
+    }
+   ],
+   "evidenceSummary": "well-documented"
+  },
+  "solution": {
+   "headline": "Give every payment attempt a key, and let both Stripe and our database recognise it.",
+   "body": [
+    {
+     "type": "prose",
+     "text": "The fix doesn't try to make timeouts less likely. It makes retries *harmless*: each payment attempt gets a stable **idempotency key**, and every retry of that attempt carries the same key."
+    },
+    {
+     "type": "prose",
+     "text": "The key is used twice. Stripe deduplicates requests that share a key, so a repeated charge returns the original charge. And the payments table stores the key, so if our side already recorded the payment, the retry returns it without calling Stripe at all."
+    }
+   ],
+   "claims": [],
+   "beforeAfter": {
+    "morph": true,
+    "before": {
+     "id": "solution-before",
+     "kind": "flow",
+     "nodes": [
+      {
+       "id": "worker",
+       "label": "Payment worker",
+       "role": "component",
+       "status": "unchanged"
+      },
+      {
+       "id": "charge",
+       "label": "charge()",
+       "role": "component",
+       "status": "unchanged"
+      },
+      {
+       "id": "stripe",
+       "label": "Stripe",
+       "role": "external",
+       "status": "unchanged"
+      },
+      {
+       "id": "payments",
+       "label": "payments table",
+       "role": "data",
+       "status": "unchanged"
+      }
+     ],
+     "edges": [
+      {
+       "from": "worker",
+       "to": "charge",
+       "label": "each retry"
+      },
+      {
+       "from": "charge",
+       "to": "stripe",
+       "label": "new charge",
+       "status": "failing"
+      },
+      {
+       "from": "charge",
+       "to": "payments",
+       "label": "insert"
+      }
+     ]
+    },
+    "after": {
+     "id": "solution-after",
+     "kind": "flow",
+     "nodes": [
+      {
+       "id": "worker",
+       "label": "Payment worker",
+       "role": "component",
+       "status": "unchanged"
+      },
+      {
+       "id": "charge",
+       "label": "charge()",
+       "role": "component",
+       "status": "changed",
+       "conceptId": "C3"
+      },
+      {
+       "id": "key",
+       "label": "Idempotency key",
+       "role": "component",
+       "status": "added",
+       "conceptId": "C1"
+      },
+      {
+       "id": "payments",
+       "label": "payments table",
+       "role": "data",
+       "status": "changed",
+       "conceptId": "C2"
+      },
+      {
+       "id": "stripe",
+       "label": "Stripe",
+       "role": "external",
+       "status": "unchanged"
+      }
+     ],
+     "edges": [
+      {
+       "from": "worker",
+       "to": "charge",
+       "label": "each retry"
+      },
+      {
+       "from": "charge",
+       "to": "key",
+       "label": "same key",
+       "status": "added"
+      },
+      {
+       "from": "charge",
+       "to": "payments",
+       "label": "seen this key?",
+       "status": "added"
+      },
+      {
+       "from": "charge",
+       "to": "stripe",
+       "label": "charge + key",
+       "status": "changed"
+      }
+     ]
+    }
+   },
+   "whyItWorks": "A retry of the same attempt produces the same key, and both Stripe and the payments table treat a repeated key as “already done”. Retrying becomes safe, so the worker can keep retrying on timeouts."
+  },
+  "concepts": [
+   {
+    "id": "C1",
+    "kicker": "The new idea",
+    "title": "One key per payment attempt",
+    "thesis": "`idempotencyKey()` names a payment attempt, so every retry of that attempt can say “I'm the same request”.",
+    "significance": [
+     "new-concept"
+    ],
+    "body": [
+     {
+      "type": "prose",
+      "text": "Everything in this change rests on a small function {{ref:R3}}. It builds a key from the order id and the payment *attempt* — not from the time, and not from a random number. Calling it twice for the same attempt gives the same key; that's the whole point."
+     },
+     {
+      "type": "prose",
+      "text": "Why the attempt and not just the order? A customer whose card is declined may try again with another card. That's a new payment, and it must not be mistaken for a retry, so `Order` gains a `paymentAttempt` counter {{ref:R4}}."
+     },
+     {
+      "type": "excerpt",
+      "refs": [
+       "R3"
+      ]
+     }
+    ],
+    "why": "A key derived from stable data survives process restarts and worker crashes, which a random key generated per request would not.",
+    "refs": [
+     {
+      "id": "R3",
+      "fileId": "F7",
+      "side": "new",
+      "span": {
+       "from": "F7.H1.L7",
+       "to": "F7.H1.L9"
+      },
+      "role": "primary",
+      "emphasis": [
+       "F7.H1.L8"
+      ],
+      "label": "the key"
+     },
+     {
+      "id": "R4",
+      "fileId": "F10",
+      "side": "new",
+      "span": {
+       "from": "F10.H1.L4",
+       "to": "F10.H1.L5"
+      },
+      "role": "supporting",
+      "label": "a new field on Order"
+     }
+    ],
+    "unitIds": [
+     "U7"
+    ],
+    "supportingUnitIds": [
+     "U10",
+     "U11"
+    ],
+    "relations": [],
+    "presentation": {
+     "layout": "prose-then-excerpt",
+     "dimUnrelated": true,
+     "annotations": [
+      {
+       "at": "F7.H1.L8",
+       "text": "same attempt → same key"
+      }
+     ]
+    },
+    "bridge": {
+     "learned": "A payment attempt now has a stable name.",
+     "next": "Next: where that name is remembered, so a retry can be recognised later."
+    },
+    "claims": [],
+    "suggestedQuestions": [
+     "Why not use a random UUID per request?",
+     "What increments paymentAttempt?"
+    ]
+   },
+   {
+    "id": "C2",
+    "kicker": "The data model",
+    "title": "Remembering keys in the database",
+    "thesis": "Payments store the key that created them, and the database refuses two payments with the same key.",
+    "significance": [
+     "data-model"
+    ],
+    "body": [
+     {
+      "type": "prose",
+      "text": "A migration adds an `idempotency_key` column with a **unique index** {{ref:R5}}. The index is the safety net: even if two retries raced each other, the database would reject the second insert."
+     },
+     {
+      "type": "prose",
+      "text": "A small repository method makes the key searchable from the payment code {{ref:R6}}."
+     }
+    ],
+    "why": "Stripe only deduplicates its own side. Storing the key lets our code answer “did we already record this payment?” without a network call.",
+    "refs": [
+     {
+      "id": "R5",
+      "fileId": "F1",
+      "side": "new",
+      "span": {
+       "from": "F1.H1.L1",
+       "to": "F1.H1.L3"
+      },
+      "role": "primary",
+      "emphasis": [
+       "F1.H1.L3"
+      ],
+      "label": "the migration"
+     },
+     {
+      "id": "R6",
+      "fileId": "F5",
+      "side": "new",
+      "span": {
+       "from": "F5.H1.L4",
+       "to": "F5.H1.L5"
+      },
+      "role": "supporting",
+      "label": "lookup by key"
+     }
+    ],
+    "unitIds": [
+     "U1"
+    ],
+    "supportingUnitIds": [
+     "U5"
+    ],
+    "relations": [
+     {
+      "kind": "stores",
+      "target": "C1",
+      "note": "stores the key from C1"
+     }
+    ],
+    "presentation": {
+     "layout": "ref-tour",
+     "dimUnrelated": true,
+     "tourOrder": [
+      "R5",
+      "R6"
+     ]
+    },
+    "bridge": {
+     "learned": "The database can now tell whether a key was already used.",
+     "next": "Next: how `charge()` uses the key on both sides."
+    },
+    "claims": [
+     {
+      "id": "P3",
+      "text": "Concurrent duplicate inserts are rejected by the unique index.",
+      "evidence": {
+       "level": "inferred",
+       "sources": [
+        {
+         "kind": "code",
+         "codeRef": "R5"
+        }
+       ],
+       "reasoning": "A unique index on idempotency_key makes a second row with the same key fail at insert time."
+      }
+     }
+    ]
+   },
+   {
+    "id": "C3",
+    "kicker": "The core change",
+    "title": "Charging at most once",
+    "thesis": "`charge()` checks for an existing payment first, and sends the key to Stripe when it does charge.",
+    "significance": [
+     "business-logic"
+    ],
+    "body": [
+     {
+      "type": "prose",
+      "text": "The new `charge()` has two lines of defence. First it looks for a payment with this key {{ref:R7}}: if a previous attempt succeeded and only its *response* was lost, the payment is already in the table, and it's returned as is."
+     },
+     {
+      "type": "prose",
+      "text": "If there's no record yet, the charge goes to Stripe with the key {{ref:R8}}. When the earlier request had reached Stripe but not our database, Stripe recognises the key and returns the original charge instead of creating a second one. Either way, the card is charged once. {{claim:P4}}"
+     }
+    ],
+    "why": "Each check covers a different failure: the database check covers “we recorded it but the caller timed out”, Stripe's check covers “Stripe charged but we never recorded it”.",
+    "refs": [
+     {
+      "id": "R7",
+      "fileId": "F9",
+      "side": "new",
+      "span": {
+       "from": "F9.H1.L12",
+       "to": "F9.H1.L16"
+      },
+      "role": "primary",
+      "emphasis": [
+       "F9.H1.L15",
+       "F9.H1.L16"
+      ],
+      "label": "check first"
+     },
+     {
+      "id": "R8",
+      "fileId": "F9",
+      "side": "new",
+      "span": {
+       "from": "F9.H1.L18",
+       "to": "F9.H1.L31"
+      },
+      "role": "primary",
+      "emphasis": [
+       "F9.H1.L24",
+       "F9.H1.L31"
+      ],
+      "label": "send and store the key"
+     },
+     {
+      "id": "R9",
+      "fileId": "F9",
+      "side": "old",
+      "span": {
+       "from": "F9.H1.L7",
+       "to": "F9.H1.L11"
+      },
+      "role": "context",
+      "label": "before: no key"
+     }
+    ],
+    "unitIds": [
+     "U9"
+    ],
+    "supportingUnitIds": [],
+    "relations": [
+     {
+      "kind": "requires",
+      "target": "C1"
+     },
+     {
+      "kind": "requires",
+      "target": "C2"
+     },
+     {
+      "kind": "tested-by",
+      "target": "C4"
+     }
+    ],
+    "presentation": {
+     "layout": "code-stage",
+     "dimUnrelated": true,
+     "annotations": [
+      {
+       "at": "F9.H1.L15",
+       "text": "our side: already recorded?"
+      },
+      {
+       "at": "F9.H1.L24",
+       "text": "Stripe's side: same key, same charge"
+      }
+     ]
+    },
+    "bridge": {
+     "learned": "A retry either finds the payment or gets Stripe's original charge back.",
+     "next": "Next: the test that pins this down."
+    },
+    "claims": [
+     {
+      "id": "P4",
+      "text": "Stripe returns the original charge for a repeated idempotency key.",
+      "evidence": {
+       "level": "inferred",
+       "sources": [
+        {
+         "kind": "code",
+         "codeRef": "R8"
+        }
+       ],
+       "reasoning": "The key is passed as Stripe's idempotencyKey request option, whose purpose is request deduplication."
+      }
+     }
+    ]
+   },
+   {
+    "id": "C4",
+    "kicker": "The proof",
+    "title": "A timeout, then a harmless retry",
+    "thesis": "The new test recreates the incident: the first request charges the card but times out, and the retry doesn't charge again.",
+    "significance": [
+     "test-behavioral"
+    ],
+    "body": [
+     {
+      "type": "prose",
+      "text": "The first test is the bug report, written as code {{ref:R10}}: the fake Stripe charges the card and *then* times out, exactly what checkout experienced. After the retry, there's still only one charge."
+     },
+     {
+      "type": "prose",
+      "text": "The second test guards the boundary from {{concept:C1}}: a new payment attempt must get a new key {{ref:R11}}, or a customer retrying with another card would be stuck with the declined payment."
+     }
+    ],
+    "why": "Tests that reproduce the failure mode keep the fix from regressing silently.",
+    "refs": [
+     {
+      "id": "R10",
+      "fileId": "F8",
+      "side": "new",
+      "span": {
+       "from": "F8.H1.L6",
+       "to": "F8.H1.L16"
+      },
+      "role": "test",
+      "emphasis": [
+       "F8.H1.L10",
+       "F8.H1.L15"
+      ],
+      "label": "the incident, as a test"
+     },
+     {
+      "id": "R11",
+      "fileId": "F8",
+      "side": "new",
+      "span": {
+       "from": "F8.H1.L19",
+       "to": "F8.H1.L22"
+      },
+      "role": "test",
+      "label": "new attempt, new key"
+     }
+    ],
+    "unitIds": [
+     "U8"
+    ],
+    "supportingUnitIds": [],
+    "relations": [
+     {
+      "kind": "requires",
+      "target": "C3"
+     }
+    ],
+    "presentation": {
+     "layout": "prose-then-excerpt",
+     "dimUnrelated": true
+    },
+    "bridge": {
+     "learned": "The double charge is now a test that would fail if it came back."
+    },
+    "claims": [],
+    "suggestedQuestions": [
+     "Does the worker still retry on timeouts?"
+    ]
+   }
+  ],
+  "teachingOrder": [
+   "C1",
+   "C2",
+   "C3",
+   "C4"
+  ],
+  "orderingRationale": "The key is the new idea everything else uses; storage comes next because charge() depends on it; the test closes the loop.",
+  "synthesis": {
+   "summary": "Checkout timeouts made the worker retry charges that had already gone through. Now every payment attempt has a stable key ({{concept:C1}}) that is stored with the payment ({{concept:C2}}) and sent to Stripe; `charge()` returns the existing payment when it sees a key again ({{concept:C3}}), and a test reproduces the original incident ({{concept:C4}}).",
+   "flow": {
+    "id": "synthesis-flow",
+    "kind": "flow",
+    "nodes": [
+     {
+      "id": "worker",
+      "label": "Payment worker",
+      "role": "component",
+      "status": "unchanged",
+      "sublabel": "retries on timeout"
+     },
+     {
+      "id": "charge",
+      "label": "charge()",
+      "role": "component",
+      "status": "changed",
+      "conceptId": "C3"
+     },
+     {
+      "id": "key",
+      "label": "Idempotency key",
+      "role": "component",
+      "status": "added",
+      "conceptId": "C1"
+     },
+     {
+      "id": "table",
+      "label": "payments.idempotency_key",
+      "role": "data",
+      "status": "added",
+      "conceptId": "C2"
+     },
+     {
+      "id": "stripe",
+      "label": "Stripe",
+      "role": "external",
+      "status": "unchanged"
+     },
+     {
+      "id": "test",
+      "label": "Retry test",
+      "role": "step",
+      "status": "added",
+      "conceptId": "C4"
+     }
+    ],
+    "edges": [
+     {
+      "from": "worker",
+      "to": "charge"
+     },
+     {
+      "from": "charge",
+      "to": "key",
+      "label": "derives"
+     },
+     {
+      "from": "charge",
+      "to": "table",
+      "label": "checks, then stores"
+     },
+     {
+      "from": "charge",
+      "to": "stripe",
+      "label": "sends key"
+     },
+     {
+      "from": "test",
+      "to": "charge",
+      "label": "proves",
+      "style": "data"
+     }
+    ]
+   },
+   "answers": {
+    "problem": "When checkout timed out, the payment worker retried charges that Stripe had already processed, charging customers twice.",
+    "affected": "Customers whose checkout timed out (14 reported in one week) and the support team issuing refunds.",
+    "solution": "Give every payment attempt a stable idempotency key, store it with the payment, and send it to Stripe.",
+    "whyItWorks": "Both Stripe and the payments table treat a repeated key as the same payment, so a retry returns the original instead of charging again.",
+    "keyPieces": [
+     {
+      "conceptId": "C1",
+      "oneLiner": "idempotencyKey(): one stable key per payment attempt"
+     },
+     {
+      "conceptId": "C2",
+      "oneLiner": "A unique idempotency_key column and a lookup by key"
+     },
+     {
+      "conceptId": "C3",
+      "oneLiner": "charge() checks the table first, then charges Stripe with the key"
+     },
+     {
+      "conceptId": "C4",
+      "oneLiner": "A test that reproduces the timeout-then-retry incident"
+     }
+    ],
+    "connections": "The worker calls charge(); charge() derives the key, asks the table, and only then charges Stripe with the same key.",
+    "otherChanges": "A Stripe SDK bump and its lockfile, a regenerated schema file, a reformatted helper and a docs section — none change behavior."
+   }
+  },
+  "otherChanges": [
+   {
+    "id": "G1",
+    "category": "dependency-bump",
+    "label": "1 dependency bump",
+    "reason": "Bumps the Stripe SDK from 14.2 to 14.5; nothing in this change depends on the new version.",
+    "unitIds": [
+     "U3"
+    ],
+    "stats": {
+     "files": 1,
+     "additions": 1,
+     "deletions": 1
+    }
+   },
+   {
+    "id": "G2",
+    "category": "lockfile",
+    "label": "1 dependency lockfile",
+    "reason": "Dependency lockfile (pnpm-lock.yaml)",
+    "unitIds": [
+     "U4"
+    ],
+    "stats": {
+     "files": 1,
+     "additions": 2,
+     "deletions": 2
+    }
+   },
+   {
+    "id": "G3",
+    "category": "generated",
+    "label": "1 generated file",
+    "reason": "Generated: header contains @generated",
+    "unitIds": [
+     "U6"
+    ],
+    "stats": {
+     "files": 1,
+     "additions": 1,
+     "deletions": 0
+    }
+   },
+   {
+    "id": "G4",
+    "category": "formatting",
+    "label": "1 formatting change",
+    "reason": "formatMoney was reformatted; its behavior is unchanged.",
+    "unitIds": [
+     "U12"
+    ],
+    "stats": {
+     "files": 1,
+     "additions": 2,
+     "deletions": 1
+    }
+   },
+   {
+    "id": "G5",
+    "category": "docs",
+    "label": "1 documentation change",
+    "reason": "Documents retries and idempotency keys for other developers.",
+    "unitIds": [
+     "U2"
+    ],
+    "stats": {
+     "files": 1,
+     "additions": 6,
+     "deletions": 0
+    }
+   }
+  ],
+  "classification": {
+   "U7": {
+    "tier": "meaningful",
+    "confidence": 0.9,
+    "category": "new-concept",
+    "summary": "Adds idempotencyKey(), one key per payment attempt"
+   },
+   "U10": {
+    "tier": "supporting",
+    "category": "types",
+    "summary": "Adds paymentAttempt to Order and idempotencyKey to Payment",
+    "confidence": 0.85
+   },
+   "U11": {
+    "tier": "supporting",
+    "category": "types",
+    "summary": "Adds paymentAttempt to Order and idempotencyKey to Payment",
+    "confidence": 0.85
+   },
+   "U1": {
+    "tier": "meaningful",
+    "confidence": 0.9,
+    "category": "data-model",
+    "summary": "Adds a unique idempotency_key column to payments"
+   },
+   "U5": {
+    "tier": "supporting",
+    "category": "plumbing",
+    "summary": "Adds findByIdempotencyKey to the payments repository",
+    "confidence": 0.85
+   },
+   "U9": {
+    "tier": "meaningful",
+    "confidence": 0.9,
+    "category": "business-logic",
+    "summary": "charge() looks up the key first and sends it to Stripe"
+   },
+   "U8": {
+    "tier": "meaningful",
+    "confidence": 0.9,
+    "category": "test-behavioral",
+    "summary": "Tests that a retried charge charges the card once"
+   },
+   "U3": {
+    "tier": "other",
+    "category": "dependency-bump",
+    "summary": "Bumps stripe from 14.2 to 14.5",
+    "confidence": 0.8
+   },
+   "U4": {
+    "tier": "other",
+    "category": "lockfile",
+    "summary": "Dependency lockfile (pnpm-lock.yaml)",
+    "confidence": 1
+   },
+   "U6": {
+    "tier": "other",
+    "category": "generated",
+    "summary": "Generated: header contains @generated",
+    "confidence": 1
+   },
+   "U12": {
+    "tier": "other",
+    "category": "formatting",
+    "summary": "Reformats formatMoney without changing it",
+    "confidence": 0.95
+   },
+   "U2": {
+    "tier": "other",
+    "category": "docs",
+    "summary": "Documents retries and idempotency keys",
+    "confidence": 0.9
+   }
+  },
+  "storyRefs": [
+   {
+    "id": "R1",
+    "fileId": "X1",
+    "side": "new",
+    "span": {
+     "contextLines": {
+      "start": 7,
+      "end": 14
+     }
+    },
+    "role": "context",
+    "label": "the retry loop (unchanged)"
+   },
+   {
+    "id": "R2",
+    "fileId": "F9",
+    "side": "old",
+    "span": {
+     "from": "F9.H1.L7",
+     "to": "F9.H1.L11"
+    },
+    "role": "context",
+    "label": "no key before"
+   }
+  ],
+  "contextFiles": [
+   {
+    "id": "X1",
+    "path": "src/payments/worker.ts",
+    "side": "new",
+    "ranges": [
+     {
+      "start": 6,
+      "end": 19
+     }
+    ],
+    "via": "investigation"
+   }
+  ],
+  "investigation": {
+   "enabled": true,
+   "toolCalls": 3,
+   "bytesRead": 2140,
+   "findings": [
+    {
+     "question": "How does a charge get retried?",
+     "answer": "`processPayment` calls `charge()` up to three times and treats timeouts as retryable {{ref:R1}}.",
+     "refs": [
+      "R1"
+     ],
+     "evidence": {
+      "level": "observed",
+      "sources": []
+     }
+    }
+   ]
+  },
+  "coverage": {
+   "totalUnits": 12,
+   "meaningful": 4,
+   "supporting": 3,
+   "other": 5,
+   "unassigned": []
+  },
+  "provenance": {
+   "pipelineVersion": "fixture",
+   "generatedAt": "2026-10-03T00:00:00Z",
+   "stages": [
+    {
+     "name": "hand-written",
+     "runner": "human",
+     "model": "—",
+     "durationMs": 0,
+     "cached": false
+    }
+   ]
+  },
+  "warnings": []
+ },
+ "bundle": {
+  "inventory": {
+   "version": 1,
+   "files": [
+    {
+     "id": "F1",
+     "path": "db/migrations/0007_payment_idempotency_key.sql",
+     "status": "added",
+     "isBinary": false,
+     "additions": 3,
+     "deletions": 0,
+     "signals": [],
+     "language": "sql",
+     "newMode": "100644"
+    },
+    {
+     "id": "F2",
+     "path": "docs/payments.md",
+     "status": "modified",
+     "isBinary": false,
+     "additions": 6,
+     "deletions": 0,
+     "signals": [
+      {
+       "signal": "docs-file",
+       "reason": "Documentation"
+      }
+     ],
+     "language": "markdown"
+    },
+    {
+     "id": "F3",
+     "path": "package.json",
+     "status": "modified",
+     "isBinary": false,
+     "additions": 1,
+     "deletions": 1,
+     "signals": [
+      {
+       "signal": "dependency-version",
+       "reason": "Only dependency versions changed"
+      }
+     ],
+     "language": "json"
+    },
+    {
+     "id": "F4",
+     "path": "pnpm-lock.yaml",
+     "status": "modified",
+     "isBinary": false,
+     "additions": 2,
+     "deletions": 2,
+     "signals": [
+      {
+       "signal": "lockfile",
+       "reason": "Dependency lockfile (pnpm-lock.yaml)"
+      }
+     ],
+     "language": "yaml"
+    },
+    {
+     "id": "F5",
+     "path": "src/db/client.ts",
+     "status": "modified",
+     "isBinary": false,
+     "additions": 3,
+     "deletions": 0,
+     "signals": [],
+     "language": "typescript"
+    },
+    {
+     "id": "F6",
+     "path": "src/db/schema.generated.ts",
+     "status": "modified",
+     "isBinary": false,
+     "additions": 1,
+     "deletions": 0,
+     "signals": [
+      {
+       "signal": "generated",
+       "reason": "Generated: generated file suffix"
+      }
+     ],
+     "language": "typescript"
+    },
+    {
+     "id": "F7",
+     "path": "src/payments/keys.ts",
+     "status": "added",
+     "isBinary": false,
+     "additions": 9,
+     "deletions": 0,
+     "signals": [],
+     "language": "typescript",
+     "newMode": "100644"
+    },
+    {
+     "id": "F8",
+     "path": "src/payments/service.test.ts",
+     "status": "added",
+     "isBinary": false,
+     "additions": 23,
+     "deletions": 0,
+     "signals": [
+      {
+       "signal": "test-file",
+       "reason": "Test file"
+      }
+     ],
+     "language": "typescript",
+     "newMode": "100644"
+    },
+    {
+     "id": "F9",
+     "path": "src/payments/service.ts",
+     "status": "modified",
+     "isBinary": false,
+     "additions": 16,
+     "deletions": 5,
+     "signals": [],
+     "language": "typescript"
+    },
+    {
+     "id": "F10",
+     "path": "src/payments/types.ts",
+     "status": "modified",
+     "isBinary": false,
+     "additions": 3,
+     "deletions": 0,
+     "signals": [],
+     "language": "typescript"
+    },
+    {
+     "id": "F11",
+     "path": "src/util/money.ts",
+     "status": "modified",
+     "isBinary": false,
+     "additions": 2,
+     "deletions": 1,
+     "signals": [],
+     "language": "typescript"
+    }
+   ],
+   "hunks": [
+    {
+     "id": "F1.H1",
+     "fileId": "F1",
+     "header": "@@ -0,0 +1,3 @@",
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      {
+       "id": "F1.H1.L1",
+       "kind": "add",
+       "text": "-- Remember which request created each payment, so retries can be recognised.",
+       "newNo": 1
+      },
+      {
+       "id": "F1.H1.L2",
+       "kind": "add",
+       "text": "ALTER TABLE payments ADD COLUMN idempotency_key TEXT;",
+       "newNo": 2
+      },
+      {
+       "id": "F1.H1.L3",
+       "kind": "add",
+       "text": "CREATE UNIQUE INDEX payments_idempotency_key_idx ON payments (idempotency_key);",
+       "newNo": 3
+      }
+     ]
+    },
+    {
+     "id": "F2.H1",
+     "fileId": "F2",
+     "header": "@@ -1,3 +1,9 @@",
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 9,
+     "lines": [
+      {
+       "id": "F2.H1.L1",
+       "kind": "context",
+       "text": "# Payments",
+       "oldNo": 1,
+       "newNo": 1
+      },
+      {
+       "id": "F2.H1.L2",
+       "kind": "context",
+       "text": "",
+       "oldNo": 2,
+       "newNo": 2
+      },
+      {
+       "id": "F2.H1.L3",
+       "kind": "context",
+       "text": "Payments are charged by the payment worker after checkout.",
+       "oldNo": 3,
+       "newNo": 3
+      },
+      {
+       "id": "F2.H1.L4",
+       "kind": "add",
+       "text": "",
+       "newNo": 4
+      },
+      {
+       "id": "F2.H1.L5",
+       "kind": "add",
+       "text": "## Retries and idempotency",
+       "newNo": 5
+      },
+      {
+       "id": "F2.H1.L6",
+       "kind": "add",
+       "text": "",
+       "newNo": 6
+      },
+      {
+       "id": "F2.H1.L7",
+       "kind": "add",
+       "text": "Every payment attempt has an idempotency key (`order:<id>:attempt:<n>`).",
+       "newNo": 7
+      },
+      {
+       "id": "F2.H1.L8",
+       "kind": "add",
+       "text": "The worker may retry a charge safely: Stripe and the payments table both",
+       "newNo": 8
+      },
+      {
+       "id": "F2.H1.L9",
+       "kind": "add",
+       "text": "recognise a repeated key and return the original payment.",
+       "newNo": 9
+      }
+     ]
+    },
+    {
+     "id": "F3.H1",
+     "fileId": "F3",
+     "header": "@@ -1,6 +1,6 @@",
+     "oldStart": 1,
+     "oldLines": 6,
+     "newStart": 1,
+     "newLines": 6,
+     "lines": [
+      {
+       "id": "F3.H1.L1",
+       "kind": "context",
+       "text": "{",
+       "oldNo": 1,
+       "newNo": 1
+      },
+      {
+       "id": "F3.H1.L2",
+       "kind": "context",
+       "text": "  \"name\": \"shop\",",
+       "oldNo": 2,
+       "newNo": 2
+      },
+      {
+       "id": "F3.H1.L3",
+       "kind": "context",
+       "text": "  \"dependencies\": {",
+       "oldNo": 3,
+       "newNo": 3
+      },
+      {
+       "id": "F3.H1.L4",
+       "kind": "del",
+       "text": "    \"stripe\": \"^14.2.0\"",
+       "oldNo": 4
+      },
+      {
+       "id": "F3.H1.L5",
+       "kind": "add",
+       "text": "    \"stripe\": \"^14.5.0\"",
+       "newNo": 4
+      },
+      {
+       "id": "F3.H1.L6",
+       "kind": "context",
+       "text": "  }",
+       "oldNo": 5,
+       "newNo": 5
+      },
+      {
+       "id": "F3.H1.L7",
+       "kind": "context",
+       "text": "}",
+       "oldNo": 6,
+       "newNo": 6
+      }
+     ]
+    },
+    {
+     "id": "F4.H1",
+     "fileId": "F4",
+     "header": "@@ -1,4 +1,4 @@",
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      {
+       "id": "F4.H1.L1",
+       "kind": "context",
+       "text": "lockfileVersion: '9.0'",
+       "oldNo": 1,
+       "newNo": 1
+      },
+      {
+       "id": "F4.H1.L2",
+       "kind": "context",
+       "text": "packages:",
+       "oldNo": 2,
+       "newNo": 2
+      },
+      {
+       "id": "F4.H1.L3",
+       "kind": "del",
+       "text": "  stripe@14.2.0:",
+       "oldNo": 3
+      },
+      {
+       "id": "F4.H1.L4",
+       "kind": "del",
+       "text": "    resolution: {integrity: sha512-aaa}",
+       "oldNo": 4
+      },
+      {
+       "id": "F4.H1.L5",
+       "kind": "add",
+       "text": "  stripe@14.5.0:",
+       "newNo": 3
+      },
+      {
+       "id": "F4.H1.L6",
+       "kind": "add",
+       "text": "    resolution: {integrity: sha512-bbb}",
+       "newNo": 4
+      }
+     ]
+    },
+    {
+     "id": "F5.H1",
+     "fileId": "F5",
+     "header": "@@ -6,5 +6,8 @@ export const db = {",
+     "oldStart": 6,
+     "oldLines": 5,
+     "newStart": 6,
+     "newLines": 8,
+     "lines": [
+      {
+       "id": "F5.H1.L1",
+       "kind": "context",
+       "text": "    insert(p: Omit<Payment, \"id\">): Promise<Payment> {",
+       "oldNo": 6,
+       "newNo": 6
+      },
+      {
+       "id": "F5.H1.L2",
+       "kind": "context",
+       "text": "      return sql.insertReturning(\"payments\", p);",
+       "oldNo": 7,
+       "newNo": 7
+      },
+      {
+       "id": "F5.H1.L3",
+       "kind": "context",
+       "text": "    },",
+       "oldNo": 8,
+       "newNo": 8
+      },
+      {
+       "id": "F5.H1.L4",
+       "kind": "add",
+       "text": "    findByIdempotencyKey(key: string): Promise<Payment | undefined> {",
+       "newNo": 9
+      },
+      {
+       "id": "F5.H1.L5",
+       "kind": "add",
+       "text": "      return sql.one(\"SELECT * FROM payments WHERE idempotency_key = $1\", [key]);",
+       "newNo": 10
+      },
+      {
+       "id": "F5.H1.L6",
+       "kind": "add",
+       "text": "    },",
+       "newNo": 11
+      },
+      {
+       "id": "F5.H1.L7",
+       "kind": "context",
+       "text": "  },",
+       "oldNo": 9,
+       "newNo": 12
+      },
+      {
+       "id": "F5.H1.L8",
+       "kind": "context",
+       "text": "};",
+       "oldNo": 10,
+       "newNo": 13
+      }
+     ]
+    },
+    {
+     "id": "F6.H1",
+     "fileId": "F6",
+     "header": "@@ -5,4 +5,5 @@ export interface PaymentsRow {",
+     "oldStart": 5,
+     "oldLines": 4,
+     "newStart": 5,
+     "newLines": 5,
+     "lines": [
+      {
+       "id": "F6.H1.L1",
+       "kind": "context",
+       "text": "  stripe_charge_id: string;",
+       "oldNo": 5,
+       "newNo": 5
+      },
+      {
+       "id": "F6.H1.L2",
+       "kind": "context",
+       "text": "  amount_cents: number;",
+       "oldNo": 6,
+       "newNo": 6
+      },
+      {
+       "id": "F6.H1.L3",
+       "kind": "context",
+       "text": "  status: string;",
+       "oldNo": 7,
+       "newNo": 7
+      },
+      {
+       "id": "F6.H1.L4",
+       "kind": "add",
+       "text": "  idempotency_key: string | null;",
+       "newNo": 8
+      },
+      {
+       "id": "F6.H1.L5",
+       "kind": "context",
+       "text": "}",
+       "oldNo": 8,
+       "newNo": 9
+      }
+     ]
+    },
+    {
+     "id": "F7.H1",
+     "fileId": "F7",
+     "header": "@@ -0,0 +1,9 @@",
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 9,
+     "lines": [
+      {
+       "id": "F7.H1.L1",
+       "kind": "add",
+       "text": "import type { Order } from \"./types\";",
+       "newNo": 1
+      },
+      {
+       "id": "F7.H1.L2",
+       "kind": "add",
+       "text": "",
+       "newNo": 2
+      },
+      {
+       "id": "F7.H1.L3",
+       "kind": "add",
+       "text": "/**",
+       "newNo": 3
+      },
+      {
+       "id": "F7.H1.L4",
+       "kind": "add",
+       "text": " * One key per payment attempt. Retries of the same attempt reuse the key, so",
+       "newNo": 4
+      },
+      {
+       "id": "F7.H1.L5",
+       "kind": "add",
+       "text": " * Stripe — and our own payments table — can recognise a repeated request.",
+       "newNo": 5
+      },
+      {
+       "id": "F7.H1.L6",
+       "kind": "add",
+       "text": " */",
+       "newNo": 6
+      },
+      {
+       "id": "F7.H1.L7",
+       "kind": "add",
+       "text": "export function idempotencyKey(order: Order): string {",
+       "newNo": 7
+      },
+      {
+       "id": "F7.H1.L8",
+       "kind": "add",
+       "text": "  return `order:${order.id}:attempt:${order.paymentAttempt}`;",
+       "newNo": 8
+      },
+      {
+       "id": "F7.H1.L9",
+       "kind": "add",
+       "text": "}",
+       "newNo": 9
+      }
+     ]
+    },
+    {
+     "id": "F8.H1",
+     "fileId": "F8",
+     "header": "@@ -0,0 +1,23 @@",
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 23,
+     "lines": [
+      {
+       "id": "F8.H1.L1",
+       "kind": "add",
+       "text": "import { charge } from \"./service\";",
+       "newNo": 1
+      },
+      {
+       "id": "F8.H1.L2",
+       "kind": "add",
+       "text": "import { fakeStripe, resetDb } from \"../test/helpers\";",
+       "newNo": 2
+      },
+      {
+       "id": "F8.H1.L3",
+       "kind": "add",
+       "text": "",
+       "newNo": 3
+      },
+      {
+       "id": "F8.H1.L4",
+       "kind": "add",
+       "text": "beforeEach(resetDb);",
+       "newNo": 4
+      },
+      {
+       "id": "F8.H1.L5",
+       "kind": "add",
+       "text": "",
+       "newNo": 5
+      },
+      {
+       "id": "F8.H1.L6",
+       "kind": "add",
+       "text": "test(\"a retried charge does not charge the card twice\", async () => {",
+       "newNo": 6
+      },
+      {
+       "id": "F8.H1.L7",
+       "kind": "add",
+       "text": "  const order = { id: \"o_1\", paymentAttempt: 1, totalCents: 4200, currency: \"eur\", cardToken: \"tok\" };",
+       "newNo": 7
+      },
+      {
+       "id": "F8.H1.L8",
+       "kind": "add",
+       "text": "",
+       "newNo": 8
+      },
+      {
+       "id": "F8.H1.L9",
+       "kind": "add",
+       "text": "  // The first request reaches Stripe, but its response times out.",
+       "newNo": 9
+      },
+      {
+       "id": "F8.H1.L10",
+       "kind": "add",
+       "text": "  fakeStripe.timeoutAfterCharging();",
+       "newNo": 10
+      },
+      {
+       "id": "F8.H1.L11",
+       "kind": "add",
+       "text": "  await expect(charge(order)).rejects.toThrow(\"timeout\");",
+       "newNo": 11
+      },
+      {
+       "id": "F8.H1.L12",
+       "kind": "add",
+       "text": "",
+       "newNo": 12
+      },
+      {
+       "id": "F8.H1.L13",
+       "kind": "add",
+       "text": "  const payment = await charge(order);",
+       "newNo": 13
+      },
+      {
+       "id": "F8.H1.L14",
+       "kind": "add",
+       "text": "",
+       "newNo": 14
+      },
+      {
+       "id": "F8.H1.L15",
+       "kind": "add",
+       "text": "  expect(fakeStripe.charges).toHaveLength(1);",
+       "newNo": 15
+      },
+      {
+       "id": "F8.H1.L16",
+       "kind": "add",
+       "text": "  expect(payment.idempotencyKey).toBe(\"order:o_1:attempt:1\");",
+       "newNo": 16
+      },
+      {
+       "id": "F8.H1.L17",
+       "kind": "add",
+       "text": "});",
+       "newNo": 17
+      },
+      {
+       "id": "F8.H1.L18",
+       "kind": "add",
+       "text": "",
+       "newNo": 18
+      },
+      {
+       "id": "F8.H1.L19",
+       "kind": "add",
+       "text": "test(\"a new payment attempt gets a new key\", async () => {",
+       "newNo": 19
+      },
+      {
+       "id": "F8.H1.L20",
+       "kind": "add",
+       "text": "  const first = await charge({ id: \"o_2\", paymentAttempt: 1, totalCents: 100, currency: \"eur\", cardToken: \"a\" });",
+       "newNo": 20
+      },
+      {
+       "id": "F8.H1.L21",
+       "kind": "add",
+       "text": "  const second = await charge({ id: \"o_2\", paymentAttempt: 2, totalCents: 100, currency: \"eur\", cardToken: \"b\" });",
+       "newNo": 21
+      },
+      {
+       "id": "F8.H1.L22",
+       "kind": "add",
+       "text": "  expect(first.idempotencyKey).not.toBe(second.idempotencyKey);",
+       "newNo": 22
+      },
+      {
+       "id": "F8.H1.L23",
+       "kind": "add",
+       "text": "});",
+       "newNo": 23
+      }
+     ]
+    },
+    {
+     "id": "F9.H1",
+     "fileId": "F9",
+     "header": "@@ -1,17 +1,28 @@",
+     "oldStart": 1,
+     "oldLines": 17,
+     "newStart": 1,
+     "newLines": 28,
+     "lines": [
+      {
+       "id": "F9.H1.L1",
+       "kind": "context",
+       "text": "import { db } from \"../db/client\";",
+       "oldNo": 1,
+       "newNo": 1
+      },
+      {
+       "id": "F9.H1.L2",
+       "kind": "add",
+       "text": "import { idempotencyKey } from \"./keys\";",
+       "newNo": 2
+      },
+      {
+       "id": "F9.H1.L3",
+       "kind": "context",
+       "text": "import { stripe } from \"./stripe\";",
+       "oldNo": 2,
+       "newNo": 3
+      },
+      {
+       "id": "F9.H1.L4",
+       "kind": "context",
+       "text": "import type { Order, Payment } from \"./types\";",
+       "oldNo": 3,
+       "newNo": 4
+      },
+      {
+       "id": "F9.H1.L5",
+       "kind": "context",
+       "text": "",
+       "oldNo": 4,
+       "newNo": 5
+      },
+      {
+       "id": "F9.H1.L6",
+       "kind": "context",
+       "text": "export async function charge(order: Order): Promise<Payment> {",
+       "oldNo": 5,
+       "newNo": 6
+      },
+      {
+       "id": "F9.H1.L7",
+       "kind": "del",
+       "text": "  const result = await stripe.charges.create({",
+       "oldNo": 6
+      },
+      {
+       "id": "F9.H1.L8",
+       "kind": "del",
+       "text": "    amount: order.totalCents,",
+       "oldNo": 7
+      },
+      {
+       "id": "F9.H1.L9",
+       "kind": "del",
+       "text": "    currency: order.currency,",
+       "oldNo": 8
+      },
+      {
+       "id": "F9.H1.L10",
+       "kind": "del",
+       "text": "    source: order.cardToken,",
+       "oldNo": 9
+      },
+      {
+       "id": "F9.H1.L11",
+       "kind": "del",
+       "text": "  });",
+       "oldNo": 10
+      },
+      {
+       "id": "F9.H1.L12",
+       "kind": "add",
+       "text": "  const key = idempotencyKey(order);",
+       "newNo": 7
+      },
+      {
+       "id": "F9.H1.L13",
+       "kind": "add",
+       "text": "",
+       "newNo": 8
+      },
+      {
+       "id": "F9.H1.L14",
+       "kind": "add",
+       "text": "  // A previous attempt may have succeeded before its response was lost.",
+       "newNo": 9
+      },
+      {
+       "id": "F9.H1.L15",
+       "kind": "add",
+       "text": "  const existing = await db.payments.findByIdempotencyKey(key);",
+       "newNo": 10
+      },
+      {
+       "id": "F9.H1.L16",
+       "kind": "add",
+       "text": "  if (existing) return existing;",
+       "newNo": 11
+      },
+      {
+       "id": "F9.H1.L17",
+       "kind": "add",
+       "text": "",
+       "newNo": 12
+      },
+      {
+       "id": "F9.H1.L18",
+       "kind": "add",
+       "text": "  const result = await stripe.charges.create(",
+       "newNo": 13
+      },
+      {
+       "id": "F9.H1.L19",
+       "kind": "add",
+       "text": "    {",
+       "newNo": 14
+      },
+      {
+       "id": "F9.H1.L20",
+       "kind": "add",
+       "text": "      amount: order.totalCents,",
+       "newNo": 15
+      },
+      {
+       "id": "F9.H1.L21",
+       "kind": "add",
+       "text": "      currency: order.currency,",
+       "newNo": 16
+      },
+      {
+       "id": "F9.H1.L22",
+       "kind": "add",
+       "text": "      source: order.cardToken,",
+       "newNo": 17
+      },
+      {
+       "id": "F9.H1.L23",
+       "kind": "add",
+       "text": "    },",
+       "newNo": 18
+      },
+      {
+       "id": "F9.H1.L24",
+       "kind": "add",
+       "text": "    { idempotencyKey: key },",
+       "newNo": 19
+      },
+      {
+       "id": "F9.H1.L25",
+       "kind": "add",
+       "text": "  );",
+       "newNo": 20
+      },
+      {
+       "id": "F9.H1.L26",
+       "kind": "context",
+       "text": "  return db.payments.insert({",
+       "oldNo": 11,
+       "newNo": 21
+      },
+      {
+       "id": "F9.H1.L27",
+       "kind": "context",
+       "text": "    orderId: order.id,",
+       "oldNo": 12,
+       "newNo": 22
+      },
+      {
+       "id": "F9.H1.L28",
+       "kind": "context",
+       "text": "    stripeChargeId: result.id,",
+       "oldNo": 13,
+       "newNo": 23
+      },
+      {
+       "id": "F9.H1.L29",
+       "kind": "context",
+       "text": "    amountCents: order.totalCents,",
+       "oldNo": 14,
+       "newNo": 24
+      },
+      {
+       "id": "F9.H1.L30",
+       "kind": "context",
+       "text": "    status: \"succeeded\",",
+       "oldNo": 15,
+       "newNo": 25
+      },
+      {
+       "id": "F9.H1.L31",
+       "kind": "add",
+       "text": "    idempotencyKey: key,",
+       "newNo": 26
+      },
+      {
+       "id": "F9.H1.L32",
+       "kind": "context",
+       "text": "  });",
+       "oldNo": 16,
+       "newNo": 27
+      },
+      {
+       "id": "F9.H1.L33",
+       "kind": "context",
+       "text": "}",
+       "oldNo": 17,
+       "newNo": 28
+      }
+     ]
+    },
+    {
+     "id": "F10.H1",
+     "fileId": "F10",
+     "header": "@@ -3,6 +3,8 @@ export interface Order {",
+     "oldStart": 3,
+     "oldLines": 6,
+     "newStart": 3,
+     "newLines": 8,
+     "lines": [
+      {
+       "id": "F10.H1.L1",
+       "kind": "context",
+       "text": "  totalCents: number;",
+       "oldNo": 3,
+       "newNo": 3
+      },
+      {
+       "id": "F10.H1.L2",
+       "kind": "context",
+       "text": "  currency: string;",
+       "oldNo": 4,
+       "newNo": 4
+      },
+      {
+       "id": "F10.H1.L3",
+       "kind": "context",
+       "text": "  cardToken: string;",
+       "oldNo": 5,
+       "newNo": 5
+      },
+      {
+       "id": "F10.H1.L4",
+       "kind": "add",
+       "text": "  /** Increments when the customer starts a new payment for the same order. */",
+       "newNo": 6
+      },
+      {
+       "id": "F10.H1.L5",
+       "kind": "add",
+       "text": "  paymentAttempt: number;",
+       "newNo": 7
+      },
+      {
+       "id": "F10.H1.L6",
+       "kind": "context",
+       "text": "}",
+       "oldNo": 6,
+       "newNo": 8
+      },
+      {
+       "id": "F10.H1.L7",
+       "kind": "context",
+       "text": "",
+       "oldNo": 7,
+       "newNo": 9
+      },
+      {
+       "id": "F10.H1.L8",
+       "kind": "context",
+       "text": "export interface Payment {",
+       "oldNo": 8,
+       "newNo": 10
+      }
+     ]
+    },
+    {
+     "id": "F10.H2",
+     "fileId": "F10",
+     "header": "@@ -11,4 +13,5 @@ export interface Payment {",
+     "oldStart": 11,
+     "oldLines": 4,
+     "newStart": 13,
+     "newLines": 5,
+     "lines": [
+      {
+       "id": "F10.H2.L1",
+       "kind": "context",
+       "text": "  stripeChargeId: string;",
+       "oldNo": 11,
+       "newNo": 13
+      },
+      {
+       "id": "F10.H2.L2",
+       "kind": "context",
+       "text": "  amountCents: number;",
+       "oldNo": 12,
+       "newNo": 14
+      },
+      {
+       "id": "F10.H2.L3",
+       "kind": "context",
+       "text": "  status: \"succeeded\" | \"failed\";",
+       "oldNo": 13,
+       "newNo": 15
+      },
+      {
+       "id": "F10.H2.L4",
+       "kind": "add",
+       "text": "  idempotencyKey: string;",
+       "newNo": 16
+      },
+      {
+       "id": "F10.H2.L5",
+       "kind": "context",
+       "text": "}",
+       "oldNo": 14,
+       "newNo": 17
+      }
+     ]
+    },
+    {
+     "id": "F11.H1",
+     "fileId": "F11",
+     "header": "@@ -1 +1,2 @@",
+     "oldStart": 1,
+     "oldLines": 1,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      {
+       "id": "F11.H1.L1",
+       "kind": "del",
+       "text": "export const formatMoney = (cents:number, currency:string)=>new Intl.NumberFormat(\"en\", {style:\"currency\", currency}).format(cents/100);",
+       "oldNo": 1
+      },
+      {
+       "id": "F11.H1.L2",
+       "kind": "add",
+       "text": "export const formatMoney = (cents: number, currency: string) =>",
+       "newNo": 1
+      },
+      {
+       "id": "F11.H1.L3",
+       "kind": "add",
+       "text": "  new Intl.NumberFormat(\"en\", { style: \"currency\", currency }).format(cents / 100);",
+       "newNo": 2
+      }
+     ]
+    }
+   ],
+   "units": [
+    {
+     "id": "U1",
+     "fileId": "F1",
+     "hunkIds": [
+      "F1.H1"
+     ],
+     "lineIds": [
+      "F1.H1.L1",
+      "F1.H1.L2",
+      "F1.H1.L3"
+     ],
+     "signals": [],
+     "stats": {
+      "additions": 3,
+      "deletions": 0
+     }
+    },
+    {
+     "id": "U2",
+     "fileId": "F2",
+     "hunkIds": [
+      "F2.H1"
+     ],
+     "lineIds": [
+      "F2.H1.L4",
+      "F2.H1.L5",
+      "F2.H1.L6",
+      "F2.H1.L7",
+      "F2.H1.L8",
+      "F2.H1.L9"
+     ],
+     "signals": [
+      {
+       "signal": "docs-file",
+       "reason": "Documentation"
+      }
+     ],
+     "stats": {
+      "additions": 6,
+      "deletions": 0
+     }
+    },
+    {
+     "id": "U3",
+     "fileId": "F3",
+     "hunkIds": [
+      "F3.H1"
+     ],
+     "lineIds": [
+      "F3.H1.L4",
+      "F3.H1.L5"
+     ],
+     "signals": [
+      {
+       "signal": "dependency-version",
+       "reason": "Only dependency versions changed"
+      }
+     ],
+     "stats": {
+      "additions": 1,
+      "deletions": 1
+     }
+    },
+    {
+     "id": "U4",
+     "fileId": "F4",
+     "hunkIds": [
+      "F4.H1"
+     ],
+     "lineIds": [
+      "F4.H1.L3",
+      "F4.H1.L4",
+      "F4.H1.L5",
+      "F4.H1.L6"
+     ],
+     "signals": [
+      {
+       "signal": "lockfile",
+       "reason": "Dependency lockfile (pnpm-lock.yaml)"
+      }
+     ],
+     "stats": {
+      "additions": 2,
+      "deletions": 2
+     }
+    },
+    {
+     "id": "U5",
+     "fileId": "F5",
+     "hunkIds": [
+      "F5.H1"
+     ],
+     "lineIds": [
+      "F5.H1.L4",
+      "F5.H1.L5",
+      "F5.H1.L6"
+     ],
+     "signals": [],
+     "stats": {
+      "additions": 3,
+      "deletions": 0
+     },
+     "symbol": {
+      "name": "export const db = {",
+      "kind": "other",
+      "side": "both"
+     }
+    },
+    {
+     "id": "U6",
+     "fileId": "F6",
+     "hunkIds": [
+      "F6.H1"
+     ],
+     "lineIds": [
+      "F6.H1.L4"
+     ],
+     "signals": [
+      {
+       "signal": "generated",
+       "reason": "Generated: generated file suffix"
+      }
+     ],
+     "stats": {
+      "additions": 1,
+      "deletions": 0
+     },
+     "symbol": {
+      "name": "export interface PaymentsRow {",
+      "kind": "other",
+      "side": "both"
+     }
+    },
+    {
+     "id": "U7",
+     "fileId": "F7",
+     "hunkIds": [
+      "F7.H1"
+     ],
+     "lineIds": [
+      "F7.H1.L1",
+      "F7.H1.L2",
+      "F7.H1.L3",
+      "F7.H1.L4",
+      "F7.H1.L5",
+      "F7.H1.L6",
+      "F7.H1.L7",
+      "F7.H1.L8",
+      "F7.H1.L9"
+     ],
+     "signals": [],
+     "stats": {
+      "additions": 9,
+      "deletions": 0
+     }
+    },
+    {
+     "id": "U8",
+     "fileId": "F8",
+     "hunkIds": [
+      "F8.H1"
+     ],
+     "lineIds": [
+      "F8.H1.L1",
+      "F8.H1.L2",
+      "F8.H1.L3",
+      "F8.H1.L4",
+      "F8.H1.L5",
+      "F8.H1.L6",
+      "F8.H1.L7",
+      "F8.H1.L8",
+      "F8.H1.L9",
+      "F8.H1.L10",
+      "F8.H1.L11",
+      "F8.H1.L12",
+      "F8.H1.L13",
+      "F8.H1.L14",
+      "F8.H1.L15",
+      "F8.H1.L16",
+      "F8.H1.L17",
+      "F8.H1.L18",
+      "F8.H1.L19",
+      "F8.H1.L20",
+      "F8.H1.L21",
+      "F8.H1.L22",
+      "F8.H1.L23"
+     ],
+     "signals": [
+      {
+       "signal": "test-file",
+       "reason": "Test file"
+      }
+     ],
+     "stats": {
+      "additions": 23,
+      "deletions": 0
+     }
+    },
+    {
+     "id": "U9",
+     "fileId": "F9",
+     "hunkIds": [
+      "F9.H1"
+     ],
+     "lineIds": [
+      "F9.H1.L2",
+      "F9.H1.L7",
+      "F9.H1.L8",
+      "F9.H1.L9",
+      "F9.H1.L10",
+      "F9.H1.L11",
+      "F9.H1.L12",
+      "F9.H1.L13",
+      "F9.H1.L14",
+      "F9.H1.L15",
+      "F9.H1.L16",
+      "F9.H1.L17",
+      "F9.H1.L18",
+      "F9.H1.L19",
+      "F9.H1.L20",
+      "F9.H1.L21",
+      "F9.H1.L22",
+      "F9.H1.L23",
+      "F9.H1.L24",
+      "F9.H1.L25",
+      "F9.H1.L31"
+     ],
+     "signals": [],
+     "stats": {
+      "additions": 16,
+      "deletions": 5
+     }
+    },
+    {
+     "id": "U10",
+     "fileId": "F10",
+     "hunkIds": [
+      "F10.H1"
+     ],
+     "lineIds": [
+      "F10.H1.L4",
+      "F10.H1.L5"
+     ],
+     "signals": [],
+     "stats": {
+      "additions": 2,
+      "deletions": 0
+     },
+     "symbol": {
+      "name": "export interface Order {",
+      "kind": "other",
+      "side": "both"
+     }
+    },
+    {
+     "id": "U11",
+     "fileId": "F10",
+     "hunkIds": [
+      "F10.H2"
+     ],
+     "lineIds": [
+      "F10.H2.L4"
+     ],
+     "signals": [],
+     "stats": {
+      "additions": 1,
+      "deletions": 0
+     },
+     "symbol": {
+      "name": "export interface Payment {",
+      "kind": "other",
+      "side": "both"
+     }
+    },
+    {
+     "id": "U12",
+     "fileId": "F11",
+     "hunkIds": [
+      "F11.H1"
+     ],
+     "lineIds": [
+      "F11.H1.L1",
+      "F11.H1.L2",
+      "F11.H1.L3"
+     ],
+     "signals": [
+      {
+       "signal": "whitespace-only",
+       "reason": "Only whitespace/formatting changed"
+      }
+     ],
+     "stats": {
+      "additions": 2,
+      "deletions": 1
+     }
+    }
+   ],
+   "stats": {
+    "files": 11,
+    "additions": 69,
+    "deletions": 9
+   }
+  },
+  "contextFiles": [
+   {
+    "id": "X1",
+    "path": "src/payments/worker.ts",
+    "side": "new",
+    "ranges": [
+     {
+      "start": 6,
+      "end": 19
+     }
+    ],
+    "via": "investigation"
+   }
+  ],
+  "contextWindows": [
+   {
+    "fileId": "X1",
+    "start": 6,
+    "lines": [
+     "export async function processPayment(order: Order) {",
+     "  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {",
+     "    try {",
+     "      return await charge(order);",
+     "    } catch (err) {",
+     "      if (!isRetryable(err) || attempt === MAX_ATTEMPTS) throw err;",
+     "      await sleep(backoff(attempt));",
+     "    }",
+     "  }",
+     "}",
+     "",
+     "function isRetryable(err: unknown) {",
+     "  return err instanceof TimeoutError || err instanceof NetworkError;",
+     "}"
+    ]
+   }
+  ],
+  "unitToConcept": {
+   "U7": {
+    "conceptId": "C1",
+    "tier": "meaningful"
+   },
+   "U10": {
+    "conceptId": "C1",
+    "tier": "supporting"
+   },
+   "U11": {
+    "conceptId": "C1",
+    "tier": "supporting"
+   },
+   "U1": {
+    "conceptId": "C2",
+    "tier": "meaningful"
+   },
+   "U5": {
+    "conceptId": "C2",
+    "tier": "supporting"
+   },
+   "U9": {
+    "conceptId": "C3",
+    "tier": "meaningful"
+   },
+   "U8": {
+    "conceptId": "C4",
+    "tier": "meaningful"
+   },
+   "U3": {
+    "tier": "other",
+    "groupId": "G1"
+   },
+   "U4": {
+    "tier": "other",
+    "groupId": "G2"
+   },
+   "U6": {
+    "tier": "other",
+    "groupId": "G3"
+   },
+   "U12": {
+    "tier": "other",
+    "groupId": "G4"
+   },
+   "U2": {
+    "tier": "other",
+    "groupId": "G5"
+   }
+  }
+ }
+}
