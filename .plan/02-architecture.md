@@ -238,32 +238,32 @@ reuses the analysis stages.
       `docs/adr/` for D2.1–D2.6.
 
 ### Repository scaffolding
-- [ ] Initialize the pnpm workspace (`pnpm-workspace.yaml`, root
+- [x] Initialize the pnpm workspace (`pnpm-workspace.yaml`, root
       `package.json` with `engines.node >= 22`)
-- [ ] `tsconfig.base.json` (strict, `moduleResolution: bundler`/`nodenext`
+- [x] `tsconfig.base.json` (strict, `moduleResolution: bundler`/`nodenext`
       per package type), project references per package
-- [ ] Create the empty packages listed in the layout, each with
+- [x] Create the empty packages listed in the layout, each with
       `package.json`, `src/index.ts`, `tsconfig.json` and a README
       stating ownership (epic number)
-- [ ] Biome config (lint + format). Add an `.editorconfig`
-- [ ] Vitest workspace config. Add one passing test per package
-- [ ] Enforce the dependency rules (dependency-cruiser or Biome
+- [x] Biome config (lint + format). Add an `.editorconfig`
+- [x] Vitest workspace config. Add one passing test per package
+- [x] Enforce the dependency rules (dependency-cruiser or Biome
       `noRestrictedImports`). CI fails on violations
 - [ ] Root scripts: `dev`, `build`, `typecheck`, `lint`, `test`,
       `test:e2e`, `eval` (placeholder)
 - [ ] GitHub Actions CI: install → typecheck → lint → unit tests on
       ubuntu/macos/windows. Playwright job on ubuntu
-- [ ] `AGENTS.md` at the root (with `CLAUDE.md` importing it):
-  - [ ] How to pick an epic, how to update checkboxes in `.plan/`
-  - [ ] Package boundaries and dependency rules
-  - [ ] "Never change `packages/schema` without bumping `schemaVersion` and
+- [x] `AGENTS.md` at the root (with `CLAUDE.md` importing it):
+  - [x] How to pick an epic, how to update checkboxes in `.plan/`
+  - [x] Package boundaries and dependency rules
+  - [x] "Never change `packages/schema` without bumping `schemaVersion` and
         updating fixtures"
-  - [ ] Commands to run before committing
-- [ ] `.gitignore` and a minimal `README.md`. No LICENSE yet (personal
+  - [x] Commands to run before committing
+- [x] `.gitignore` and a minimal `README.md`. No LICENSE yet (personal
       tool, Q1; decided before any public release)
 
 ### CLI (`apps/cli`)
-- [ ] `himyc <input>` where input is a GitHub PR, commit or compare URL,
+- [x] `himyc <input>` where input is a GitHub PR, commit or compare URL,
       or a local path/ref/range (Epic 04 formats)
 - [ ] Subcommands: `himyc login` / `logout` (GitHub device flow),
       `himyc export <storyId> -o file.html`, `himyc ls` (library),
@@ -275,7 +275,7 @@ reuses the analysis stages.
 - [ ] Start the engine server on `127.0.0.1` with a random free port, generate
       a per-launch token, and open `http://127.0.0.1:<port>/#token=…`
 - [ ] Clean shutdown: kill child processes (model CLIs) on SIGINT
-- [ ] `himyc doctor`: checks node, git, GitHub connection (and app
+- [x] `himyc doctor`: checks node, git, GitHub connection (and app
       installation coverage), Claude Code install + `auth status`, and
       Anthropic API key presence (uses Epic 06 detection)
 
@@ -292,9 +292,9 @@ reuses the analysis stages.
 - [ ] Error mapping (typed errors → HTTP status + `{code, message, hint}`)
 
 ### Store (`packages/store`)
-- [ ] Resolve the platform data dir (XDG / macOS / Windows)
-- [ ] Story cache read/write with atomic writes (write-temp + rename)
-- [ ] Stage cache keyed by a content hash (`hash(stageName, stageVersion,
+- [x] Resolve the platform data dir (XDG / macOS / Windows)
+- [x] Story cache read/write with atomic writes (write-temp + rename)
+- [x] Stage cache keyed by a content hash (`hash(stageName, stageVersion,
       inputHash, modelId, promptHash)`)
 - [ ] Settings file with schema validation and migration on version bump
 - [ ] Secrets interface (`get/set/delete`). Keychain implementation plus an
@@ -319,7 +319,7 @@ reuses the analysis stages.
 ### Observability (local only)
 - [ ] Structured logger with levels and a redaction hook (Epic 13). Writes
       to a file only when `--verbose` or debug is on
-- [ ] Per-stage timing, token-usage and estimated-cost records attached to
+- [x] Per-stage timing, token-usage and estimated-cost records attached to
       the story metadata (shown in a "how this was made" panel, Epic 15)
 
 ## Definition of done

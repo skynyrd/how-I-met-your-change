@@ -355,28 +355,28 @@ deterministically.
 ## TODO
 
 ### Schemas
-- [ ] Create `packages/schema` with Zod 4. Export `schemas`, `types`, and
+- [x] Create `packages/schema` with Zod 4. Export `schemas`, `types`, and
       `toJsonSchema(schema, {portable: true})`
-- [ ] ID types and parsers/formatters (`FileId`, `HunkId`, `LineId`,
+- [x] ID types and parsers/formatters (`FileId`, `HunkId`, `LineId`,
       `UnitId`, `RefId`, `ConceptId`), with unit tests
-- [ ] `SourceRef`, `ChangeMeta`, `Person`
-- [ ] Inventory: `ChangedFile`, `Hunk`, `DiffLine`, `ChangeUnit`,
+- [x] `SourceRef`, `ChangeMeta`, `Person`
+- [x] Inventory: `ChangedFile`, `Hunk`, `DiffLine`, `ChangeUnit`,
       `MechanicalSignal`
-- [ ] `ContextFile` (`X` IDs) and context-line span validation (must lie in
+- [x] `ContextFile` (`X` IDs) and context-line span validation (must lie in
       retrieved windows)
-- [ ] `CodeRef` + span resolution helper:
+- [x] `CodeRef` + span resolution helper:
       `resolveRef(ref, inventory) → {path, side, startLine, endLine, emphasisLines}`
-- [ ] Evidence: `EvidenceLevel`, `EvidenceSource`, `Claim`
-- [ ] RichText token grammar plus a parser:
+- [x] Evidence: `EvidenceLevel`, `EvidenceSource`, `Claim`
+- [x] RichText token grammar plus a parser:
       `parseRichText(text) → AST` (paragraphs, em, strong, code, lists,
       ref/concept/claim tokens)
-- [ ] `DiagramSpec`, `BeforeAfter`
-- [ ] Chapters: `ProblemChapter`, `SolutionChapter`, `Block` union
-- [ ] `Concept`, `PresentationDirective`
-- [ ] `Synthesis`, `OtherChangeGroup`, the significance and other-category
+- [x] `DiagramSpec`, `BeforeAfter`
+- [x] Chapters: `ProblemChapter`, `SolutionChapter`, `Block` union
+- [x] `Concept`, `PresentationDirective`
+- [x] `Synthesis`, `OtherChangeGroup`, the significance and other-category
       enums (from Epic 01's taxonomy)
-- [ ] `ChangeStory`, `DiffBundle`
-- [ ] Stage IR schemas: `ClassifyOutput`, `ConceptsOutput`, `ProblemOutput`,
+- [x] `ChangeStory`, `DiffBundle`
+- [x] Stage IR schemas: `ClassifyOutput`, `ConceptsOutput`, `ProblemOutput`,
       `SolutionOutput`, `OrderOutput`, `PresentOutput`, `SynthesisOutput`
 - [ ] `ExportEnvelope` schema (Epic 16)
 - [ ] API DTOs (see Epic 02 routes): `CreateStoryRequest`, `StoryEvent` (SSE
@@ -384,18 +384,18 @@ deterministically.
       `AnswerEvent`
 
 ### Validation
-- [ ] `validateStory(story, inventory) → Violation[]` implementing
+- [x] `validateStory(story, inventory) → Violation[]` implementing
       invariants 1–9
 - [ ] `validateStageOutput(stage, output, inventory) → Violation[]`
       (subset per stage)
-- [ ] Verbatim-quote checker with whitespace and punctuation normalization
-- [ ] Teaching-order checker: a topological check against `requires` edges.
+- [x] Verbatim-quote checker with whitespace and punctuation normalization
+- [x] Teaching-order checker: a topological check against `requires` edges.
       Report cycles
-- [ ] Human-readable violation messages, suitable for feeding back to a model
+- [x] Human-readable violation messages, suitable for feeding back to a model
       in a repair prompt
 
 ### Portability
-- [ ] Define the "portable JSON Schema subset". Add a test that every stage
+- [x] Define the "portable JSON Schema subset". Add a test that every stage
       IR's JSON Schema stays within it
 - [ ] Export snapshot JSON Schemas to `packages/schema/generated/*.json`
       (checked in, diffed in PRs)

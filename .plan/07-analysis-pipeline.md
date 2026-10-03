@@ -193,51 +193,51 @@ splits it and caches each part as if it came from separate stages.
       entries
 - [ ] Plan selection heuristics: runner type, change size, and a user
       override
-- [ ] Stage cache (Epic 02 store) with key D7.4. `--rerun-from <stage>`
+- [x] Stage cache (Epic 02 store) with key D7.4. `--rerun-from <stage>`
       support
-- [ ] Resume after failure: completed stages load from cache
-- [ ] Provenance capture (runner, model, tokens, cost, duration, cached?)
+- [x] Resume after failure: completed stages load from cache
+- [x] Provenance capture (runner, model, tokens, cost, duration, cached?)
 
 ### Stages
-- [ ] S0 pre-triage (deterministic) → Other groups with reasons
-- [ ] S1 classify: batcher (budget-aware), prompt, IR, validator (every
+- [x] S0 pre-triage (deterministic) → Other groups with reasons
+- [x] S1 classify: batcher (budget-aware), prompt, IR, validator (every
       input unit classified exactly once)
-- [ ] S2 context brief: prompt, IR, verbatim-quote validator
-- [ ] S2b investigate: prompt (investigation goals: prior behavior, entry
+- [x] S2 context brief: prompt, IR, verbatim-quote validator
+- [x] S2b investigate: prompt (investigation goals: prior behavior, entry
       points/callers, test intent; stop when enough), IR, tool budget from
       settings, findings validator (refs resolve, including context
       files), skip rules (disabled / tiny change), and tool-trace
       provenance
-- [ ] S3 concepts: prompt, IR, validators (coverage of meaningful units, no
+- [x] S3 concepts: prompt, IR, validators (coverage of meaningful units, no
       unit in two concepts, relation targets exist, no `requires` cycles)
-- [ ] S4 problem: prompt with the perspective ladder and the "insufficient
+- [x] S4 problem: prompt with the perspective ladder and the "insufficient
       evidence" path, IR, evidence validators
-- [ ] S5 solution: prompt, IR, DiagramSpec validator (node/edge limits,
+- [x] S5 solution: prompt, IR, DiagramSpec validator (node/edge limits,
       shared IDs)
-- [ ] S6 order: prompt, IR, topological validator, bridge text length
+- [x] S6 order: prompt, IR, topological validator, bridge text length
       checks
-- [ ] S7 present: per-concept prompt, IR, ref resolution, emphasis-in-span
+- [x] S7 present: per-concept prompt, IR, ref resolution, emphasis-in-span
       checks, layout whitelist, annotation lengths
-- [ ] S8 synthesis: prompt, IR, 7-answers completeness, flow diagram ↔
+- [x] S8 synthesis: prompt, IR, 7-answers completeness, flow diagram ↔
       concept links
-- [ ] S9 assembler: IRs → `ChangeStory`, Other-changes group stats, and
+- [x] S9 assembler: IRs → `ChangeStory`, Other-changes group stats, and
       coverage report
-- [ ] Targeted repair: a violation → stage mapping, a repair prompt
+- [x] Targeted repair: a violation → stage mapping, a repair prompt
       template (previous output + violations + valid ID list), max 2 rounds
-- [ ] Degradation rules: which failures still produce a `partial` story
+- [x] Degradation rules: which failures still produce a `partial` story
       (e.g. S7 for one concept fails → that concept shows its refs with a
       thesis only)
 
 ### Prompts
-- [ ] Shared system preamble: role ("a senior engineer explaining a change
+- [x] Shared system preamble: role ("a senior engineer explaining a change
       to a colleague"), anti-goals, untrusted-data rules, ID-citation rules
-- [ ] Voice guide (from Epic 01) embedded for writing stages
+- [x] Voice guide (from Epic 01) embedded for writing stages
 - [ ] Per-stage prompts v1, each with 1–2 few-shot examples from the golden
       corpus (short excerpts to control cost)
-- [ ] Perspective ladder and evidence-level guidance (S4)
-- [ ] Diagram guidance: allowed kinds, node limits, labeling style
+- [x] Perspective ladder and evidence-level guidance (S4)
+- [x] Diagram guidance: allowed kinds, node limits, labeling style
       (short nouns), status semantics
-- [ ] Layout selection guidance (S7): when to use `code-stage` vs.
+- [x] Layout selection guidance (S7): when to use `code-stage` vs.
       `before-after-code` vs. `ref-tour`, etc.
 - [ ] Prompt linting test: every prompt references only schema fields that
       exist
@@ -245,17 +245,17 @@ splits it and caches each part as if it came from separate stages.
 ### Size strategies
 - [ ] Implement scale-down (D7.9) and its UI flag (`story.shape: 'compact'`)
 - [ ] Implement map-reduce scale-up (D7.10)
-- [ ] `CHANGE_TOO_LARGE` gating per Epic 05 thresholds, with a user
+- [x] `CHANGE_TOO_LARGE` gating per Epic 05 thresholds, with a user
       confirmation path
 
 ### Interfaces
-- [ ] `StoryAnalyst.analyzeChange(raw, inventory, profile, {signal,
+- [x] `StoryAnalyst.analyzeChange(raw, inventory, profile, {signal,
       onEvent}) → ChangeStory` (the product-level API from the brief)
-- [ ] CLI `--json` path prints the story (used by evals)
+- [x] CLI `--json` path prints the story (used by evals)
 
 ### Tests
 - [ ] Unit tests per stage validator with fixture IRs (valid and invalid)
-- [ ] Executor tests with a fake runner: ordering, parallelism, cache hits,
+- [x] Executor tests with a fake runner: ordering, parallelism, cache hits,
       cancellation, repair, partial results
 - [ ] Golden-run test: fixture change + recorded model outputs → identical
       `ChangeStory` (regression guard for assembly)

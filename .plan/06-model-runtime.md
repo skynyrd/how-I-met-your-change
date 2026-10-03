@@ -258,31 +258,31 @@ The MVP UI chooses one profile. Per-role models are editable in an
 ## TODO
 
 ### Core
-- [ ] `packages/models`: interfaces, typed errors (`PROVIDER_*`,
+- [x] `packages/models`: interfaces, typed errors (`PROVIDER_*`,
       `MODEL_*`), `Usage` aggregation
-- [ ] Structured-output engine (native → parse → validate → repair → error)
+- [x] Structured-output engine (native → parse → validate → repair → error)
       with fake-runner tests
-- [ ] JSON extraction fallback for `prompt-and-validate` mode
+- [x] JSON extraction fallback for `prompt-and-validate` mode
 - [ ] Portable-schema transformer and snapshot tests per runner
-- [ ] `ModelRouter`: profiles, roles, semaphores, cancellation
+- [x] `ModelRouter`: profiles, roles, semaphores, cancellation
 - [ ] Retries (429/5xx/overloaded with backoff and `retry-after`), timeouts
       (structured 180 s, first token for Q&A 60 s)
-- [ ] Accounting records for `ChangeStory.provenance`
+- [x] Accounting records for `ChangeStory.provenance`
 
 ### RepoTools (Q8)
-- [ ] Tool definitions (Zod input schemas, output formatting) in a
+- [x] Tool definitions (Zod input schemas, output formatting) in a
       runner-agnostic module
-- [ ] Implementations over `FileAccessor` (`git show`, `git grep` on
+- [x] Implementations over `FileAccessor` (`git show`, `git grep` on
       tree-ish, `git ls-tree`) and `find_symbol` via Epic 05 tree-sitter
-- [ ] Budget enforcement, call recording (`ToolCallRecord`), and context
+- [x] Budget enforcement, call recording (`ToolCallRecord`), and context
       `FileId` assignment
-- [ ] Path normalization and sandbox tests (no `..`, no absolute paths,
+- [x] Path normalization and sandbox tests (no `..`, no absolute paths,
       only known SHAs)
 - [ ] Stdio MCP server wrapper (`himyc mcp-tools`) exposing the same tools
       for the CLI runner
 
 ### ClaudeCodeCliRunner
-- [ ] **Re-verify** Anthropic's legal, headless, CLI-reference and support
+- [x] **Re-verify** Anthropic's legal, headless, CLI-reference and support
       pages. Record the date in `research/ai-execution.md`
 - [ ] **Spike** (½–1 day), documented in `research/claude-code-spike.md`:
   - [ ] `--json-schema` works with `--tools ""` and with MCP tools; the
@@ -292,12 +292,12 @@ The MVP UI chooses one profile. Per-role models are editable in an
         (check usage on claude.ai), not "extra usage"
   - [ ] Typical latency per call (cold start, short prompt, 50k-token
         prompt)
-- [ ] Detection: version, `auth status`, minimum version, capability probe
-- [ ] Spawn wrapper: temp cwd, flags, stdin prompt, MCP config file,
+- [x] Detection: version, `auth status`, minimum version, capability probe
+- [x] Spawn wrapper: temp cwd, flags, stdin prompt, MCP config file,
       abort, stdout parse, stderr capture, cleanup
-- [ ] Streaming for Q&A via `stream-json`, including tool-use progress
+- [x] Streaming for Q&A via `stream-json`, including tool-use progress
       events
-- [ ] Error mapping and user copy
+- [x] Error mapping and user copy
 - [ ] One-time caveat notice (copy with Epic 13)
 
 ### AnthropicApiRunner
@@ -310,20 +310,20 @@ The MVP UI chooses one profile. Per-role models are editable in an
 - [ ] Curated model list
 
 ### Plumbing
-- [ ] `GET /api/providers` (info, status, models) and `himyc doctor`
+- [x] `GET /api/providers` (info, status, models) and `himyc doctor`
       output for both runners
 - [ ] Settings schema (profiles, roles, investigation budget) with
       defaults (Epic 02 store)
 
 ### Tests
-- [ ] Fake runner (scripted outputs, scripted tool calls) for pipeline, Q&A
+- [x] Fake runner (scripted outputs, scripted tool calls) for pipeline, Q&A
       and UI tests
 - [ ] Contract suite (both runners): simple object; every Epic 03 stage IR
       schema; a tool-loop task ("find where X is defined, then answer");
       cancellation; malformed-output repair
 - [ ] Recorded fixtures for the API runner; live tests opt-in via
       `ANTHROPIC_API_KEY`
-- [ ] A fake `claude` binary on PATH emitting recorded JSON / stream-json
+- [x] A fake `claude` binary on PATH emitting recorded JSON / stream-json
       (including tool turns) for the CLI runner tests
 
 ## Definition of done

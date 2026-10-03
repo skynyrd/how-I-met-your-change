@@ -164,27 +164,27 @@ built in the MVP.
 ## TODO
 
 ### Input parsing
-- [ ] Parse GitHub URLs: `/pull/N`, `/pull/N/files`, `/pull/N/commits/<sha>`,
+- [x] Parse GitHub URLs: `/pull/N`, `/pull/N/files`, `/pull/N/commits/<sha>`,
       `/commit/<sha>`, `/compare/<base>...<head>`, plus short forms
       `owner/repo#N` and `owner/repo@sha`
-- [ ] Parse local inputs: `.`, `<path>`, `<path>@<ref>`,
+- [x] Parse local inputs: `.`, `<path>`, `<path>@<ref>`,
       `<path> <base>..<head>`, and `HEAD~1` relative to the cwd
-- [ ] Clear `ParseError` messages with examples of accepted formats
-- [ ] Unit tests over a URL table, including trailing slashes, query strings
+- [x] Clear `ParseError` messages with examples of accepted formats
+- [x] Unit tests over a URL table, including trailing slashes, query strings
       and anchors
 
 ### Auth
 - [ ] Register a GitHub App (owner, one-time). Write
       `docs/github-app-setup.md`: permissions per D4.7, device flow enabled,
       expiring tokens on, install on the needed accounts/orgs
-- [ ] Device flow: `POST /login/device/code` → show `user_code` +
+- [x] Device flow: `POST /login/device/code` → show `user_code` +
       verification URI (UI dialog and CLI `himyc login`) → poll
       `/login/oauth/access_token` (honoring `interval` and `slow_down`) →
       store access and refresh tokens in the keychain (Epic 13)
 - [ ] Token refresh (single-flight) and revocation/"Disconnect GitHub"
 - [ ] Detect "repo not covered by installation" (404 on a private repo
       while connected), and show "Install the app on <owner>" with a link
-- [ ] The auth chain (D4.4) as a `GitHubAuthProvider`, including env and
+- [x] The auth chain (D4.4) as a `GitHubAuthProvider`, including env and
       `gh auth token` fallbacks
 - [ ] Token validation (`GET /user`, `/rate_limit`), reported in
       `himyc doctor` and Settings
@@ -194,58 +194,58 @@ built in the MVP.
       installation
 
 ### GitHub metadata client
-- [ ] Thin REST client (fetch-based or Octokit) with ETag caching,
+- [x] Thin REST client (fetch-based or Octokit) with ETag caching,
       rate-limit header handling and retry-after support
-- [ ] PR: title, body, author, state, labels, base/head refs and SHAs,
+- [x] PR: title, body, author, state, labels, base/head refs and SHAs,
       commits list, merged_at
-- [ ] Commit: message, author, parents
+- [x] Commit: message, author, parents
 - [ ] Linked issues: GraphQL `closingIssuesReferences` (with a token), plus
       text parsing of PR body and commit messages for `#N`, `GH-N` and issue
       URLs. Fetch each issue's title and body (truncated, e.g. 4 KB)
-- [ ] Map errors: 404 (not found, or private without auth), 401/403 (auth),
+- [x] Map errors: 404 (not found, or private without auth), 401/403 (auth),
       403/429 with a rate-limit header (`GITHUB_RATE_LIMITED`, with the reset
       time)
 
 ### Git layer
-- [ ] `GitRunner`: spawn `git` with an args array (no shell), a timeout, an
+- [x] `GitRunner`: spawn `git` with an args array (no shell), a timeout, an
       `AbortSignal`, stdout streaming and stderr capture. Fixed env:
       `GIT_TERMINAL_PROMPT=0`, `LC_ALL=C`
 - [ ] Repo cache manager: `ensureClone(host, owner, repo)` → blobless bare
       clone, with lock files to avoid concurrent clones
-- [ ] `ensureObjects(shas[])`: fetch `pull/N/head`, or a specific SHA
+- [x] `ensureObjects(shas[])`: fetch `pull/N/head`, or a specific SHA
       (`git fetch origin <sha>` works on GitHub for reachable SHAs)
-- [ ] `mergeBase(a, b)`, `diff(base, head, {renames: true, contextLines})`,
+- [x] `mergeBase(a, b)`, `diff(base, head, {renames: true, contextLines})`,
       `show(sha, path)`, `lsTree(sha, dir)`, `grep(sha, pattern)` (using
       `git grep` against a tree-ish)
-- [ ] Binary and large-file detection (`git diff --numstat` shows `-` for
+- [x] Binary and large-file detection (`git diff --numstat` shows `-` for
       binary; size check via `git cat-file -s`)
 - [ ] Cache eviction policy (LRU by last use, size cap, `himyc cache clear`)
-- [ ] `LocalGitSource` reuses the same `GitRunner` on the user's repo
+- [x] `LocalGitSource` reuses the same `GitRunner` on the user's repo
       path, **read-only** (D4.9). Metadata comes from commit messages
 - [ ] PR enrichment for local sources: detect a github.com remote; find the
       PR containing the head commit (`GET /repos/{o}/{r}/commits/{sha}/pulls`);
       offer it to the user; use its title, body and linked issues
-- [ ] Local input forms: `.`/`<path>` (HEAD vs. parent), `<sha>`,
+- [x] Local input forms: `.`/`<path>` (HEAD vs. parent), `<sha>`,
       `<base>..<head>`, `<branch>` (merge-base with the default branch →
       branch tip)
 
 ### Repo context
-- [ ] README (first ~6 KB), manifest detection by language, and a top-level
+- [x] README (first ~6 KB), manifest detection by language, and a top-level
       tree (depth 2, capped)
 - [ ] Primary-language estimate (by changed-file extensions plus manifest
       presence)
 
 ### Output
-- [ ] Assemble `RawChange`. Persist `source.json` (meta) in the story dir.
+- [x] Assemble `RawChange`. Persist `source.json` (meta) in the story dir.
       Keep the diff text cached
-- [ ] Emit progress events: `resolving`, `cloning (x MB)`, `fetching`,
+- [x] Emit progress events: `resolving`, `cloning (x MB)`, `fetching`,
       `diffing`, `metadata`
 
 ### Tests
-- [ ] Integration tests against a **local fixture git repo** built by a
+- [x] Integration tests against a **local fixture git repo** built by a
       script (no network): renames, binary, merge commit, root commit,
       CRLF, submodule change
-- [ ] Recorded HTTP fixtures for GitHub responses (PR, commit, issues, rate
+- [x] Recorded HTTP fixtures for GitHub responses (PR, commit, issues, rate
       limit, 404, private-without-auth)
 - [ ] One opt-in live smoke test against a small public repo (skipped in CI
       without a token)

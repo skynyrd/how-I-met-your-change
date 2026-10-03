@@ -116,5 +116,9 @@ and must be frugal (Epic 14 D14.6).
 | 2026-10-03 | Q7 | Local library + self-contained HTML export | New Epic 16 |
 | 2026-10-03 | — | Implementation started: TypeScript 7, pnpm workspaces, Vitest 5, Biome 2, Zod 4 | Internal packages export TS source; run via tsx |
 | 2026-10-03 | Q5.1 | GitHub App must have "Expire user authorization tokens" **off** | Refreshing expiring tokens needs the client secret, which a local tool can't protect; device flow itself needs no secret |
+| 2026-10-03 | impl | RepoTools reach Claude Code through an **in-process MCP Streamable-HTTP server** (127.0.0.1, random port, secret path, one per call), not a stdio `himyc mcp-tools` subprocess | Tools run in the engine process with direct access to git objects; nothing to spawn |
+| 2026-10-03 | impl | The Claude Code runner always uses `stream-json` and **fails closed** if the `system/init` event lists any tool or MCP server beyond ours; `--safe-mode` with automatic fallback to `--restricted` if safe mode drops our MCP server | Runtime proof of isolation on every call |
+| 2026-10-03 | impl | Pipeline v1 implements only the **compact** execution plan (≈ 6 + N calls) | Only live runner is the CLI (process overhead per call); granular plan later if evals show a benefit |
+| 2026-10-03 | impl | `models → schema` allowed (errors + JSON Schema helpers only); `qa → inventory` allowed; test files exempt from dependency rules (must still declare deps) | Shared error type; integration tests wire real packages |
 | 2026-10-03 | Q3.1 | No API key → Claude Code CLI runner is the only live runner | API runner kept, fixture-tested |
 | 2026-10-03 | Q8 | Deterministic retrieval + bounded read-only agentic investigation | Validated by evals; toggleable |

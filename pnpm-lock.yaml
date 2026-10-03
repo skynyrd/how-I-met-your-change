@@ -32,12 +32,22 @@ importers:
       '@himyc/models':
         specifier: workspace:*
         version: link:../../packages/models
+      '@himyc/pipeline':
+        specifier: workspace:*
+        version: link:../../packages/pipeline
       '@himyc/schema':
         specifier: workspace:*
         version: link:../../packages/schema
       '@himyc/sources':
         specifier: workspace:*
         version: link:../../packages/sources
+      '@himyc/store':
+        specifier: workspace:*
+        version: link:../../packages/store
+    devDependencies:
+      '@himyc/fixtures':
+        specifier: workspace:*
+        version: link:../../packages/fixtures
 
   packages/export:
     dependencies:

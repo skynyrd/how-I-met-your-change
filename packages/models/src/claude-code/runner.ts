@@ -45,7 +45,7 @@ const FALLBACK = "__fallback__";
 
 /** Environment passed to the CLI: an allowlist (Epic 13), never our own secrets. */
 const ENV_ALLOW =
-  /^(PATH|PATHEXT|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PROGRAMDATA|SYSTEMROOT|COMSPEC|TEMP|TMP|TMPDIR|LANG|LC_\w+|TERM|XDG_\w+|SHELL|USER|LOGNAME|HTTPS?_PROXY|https?_proxy|NO_PROXY|no_proxy|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|SSL_CERT_DIR|CLAUDE_CONFIG_DIR)$/;
+  /^(PATH|PATHEXT|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PROGRAMDATA|SYSTEMROOT|COMSPEC|TEMP|TMP|TMPDIR|LANG|LC_\w+|TERM|XDG_\w+|SHELL|USER|LOGNAME|HTTPS?_PROXY|https?_proxy|NO_PROXY|no_proxy|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|SSL_CERT_DIR|CLAUDE_CONFIG_DIR|HIMYC_FAKE_\w+)$/;
 
 export interface ClaudeCodeRunnerOptions {
   /** Command to run, e.g. ["claude"] (default) or ["node", "fake-claude.mjs"] in tests. */

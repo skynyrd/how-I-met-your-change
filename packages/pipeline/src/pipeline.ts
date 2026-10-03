@@ -190,7 +190,7 @@ class StoryRun {
       type: "stage",
       stage: "pretriage",
       status: "done",
-      detail: `${this.input.inventory.units.length - relevant.length} mechanical units set aside; ${relevant.length} to read`,
+      detail: `${plural(this.input.inventory.units.length - relevant.length, "mechanical change")} set aside; ${plural(relevant.length, "change")} to read`,
     });
     if (lines > this.limits.maxRelevantLines && !this.opts.allowLarge)
       throw new EngineError(
@@ -215,7 +215,12 @@ class StoryRun {
     const batches = ids.length
       ? batchUnits(this.input.inventory, ids, this.limits.triageBudgetTokens, fmt)
       : [[] as string[]];
-    this.event({ type: "stage", stage: "triage", status: "start", detail: `${ids.length} units` });
+    this.event({
+      type: "stage",
+      stage: "triage",
+      status: "start",
+      detail: plural(ids.length, "change"),
+    });
     const header = `${changeHeader(this.input.source, this.input.meta)}\n\n${repoGist(this.input.repoContext)}`;
     const unitsText = (batch: string[]) =>
       section(
@@ -370,7 +375,7 @@ class StoryRun {
         type: "stage",
         stage: "investigate",
         status: "done",
-        detail: `${this.findings.findings.length} findings`,
+        detail: plural(this.findings.findings.length, "finding"),
       });
     } catch (e) {
       if (!isEngineError(e, "MODEL_OUTPUT_INVALID")) throw e;
@@ -498,7 +503,7 @@ class StoryRun {
       type: "stage",
       stage: "structure",
       status: "done",
-      detail: `${this.structure.concepts.length} concepts`,
+      detail: plural(this.structure.concepts.length, "concept"),
     });
   }
 
@@ -592,7 +597,7 @@ class StoryRun {
       type: "stage",
       stage: "present",
       status: "start",
-      detail: `${s.concepts.length} concepts`,
+      detail: plural(s.concepts.length, "concept"),
     });
     const conceptIds = new Set(s.concepts.map((c) => c.id));
     const system = `${P.PREAMBLE}\n\n${P.VOICE}`;
@@ -1082,6 +1087,10 @@ class StoryRun {
     this.warnings.push({ code, message });
     this.event({ type: "warning", code, message });
   }
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
 function countTiers(c: Record<string, UnitClassification>) {

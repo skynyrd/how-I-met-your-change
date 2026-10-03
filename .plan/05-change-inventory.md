@@ -119,41 +119,41 @@ unified diff ──▶ parse ──▶ files/hunks/lines (IDs)
 ## TODO
 
 ### Diff parser
-- [ ] Unified diff parser (own implementation, ~300 LOC, fully tested)
+- [x] Unified diff parser (own implementation, ~300 LOC, fully tested)
       supporting: `diff --git` headers, `index`, `new file mode`,
       `deleted file mode`, `old mode`/`new mode`, `similarity index`,
       `rename from/to`, `copy from/to`, `Binary files … differ`,
       `\ No newline at end of file`, quoted paths with spaces and unicode,
       CRLF lines
-- [ ] Assign `FileId` (sorted by path), `HunkId` and `LineId`, following
+- [x] Assign `FileId` (sorted by path), `HunkId` and `LineId`, following
       D3.3. Also compute `oldNo`/`newNo` per line
-- [ ] Per-file stats. Language detection by extension plus shebang
+- [x] Per-file stats. Language detection by extension plus shebang
       (linguist-like table)
 - [ ] Property tests: parse → re-serialize → identical diff (round trip)
 
 ### File-level signals
-- [ ] Lockfiles table: `package-lock.json`, `npm-shrinkwrap.json`,
+- [x] Lockfiles table: `package-lock.json`, `npm-shrinkwrap.json`,
       `yarn.lock`, `pnpm-lock.yaml`, `bun.lock(b)`, `Cargo.lock`, `go.sum`,
       `poetry.lock`, `uv.lock`, `Pipfile.lock`, `Gemfile.lock`,
       `composer.lock`, `mix.lock`, `pubspec.lock`, `Podfile.lock`,
       `packages.lock.json`, `gradle.lockfile`, …
-- [ ] Generated: `.gitattributes` `linguist-generated`/`-vendored`
+- [x] Generated: `.gitattributes` `linguist-generated`/`-vendored`
       (read from the head tree), header markers, path patterns (`dist/`,
       `build/`, `out/`, `*.min.*`, `*.pb.go`, `*_pb2.py`, `*.g.dart`,
       `*.designer.cs`, `__generated__/`, `generated/`, `*.d.ts` in build
       output, …)
-- [ ] Vendored: `vendor/`, `third_party/`, `node_modules/`, `Pods/`, …
-- [ ] Snapshot: `__snapshots__/`, `*.snap`, `*.snapshot`, golden files
+- [x] Vendored: `vendor/`, `third_party/`, `node_modules/`, `Pods/`, …
+- [x] Snapshot: `__snapshots__/`, `*.snap`, `*.snapshot`, golden files
       (configurable)
-- [ ] Test files: path and name conventions per language (`*.test.ts`,
+- [x] Test files: path and name conventions per language (`*.test.ts`,
       `*_test.go`, `test_*.py`, `src/test/…`, `spec/`, …)
-- [ ] Docs: `*.md`, `*.mdx`, `*.rst`, `docs/`, `CHANGELOG*`
-- [ ] Config: CI files, Dockerfiles, `*.yaml`/`*.toml`/`*.json` config
+- [x] Docs: `*.md`, `*.mdx`, `*.rst`, `docs/`, `CHANGELOG*`
+- [x] Config: CI files, Dockerfiles, `*.yaml`/`*.toml`/`*.json` config
       patterns, IaC
-- [ ] Dependency manifests: `package.json`, `pyproject.toml`, `go.mod`,
+- [x] Dependency manifests: `package.json`, `pyproject.toml`, `go.mod`,
       `Cargo.toml`, `Gemfile`, … with a sub-detector for "only version
       strings changed" (`dependency-version`)
-- [ ] Every signal records a short human-readable **reason** (shown in Other
+- [x] Every signal records a short human-readable **reason** (shown in Other
       Changes: "Marked generated: file header contains `@generated`")
 
 ### Symbols & units
@@ -167,24 +167,24 @@ unified diff ──▶ parse ──▶ files/hunks/lines (IDs)
       deterministically
 - [ ] Symbol status: added / removed / modified / moved (old-side symbol
       gone and same-name symbol added in another file)
-- [ ] Fallback path for unsupported languages: hunk = unit, and the symbol
+- [x] Fallback path for unsupported languages: hunk = unit, and the symbol
       comes from the hunk header (`@@ … @@ function foo`)
 
 ### Unit-level signals
-- [ ] whitespace-only (token-stream equality)
-- [ ] comment-only (all changed tokens are comments)
-- [ ] import-only (all changed lines are import/require/use/include
+- [x] whitespace-only (token-stream equality)
+- [x] comment-only (all changed tokens are comments)
+- [x] import-only (all changed lines are import/require/use/include
       statements, per language)
-- [ ] rename-only file (similarity 100%, no content change)
-- [ ] moved code (a deleted block ≥ 3 lines appears added elsewhere,
+- [x] rename-only file (similarity 100%, no content change)
+- [x] moved code (a deleted block ≥ 3 lines appears added elsewhere,
       normalized), linking both units
-- [ ] repetitive pattern clustering (D5.4), with `clusterId` and a
+- [x] repetitive pattern clustering (D5.4), with `clusterId` and a
       representative unit
 - [ ] Simple test update heuristic (test-file unit whose changes are only
       literal values or assertion arguments). Mark it as a *hint* only
 
 ### Context packing
-- [ ] `ContextPacker.pack(inventory, raw, {stage, budgetTokens,
+- [x] `ContextPacker.pack(inventory, raw, {stage, budgetTokens,
       include: …}) → {text, includedUnitIds, omitted: [...] }`
 - [ ] Pack profiles per stage:
   - [ ] `classify`: all non-hard-mechanical units, changed lines plus symbol
@@ -198,8 +198,8 @@ unified diff ──▶ parse ──▶ files/hunks/lines (IDs)
         both sides
   - [ ] `question`: concept units, the story summary, and optional extra
         files (Epic 12)
-- [ ] Token estimator plus a hook for provider-specific counters
-- [ ] Deterministic output (the same input gives byte-identical packs), for
+- [x] Token estimator plus a hook for provider-specific counters
+- [x] Deterministic output (the same input gives byte-identical packs), for
       caching
 
 ### Deterministic retrieval (Q8, layer B)
@@ -219,20 +219,20 @@ unified diff ──▶ parse ──▶ files/hunks/lines (IDs)
       repos
 
 ### Size management
-- [ ] Compute "story-relevant size" = changed lines excluding
+- [x] Compute "story-relevant size" = changed lines excluding
       hard-mechanical units
-- [ ] Thresholds (initial proposal; tune in Epic 14): ≤ 2,000 relevant
+- [x] Thresholds (initial proposal; tune in Epic 14): ≤ 2,000 relevant
       lines is the normal path. 2,000–8,000 uses the batched/map-reduce
       path (Epic 07). Above 8,000, warn and require confirmation, and
       suggest analyzing a sub-range of commits
-- [ ] `CHANGE_TOO_LARGE` error carrying stats for the UI
+- [x] `CHANGE_TOO_LARGE` error carrying stats for the UI
 
 ### Tests
 - [ ] Golden tests: fixture diffs (from Epic 03/14) → expected inventory
       JSON snapshot
-- [ ] Signal tests per rule, with positive and negative examples
+- [x] Signal tests per rule, with positive and negative examples
 - [ ] Symbol-splitting tests per supported language (one fixture each)
-- [ ] Performance test: a 20k-line diff is parsed and inventoried in < 2 s
+- [x] Performance test: a 20k-line diff is parsed and inventoried in < 2 s
       on a CI runner (excluding grammar load)
 
 ## Definition of done

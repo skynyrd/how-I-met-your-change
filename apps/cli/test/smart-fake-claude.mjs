@@ -1,0 +1,249 @@
+#!/usr/bin/env node
+// A fake `claude` that answers ANY pipeline stage with minimal valid JSON by
+// parsing the prompt (labelled diff format). Used for CLI end-to-end tests.
+import { appendFileSync, readFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
+if (args[0] === "--version") {
+  console.log("2.1.288 (Claude Code)");
+  process.exit(0);
+}
+if (args[0] === "auth") {
+  console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai" }));
+  process.exit(0);
+}
+let prompt = "";
+for await (const c of process.stdin) prompt += c;
+const flag = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
+if (process.env.HIMYC_FAKE_LOG)
+  appendFileSync(process.env.HIMYC_FAKE_LOG, `${prompt.split("\n")[0]}\n`);
+
+// MCP tools, if configured
+const cfgPath = flag("--mcp-config");
+const servers = cfgPath ? Object.entries(JSON.parse(readFileSync(cfgPath, "utf8")).mcpServers) : [];
+let id = 0;
+const rpc = async (url, method, params) =>
+  (
+    await fetch(url, {
+      method: "POST",
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+    })
+  ).json();
+for (const [, s] of servers) await rpc(s.url, "initialize", { protocolVersion: "2025-06-18" });
+out({
+  type: "system",
+  subtype: "init",
+  tools: ["StructuredOutput", ...(servers.length ? ["mcp__himyc__read_file"] : [])],
+  mcp_servers: servers.map(([n]) => ({ name: n, status: "connected" })),
+});
+
+// parse the labelled diff: ### U1  F2 path …  /  @@ F2.H1 …  /  L3    + text
+const units = [];
+let cur = null;
+let hunk = null;
+for (const line of prompt.split("\n")) {
+  const u = /^### (U\d+)\s+(F\d+) (\S+)/.exec(line);
+  if (u) {
+    cur = { id: u[1], file: u[2], path: u[3], adds: [], all: [], signals: "" };
+    units.push(cur);
+    continue;
+  }
+  if (cur && line.startsWith("signals:")) cur.signals = line;
+  const h = /^@@ (F\d+\.H\d+)/.exec(line);
+  if (h) hunk = h[1];
+  const l = /^(L\d+)\s+([+\- ])/.exec(line);
+  if (l && cur && hunk) {
+    cur.all.push(`${hunk}.${l[1]}`);
+    if (l[2] === "+") cur.adds.push(`${hunk}.${l[1]}`);
+  }
+}
+const ref = (u) => {
+  const lines = u.adds.length ? u.adds : u.all;
+  return {
+    id: "R1",
+    fileId: u.file,
+    side: u.adds.length ? "new" : "old",
+    from: lines[0],
+    to: lines[lines.length - 1],
+    emphasis: [],
+    role: "primary",
+    label: "",
+  };
+};
+const block = (text, refs = []) => ({
+  type: refs.length ? "excerpt" : "prose",
+  text,
+  refs,
+  tone: "none",
+  diagram: null,
+});
+const dia = (cid) => ({
+  id: "d",
+  kind: "flow",
+  title: "",
+  caption: "",
+  nodes: [
+    {
+      id: "a",
+      label: "Caller",
+      sublabel: "",
+      role: "component",
+      status: "unchanged",
+      conceptId: "",
+    },
+    {
+      id: "b",
+      label: "Changed code",
+      sublabel: "",
+      role: "component",
+      status: "changed",
+      conceptId: cid,
+    },
+  ],
+  edges: [{ from: "a", to: "b", label: "", status: "unchanged", style: "sync" }],
+});
+
+let value;
+const task = /^TASK: (\w+)/m.exec(prompt)?.[1];
+if (task === "triage") {
+  const cls = units.map((u) => {
+    const fmt = /whitespace-only/.test(u.signals);
+    return {
+      unitId: u.id,
+      tier: fmt ? "other" : "meaningful",
+      category: fmt ? "formatting" : "business-logic",
+      summary: "Changes code",
+      confidence: 0.8,
+      rationale: fmt ? "Whitespace only" : "Core change",
+    };
+  });
+  value = prompt.includes('"brief"')
+    ? {
+        brief: {
+          statedProblem: "",
+          statedIntent: "",
+          quotes: [],
+          vocabulary: [],
+          repoGist: "A repository.",
+        },
+        units: cls,
+      }
+    : { units: cls };
+} else if (task === "investigate") {
+  const [, s] = servers[0];
+  const r = await rpc(s.url, "tools/call", {
+    name: "read_file",
+    arguments: { path: units[0].path, side: "head", startLine: 1, endLine: 2 },
+  });
+  const xid = /^(X\d+)/.exec(r.result.content[0].text)?.[1];
+  value = {
+    findings: xid
+      ? [
+          {
+            question: "Where is it?",
+            answer: "Here {{ref:R1}}.",
+            refs: [
+              {
+                id: "R1",
+                fileId: xid,
+                side: "new",
+                from: "1",
+                to: "1",
+                emphasis: [],
+                role: "context",
+                label: "",
+              },
+            ],
+            evidence: { level: "inferred", sources: [], reasoning: "Read it." },
+          },
+        ]
+      : [],
+    priorBehavior: "",
+    entryPoints: [],
+    openQuestions: [],
+  };
+} else if (task === "design") {
+  const meaningful = [...prompt.matchAll(/^(U\d+) \[meaningful\//gm)].map((m) => m[1]);
+  value = {
+    concepts: [
+      {
+        id: "C1",
+        title: "The change",
+        kicker: "The idea",
+        thesis: "The code changes.",
+        significance: ["business-logic"],
+        unitIds: meaningful,
+        supportingUnitIds: [],
+        relations: [],
+      },
+    ],
+    order: {
+      teachingOrder: ["C1"],
+      rationale: "Only one.",
+      bridges: [{ conceptId: "C1", learned: "You saw the change.", next: "" }],
+    },
+  };
+} else if (task === "write" && prompt.includes("TASK: write the opening")) {
+  value = {
+    headline: "The code changes in a small way.",
+    problem: {
+      headline: "Something needed changing.",
+      perspective: "developer",
+      affected: "Developers.",
+      evidenceSummary: "undocumented",
+      body: [block("The change does not state its motivation.")],
+      refs: [],
+      claims: [],
+    },
+    solution: {
+      headline: "Change the code.",
+      body: [block("It changes.")],
+      refs: [],
+      claims: [],
+      before: null,
+      after: null,
+      whyItWorks: "Because.",
+    },
+  };
+} else if (task === "write" && prompt.includes('TASK: write "How it fits together"')) {
+  value = {
+    summary: "It fits.",
+    flow: dia("C1"),
+    answers: {
+      problem: "p",
+      affected: "a",
+      solution: "s",
+      whyItWorks: "w",
+      keyPieces: [{ conceptId: "C1", oneLiner: "The change" }],
+      connections: "c",
+      otherChanges: "o",
+    },
+  };
+} else if (task === "write") {
+  const cid = /writing step \d+ of \d+: (C\d+)/.exec(prompt)[1];
+  const u = units.find((x) => x.all.length);
+  value = {
+    conceptId: cid,
+    body: [block("Look at {{ref:R1}}."), block("", ["R1"])],
+    why: "Why not.",
+    refs: [ref(u)],
+    layout: "prose-then-excerpt",
+    annotations: [],
+    tourOrder: [],
+    claims: [],
+    suggestedQuestions: [],
+  };
+} else {
+  value = {};
+}
+out({
+  type: "result",
+  subtype: "success",
+  is_error: false,
+  result: "",
+  structured_output: value,
+  total_cost_usd: 0.01,
+  duration_ms: 5,
+  usage: { input_tokens: 10, output_tokens: 5 },
+});

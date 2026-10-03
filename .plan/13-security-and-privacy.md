@@ -131,7 +131,7 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
 ### Disclosure & consent
 - [ ] `EgressPreview` computation in the pipeline (files, bytes, extra
       context, excluded files, recipient, policy line)
-- [ ] Consent store (repo × runner × provider), with revoke in Settings
+- [x] Consent store (repo × runner × provider), with revoke in Settings
 - [ ] Consent UI (with Epic 15) and CLI equivalent (`--yes` for scripted
       use, which prints the preview)
 - [ ] `providers-policy.ts`: per-runner policy summaries, URLs, and
@@ -147,7 +147,7 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
       an API-key field, with an explanation)
 - [ ] GitHub device-flow token storage, refresh and revocation (with Epic
       04)
-- [ ] Ensure the Claude Code runner's environment allowlist doesn't pass
+- [x] Ensure the Claude Code runner's environment allowlist doesn't pass
       our GitHub or Anthropic tokens to the `claude` process
 
 ### Local server hardening
@@ -162,18 +162,18 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
       scripts), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`
 
 ### Process & repo isolation
-- [ ] Git invocations: `-c core.hooksPath=/dev/null`, no checkout, no
+- [x] Git invocations: `-c core.hooksPath=/dev/null`, no checkout, no
       submodules, `GIT_TERMINAL_PROMPT=0`, credentials per command
-- [ ] CLI runners: temp cwd per call, cleanup, locked-down flags (Epic
+- [x] CLI runners: temp cwd per call, cleanup, locked-down flags (Epic
       06), no inherited env beyond an allowlist (PATH, HOME, locale, vendor
       config dirs)
-- [ ] Data dir permissions (0700/0600) and tests
+- [x] Data dir permissions (0700/0600) and tests
 
 ### Content safety
 - [ ] RichText renderer: AST-only; fuzz test with hostile strings
       (HTML, `javascript:` URLs, giant tokens)
-- [ ] Prompt "untrusted data" delimiters and instructions (with Epic 07)
-- [ ] RepoTools sandbox tests (path traversal, unknown SHAs, budget
+- [x] Prompt "untrusted data" delimiters and instructions (with Epic 07)
+- [x] RepoTools sandbox tests (path traversal, unknown SHAs, budget
       exhaustion) and the egress trace (Epic 06)
 - [ ] Injection test fixtures: PR bodies and code comments that try to
       steer the narrative or exfiltrate; verify validators and the

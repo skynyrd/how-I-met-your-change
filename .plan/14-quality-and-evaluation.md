@@ -131,9 +131,9 @@ result.
 ### Test infrastructure (shared)
 - [ ] Vitest workspace config, coverage thresholds for `schema`,
       `inventory` and `pipeline` validators (≥ 90%)
-- [ ] Fake runner and recorded-output ("cassette") format shared with
+- [x] Fake runner and recorded-output ("cassette") format shared with
       Epic 06. Record mode via `HIMYC_RECORD=1`
-- [ ] Local fixture git repo builder (for Epic 04 tests)
+- [x] Local fixture git repo builder (for Epic 04 tests)
 - [ ] Playwright setup: fixture mode, both themes, a reduced-motion
       project, and axe integration
 - [ ] Visual regression baseline workflow (update via label or command;

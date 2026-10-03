@@ -11,6 +11,11 @@
     "@himyc/schema": "workspace:*",
     "@himyc/sources": "workspace:*",
     "@himyc/inventory": "workspace:*",
-    "@himyc/models": "workspace:*"
+    "@himyc/models": "workspace:*",
+    "@himyc/pipeline": "workspace:*",
+    "@himyc/store": "workspace:*"
+  },
+  "devDependencies": {
+    "@himyc/fixtures": "workspace:*"
   }
 }
