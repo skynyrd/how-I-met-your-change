@@ -20,7 +20,7 @@ file first, then `.plan/00-overview.md`.
 schema      ← everyone (leaf)
 inventory   → schema
 sources     → schema
-models      → (nothing internal) — no story types or prompts in here
+models      → schema (errors + JSON Schema helpers only) — no story types or prompts
 pipeline    → schema, inventory, models
 qa          → schema, models, inventory
 store       → schema

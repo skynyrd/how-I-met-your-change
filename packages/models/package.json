@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@himyc/schema": "workspace:*",
     "zod": "^4.6.5"
   }
 }

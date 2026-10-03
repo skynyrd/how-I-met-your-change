@@ -8,7 +8,7 @@ const RULES = {
   schema: [],
   inventory: ["schema"],
   sources: ["schema"],
-  models: [],
+  models: ["schema"], // errors + JSON Schema helpers only; never story types or prompts
   pipeline: ["schema", "inventory", "models"],
   qa: ["schema", "models", "inventory"],
   store: ["schema"],

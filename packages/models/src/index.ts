@@ -1,2 +1,14 @@
-// @himyc/models — owned by Epic 06 (see .plan/).
-export {};
+// @himyc/models — model runtime (Epic 06).
+export {
+  CLAUDE_CODE_RUNNER_INFO,
+  ClaudeCodeRunner,
+  type ClaudeCodeRunnerOptions,
+  renderPrompt,
+} from "./claude-code/runner";
+export { type FakeCall, type FakeHandler, type FakeReply, FakeRunner } from "./fake";
+export { extractJson } from "./json";
+export { McpToolServer } from "./mcp-http";
+export { DEFAULT_PROFILES, ModelRouter, type Profile, type Routed } from "./router";
+export { addUsage, generateValidated, type RawAttempt, zodIssues } from "./structured";
+export { ToolExecutor } from "./tools";
+export type * from "./types";

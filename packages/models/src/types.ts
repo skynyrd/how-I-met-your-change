@@ -1,0 +1,116 @@
+import type { z } from "zod";
+
+/** Product-level roles (Epic 06). The router maps each to a runner + model. */
+export type Role = "analysis" | "writing" | "questions" | "light";
+
+export interface RunnerInfo {
+  id: string;
+  label: string;
+  mechanism: "api-key" | "local-cli" | "oauth" | "local-model" | "bridge";
+  billing: "metered-api" | "user-subscription" | "free-local";
+  egress: { leavesMachine: boolean; recipient: string; policySummary: string; policyUrl: string };
+  structuredOutput: "native-strict" | "native-best-effort" | "prompt-and-validate";
+  supportsTools: boolean;
+  streaming: boolean;
+  caveat?: string;
+}
+
+export interface RunnerStatus {
+  available: boolean;
+  authenticated: boolean | "unknown";
+  detail: string;
+  fix?: string;
+  billingNote?: string;
+}
+
+export interface ModelInfo {
+  id: string;
+  label: string;
+  tier?: "frontier" | "balanced" | "fast";
+  contextTokens?: number;
+}
+
+export interface Usage {
+  inputTokens?: number;
+  outputTokens?: number;
+  cachedInputTokens?: number;
+  costUsd?: number;
+  costKind: "metered" | "subscription-estimate" | "free";
+  durationMs: number;
+}
+
+/** A read-only tool the model may call (RepoTools are one ToolSet; Epic 06 / Q8). */
+export interface ToolDef {
+  name: string;
+  description: string;
+  /** Zod schema for the arguments (converted to JSON Schema for the provider). */
+  input: z.ZodObject;
+  run(args: unknown, signal: AbortSignal): Promise<string>;
+}
+
+export interface ToolBudget {
+  maxCalls: number;
+  maxBytes: number;
+}
+
+export interface ToolCallRecord {
+  tool: string;
+  args: unknown;
+  bytes: number;
+  error?: string;
+}
+
+export interface Message {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface GenerateBase {
+  model: string;
+  system: string;
+  messages: Message[];
+  maxOutputTokens?: number;
+  temperature?: number;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  tools?: { defs: ToolDef[]; budget: ToolBudget };
+  /** Called with tool calls and text deltas as they happen (progress UI). */
+  onEvent?: (e: RunnerEvent) => void;
+  meta?: { storyId?: string; stage?: string };
+}
+
+export type RunnerEvent =
+  | { type: "text"; delta: string }
+  | { type: "tool"; call: ToolCallRecord }
+  | { type: "retry"; attempt: number; reason: string };
+
+export interface GenerateObjectRequest<T> extends GenerateBase {
+  schema: z.ZodType<T>;
+  schemaName: string;
+  /**
+   * Semantic checks beyond the schema (e.g. "unit U9 does not exist").
+   * Returned messages trigger the same single repair round (D6.2).
+   */
+  validate?: (value: T) => string[];
+}
+
+export interface ObjectResult<T> {
+  value: T;
+  usage: Usage;
+  toolTrace: ToolCallRecord[];
+  repaired: boolean;
+}
+
+export interface TextResult {
+  text: string;
+  usage: Usage;
+  toolTrace: ToolCallRecord[];
+}
+
+export interface ModelRunner {
+  readonly info: RunnerInfo;
+  status(): Promise<RunnerStatus>;
+  listModels(): Promise<ModelInfo[]>;
+  generateObject<T>(req: GenerateObjectRequest<T>): Promise<ObjectResult<T>>;
+  generateText(req: GenerateBase): Promise<TextResult>;
+}
