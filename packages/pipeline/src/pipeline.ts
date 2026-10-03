@@ -751,7 +751,6 @@ class StoryRun {
   // ── assembly (S9) ──────────────────────────────────────────────
 
   private otherGroups(): OtherChangeGroup[] {
-    const files = new Map(this.input.inventory.files.map((f) => [f.id, f]));
     const byCat = new Map<OtherCategory, string[]>();
     for (const u of this.input.inventory.units) {
       const c = this.classification[u.id];

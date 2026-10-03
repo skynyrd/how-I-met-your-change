@@ -98,7 +98,7 @@ export class ClaudeCodeRunner implements ModelRunner {
 
   async status(): Promise<RunnerStatus> {
     const version = await this.exec(["--version"]).catch(() => null);
-    if (!version || version.code !== 0)
+    if (version?.code !== 0)
       return {
         available: false,
         authenticated: false,
@@ -234,7 +234,7 @@ export class ClaudeCodeRunner implements ModelRunner {
       return attempt;
     } finally {
       await mcp?.stop();
-      rmSync(dir, { recursive: true, force: true });
+      removeQuietly(dir);
     }
   }
 
@@ -263,8 +263,15 @@ export class ClaudeCodeRunner implements ModelRunner {
         clearTimeout(timer);
         req.signal?.removeEventListener("abort", onAbort);
         if (err) {
+          // Wait for the process to exit before rejecting: on Windows its cwd
+          // (our temp dir) can't be removed while it is still running.
+          if (child.exitCode !== null || child.signalCode !== null) return reject(err);
+          const done = setTimeout(() => reject(err), 5000);
+          child.once("close", () => {
+            clearTimeout(done);
+            reject(err);
+          });
           stop();
-          reject(err);
         } else resolve(value!);
       };
       const stop = () => {
@@ -406,6 +413,15 @@ export class ClaudeCodeRunner implements ModelRunner {
       child.on("close", (code) => resolve({ code, stdout }));
       setTimeout(() => child.kill(), 15_000).unref();
     });
+  }
+}
+
+/** Best-effort cleanup that never masks the real error (Windows may hold the dir briefly). */
+function removeQuietly(dir: string) {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    // left for the OS temp cleaner
   }
 }
 

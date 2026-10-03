@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, posix, win32 } from "node:path";
 import { ChangeStory, DiffBundle } from "@himyc/schema";
 
 /** Platform data directory (XDG / macOS / Windows), overridable via HIMYC_DATA_DIR. */
@@ -21,10 +21,16 @@ export function dataDir(
   if (env.HIMYC_DATA_DIR) return env.HIMYC_DATA_DIR;
   const home = env.HOME ?? env.USERPROFILE ?? homedir();
   if (platform === "darwin")
-    return join(home, "Library", "Application Support", "how-i-met-your-change");
+    return posix.join(home, "Library", "Application Support", "how-i-met-your-change");
   if (platform === "win32")
-    return join(env.APPDATA ?? join(home, "AppData", "Roaming"), "how-i-met-your-change");
-  return join(env.XDG_DATA_HOME ?? join(home, ".local", "share"), "how-i-met-your-change");
+    return win32.join(
+      env.APPDATA ?? win32.join(home, "AppData", "Roaming"),
+      "how-i-met-your-change",
+    );
+  return posix.join(
+    env.XDG_DATA_HOME ?? posix.join(home, ".local", "share"),
+    "how-i-met-your-change",
+  );
 }
 
 /** Atomic JSON write (write-temp + rename), private permissions (Epic 13). */

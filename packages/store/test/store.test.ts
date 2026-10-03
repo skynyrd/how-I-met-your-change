@@ -12,9 +12,7 @@ describe("store", () => {
     expect(dataDir({ HOME: "/h" }, "darwin")).toBe(
       "/h/Library/Application Support/how-i-met-your-change",
     );
-    expect(dataDir({ HOME: "/h", APPDATA: "C:/A" }, "win32")).toBe(
-      join("C:/A", "how-i-met-your-change"),
-    );
+    expect(dataDir({ HOME: "/h", APPDATA: "C:\\A" }, "win32")).toBe("C:\\A\\how-i-met-your-change");
   });
 
   it("caches stages and remembers consent, privately", async () => {

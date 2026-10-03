@@ -54,6 +54,9 @@ export class FixtureRepo {
       writeFileSync(full, content);
       if (mode !== undefined) chmodSync(full, mode);
       this.git("add", "--", path);
+      // chmod is a no-op on Windows; record the executable bit in the index directly.
+      if (mode !== undefined)
+        this.git("update-index", `--chmod=${mode & 0o111 ? "+" : "-"}x`, "--", path);
     }
     this.tick++;
     this.git("commit", "-q", "--allow-empty", "-m", message);
