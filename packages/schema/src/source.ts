@@ -42,6 +42,8 @@ export const SourceRef = z.discriminatedUnion("kind", [
     repoPath: z.string(),
     base: z.string(),
     head: z.string(),
+    /** `base...head`: diff from the merge base (like a pull request). */
+    mergeBase: z.boolean().optional(),
     enrichedFrom: GitHubPrRef.optional(),
   }),
 ]);
@@ -100,6 +102,6 @@ export function describeSource(ref: SourceRef): string {
     case "local-commit":
       return `${ref.repoPath}@${ref.rev}`;
     case "local-range":
-      return `${ref.repoPath} ${ref.base}..${ref.head}`;
+      return `${ref.repoPath} ${ref.base}${ref.mergeBase ? "..." : ".."}${ref.head}`;
   }
 }

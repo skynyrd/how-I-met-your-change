@@ -9,5 +9,8 @@
   },
   "dependencies": {
     "@himyc/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@himyc/fixtures": "workspace:*"
   }
 }

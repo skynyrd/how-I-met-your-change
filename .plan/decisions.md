@@ -115,5 +115,6 @@ and must be frugal (Epic 14 D14.6).
 | 2026-10-03 | Q6 | Chapters + scrollytelling | |
 | 2026-10-03 | Q7 | Local library + self-contained HTML export | New Epic 16 |
 | 2026-10-03 | — | Implementation started: TypeScript 7, pnpm workspaces, Vitest 5, Biome 2, Zod 4 | Internal packages export TS source; run via tsx |
+| 2026-10-03 | Q5.1 | GitHub App must have "Expire user authorization tokens" **off** | Refreshing expiring tokens needs the client secret, which a local tool can't protect; device flow itself needs no secret |
 | 2026-10-03 | Q3.1 | No API key → Claude Code CLI runner is the only live runner | API runner kept, fixture-tested |
 | 2026-10-03 | Q8 | Deterministic retrieval + bounded read-only agentic investigation | Validated by evals; toggleable |
