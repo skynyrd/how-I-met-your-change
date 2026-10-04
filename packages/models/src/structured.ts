@@ -11,6 +11,8 @@ export interface RawAttempt {
   text?: string;
   usage: Usage;
   toolTrace: ToolCallRecord[];
+  /** The model that answered, as the transport reported it. */
+  servedModel?: string;
 }
 
 export function addUsage(a: Usage, b: Usage): Usage {
@@ -37,6 +39,8 @@ export function zodIssues(error: z.ZodError, limit = 25): string[] {
 /**
  * The shared validate/repair loop (D6.2): native or extracted JSON → Zod →
  * semantic checks → at most one targeted repair round → MODEL_OUTPUT_INVALID.
+ * Advisory problems (`advise`) also ask for the repair but never fail the
+ * call: the repaired answer is taken if it is valid, else the first one.
  */
 export async function generateValidated<T>(
   req: GenerateObjectRequest<T>,
@@ -44,12 +48,23 @@ export async function generateValidated<T>(
 ): Promise<ObjectResult<T>> {
   let messages = req.messages;
   let usage: Usage | undefined;
+  let servedModel: string | undefined;
   const trace: ToolCallRecord[] = [];
+  /** A first answer whose only problems were advisory. */
+  let fallback: { value: T; servedModel: string | undefined } | undefined;
+  const result = (value: T, repaired: boolean, model: string | undefined): ObjectResult<T> => ({
+    value,
+    usage: usage!,
+    toolTrace: trace,
+    repaired,
+    ...(model ? { servedModel: model } : {}),
+  });
 
   for (let round = 0; round < 2; round++) {
     const raw = await attempt(messages);
     usage = usage ? addUsage(usage, raw.usage) : raw.usage;
     trace.push(...raw.toolTrace);
+    if (raw.servedModel) servedModel = raw.servedModel;
 
     let candidate: unknown;
     let problems: string[];
@@ -58,8 +73,12 @@ export async function generateValidated<T>(
       const parsed = req.schema.safeParse(candidate);
       if (parsed.success) {
         problems = req.validate?.(parsed.data) ?? [];
-        if (problems.length === 0)
-          return { value: parsed.data, usage, toolTrace: trace, repaired: round > 0 };
+        // advice is asked for once; the repaired answer is accepted with it
+        const advice = round === 0 ? (req.advise?.(parsed.data) ?? []) : [];
+        if (problems.length === 0 && advice.length === 0)
+          return result(parsed.data, round > 0, servedModel);
+        if (problems.length === 0) fallback = { value: parsed.data, servedModel };
+        problems = [...problems, ...advice];
       } else {
         problems = zodIssues(parsed.error);
       }
@@ -69,6 +88,7 @@ export async function generateValidated<T>(
     }
 
     if (round === 1) {
+      if (fallback) return result(fallback.value, false, fallback.servedModel);
       throw new EngineError(
         "MODEL_OUTPUT_INVALID",
         `The model's ${req.schemaName} output was invalid after one repair`,

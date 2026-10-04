@@ -1,10 +1,17 @@
 import { FixtureRepo } from "@himyc/fixtures";
 import { buildInventory } from "@himyc/inventory";
-import { type FakeHandler, FakeRunner, ModelRouter } from "@himyc/models";
-import { type ChangeInventory, ChangeStory, validateStory } from "@himyc/schema";
+import { type Effort, type FakeHandler, FakeRunner, ModelRouter } from "@himyc/models";
+import { type ChangeInventory, ChangeStory, LIMITS, validateStory } from "@himyc/schema";
 import { LocalGitSource } from "@himyc/sources";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type AnalyzeInput, analyzeChange, type PipelineEvent, type StageCache } from "../src";
+import {
+  type AnalyzeInput,
+  analyzeChange,
+  type PipelineEvent,
+  type PresentCall,
+  type StageCache,
+  type StructureCall,
+} from "../src";
 
 let repo: FixtureRepo;
 let input: AnalyzeInput;
@@ -394,6 +401,7 @@ function run(
     events?: PipelineEvent[];
     allowLarge?: boolean;
     maxRelevantLines?: number;
+    effort?: Effort;
   } = {},
 ) {
   const runner = new FakeRunner(handler);
@@ -401,6 +409,7 @@ function run(
     runner: "fake",
     default: "m",
     roles: { light: "small" },
+    ...(extra.effort ? { effort: { writing: extra.effort, analysis: extra.effort } } : {}),
   });
   return {
     runner,
@@ -536,6 +545,167 @@ describe("analyzeChange (fake model, real git + inventory)", () => {
     expect(second.runner.calls).toHaveLength(0);
     expect(story.provenance.stages.every((s) => s.cached)).toBe(true);
     expect(story.contextFiles).toHaveLength(1); // restored from the cached investigation
+  });
+
+  it("asks once for a note on every hunk the step shows, in reading order", async () => {
+    const { lines } = ids(input.inventory);
+    const keysLine = lines("keys.ts")[0]!;
+    const keysHunk = keysLine.slice(0, keysLine.lastIndexOf("."));
+    const prompts: string[] = [];
+    const base = scriptedModel();
+    const handler: FakeHandler = async (call, attempt) => {
+      const r = await base(call, attempt);
+      if (call.schemaName !== "present" || !call.prompt.includes("step 1 of")) return r;
+      prompts.push(call.prompt);
+      const v = r.value as PresentCall;
+      return call.prompt.includes("has no note")
+        ? {
+            value: {
+              ...v,
+              annotations: [{ at: keysLine, text: "A key per order." }, ...v.annotations],
+            },
+          }
+        : r;
+    };
+    const { story } = await run(handler).result;
+    // the prompt lists the step's hunks; the repair names the one without a note
+    expect(prompts[0]).toContain("<step_hunks>");
+    expect(prompts[0]).toMatch(
+      new RegExp(`1\\. ${keysHunk.replace(".", "\\.")}  src/payments/keys\\.ts`),
+    );
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain(`this hunk has no note: ${keysHunk} (src/payments/keys.ts)`);
+    const c1 = story.concepts.find((c) => c.id === "C1")!;
+    expect(c1.presentation.annotations!.map((a) => a.at)).toEqual([
+      keysLine,
+      lines("service.ts")[0],
+    ]);
+    expect(story.status).toBe("complete");
+  });
+
+  it("accepts a walkthrough that still has a gap after the repair", async () => {
+    const { result, runner } = run(scriptedModel());
+    const { story } = await result;
+    const c1Calls = runner.calls.filter(
+      (c) => c.schemaName === "present" && c.prompt.includes("step 1 of"),
+    );
+    expect(c1Calls).toHaveLength(2); // asked once, then accepted
+    expect(story.status).toBe("complete");
+    expect(story.concepts.find((c) => c.id === "C1")!.presentation.annotations).toHaveLength(1);
+    // C2's single hunk was covered at once: no repair
+    expect(
+      runner.calls.filter((c) => c.schemaName === "present" && c.prompt.includes("step 2 of")),
+    ).toHaveLength(1);
+  });
+
+  it("fits over-long text instead of marking the story partial", async () => {
+    const long = (word: string, n: number) =>
+      Array.from({ length: n }, (_, i) => `${word}${i}`).join(" ");
+    const base = scriptedModel();
+    const repairs: string[] = [];
+    const handler: FakeHandler = async (call, attempt) => {
+      const r = await base(call, attempt);
+      if (call.prompt.includes("output has these problems")) repairs.push(call.prompt);
+      if (call.schemaName === "structure") {
+        const v = r.value as StructureCall;
+        return {
+          value: {
+            ...v,
+            concepts: v.concepts.map((c) => ({ ...c, thesis: `${long("thesis", 45)}.` })),
+          },
+        };
+      }
+      if (call.schemaName === "narrative")
+        return {
+          value: { ...(r.value as object), headline: long("headline", 30) },
+        };
+      if (call.schemaName === "present") {
+        const v = r.value as PresentCall;
+        return {
+          value: {
+            ...v,
+            annotations: v.annotations.map((a) => ({
+              ...a,
+              text: `This line matters. ${long("note", 50)}`,
+            })),
+          },
+        };
+      }
+      return r;
+    };
+    const { story } = await run(handler).result;
+    expect(story.status).toBe("complete");
+    expect(story.warnings.filter((w) => w.code.startsWith("INVALID_"))).toEqual([]);
+    expect(validateStory(story, input.inventory)).toEqual([]);
+    expect(story.headline.length).toBeLessThanOrEqual(LIMITS.headline);
+    expect(story.headline.endsWith("…")).toBe(true);
+    for (const c of story.concepts) {
+      expect(c.thesis.length).toBeLessThanOrEqual(LIMITS.thesis);
+      for (const a of c.presentation.annotations ?? []) {
+        expect(a.text.length).toBeLessThanOrEqual(LIMITS.annotation);
+        expect(a.text).toMatch(/^This line matters\. note0 .*…$/);
+      }
+    }
+    // the one repair round asked with exact numbers
+    expect(repairs.some((p) => /C1's thesis is \d+ characters; keep it under 160/.test(p))).toBe(
+      true,
+    );
+    expect(repairs.some((p) => /headline is \d+ characters; keep it under 110/.test(p))).toBe(true);
+    expect(repairs.some((p) => /note 1 is \d+ characters; keep it under 180/.test(p))).toBe(true);
+  });
+
+  it("says each kind of warning once, in words", async () => {
+    const both = scriptedModel({ failPresentFor: "C1" });
+    const handler: FakeHandler = (call, attempt) =>
+      call.schemaName === "present" ? { value: { nope: true } } : both(call, attempt);
+    const { story } = await run(handler).result;
+    expect(story.status).toBe("partial");
+    const failed = story.warnings.filter((w) => w.code === "CONCEPT_FAILED");
+    expect(failed).toHaveLength(1);
+    expect(failed[0]!.message).toBe(
+      "2 steps could not be written in full (“Idempotency keys”, “Proving retries are safe”); they show their code with a short summary.",
+    );
+    expect(story.warnings.some((w) => /concepts\.C\d/.test(w.message))).toBe(false);
+  });
+
+  it("records the model that answered and the effort, also for cached stages", async () => {
+    const served = (m: string) => (m === "small" ? "claude-haiku-4-5-20251001" : "claude-opus-5-5");
+    const base = scriptedModel();
+    const handler: FakeHandler = async (call, attempt) => ({
+      ...(await base(call, attempt)),
+      servedModel: served(call.model),
+    });
+    const store = new Map<string, unknown>();
+    const cache: StageCache = {
+      get: async (k) => store.get(k),
+      set: async (k, v) => void store.set(k, v),
+    };
+    const events: PipelineEvent[] = [];
+    const { story } = await run(handler, { cache, events, effort: "xhigh" }).result;
+    const triage = story.provenance.stages.find((s) => s.name.startsWith("triage"))!;
+    expect(triage).toMatchObject({ model: "small", servedModel: "claude-haiku-4-5-20251001" });
+    expect(triage.effort).toBeUndefined(); // the light role has no effort set
+    const present = story.provenance.stages.find((s) => s.name === "present:C1")!;
+    expect(present).toMatchObject({ servedModel: "claude-opus-5-5", effort: "xhigh" });
+    const progress = events.filter(
+      (e): e is Extract<PipelineEvent, { type: "progress" }> => e.type === "progress",
+    );
+    expect(
+      progress.some((e) => e.stage === "triage" && e.model === "claude-haiku-4-5-20251001"),
+    ).toBe(true);
+
+    const again = await run(
+      () => {
+        throw new Error("no model calls expected");
+      },
+      { cache, effort: "xhigh" },
+    ).result;
+    const cached = again.story.provenance.stages.find((s) => s.name === "present:C1")!;
+    expect(cached).toMatchObject({
+      cached: true,
+      servedModel: "claude-opus-5-5",
+      effort: "xhigh",
+    });
   });
 
   it("refuses oversized changes unless confirmed", async () => {

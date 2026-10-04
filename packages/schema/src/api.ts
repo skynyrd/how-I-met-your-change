@@ -44,8 +44,11 @@ export type ModelChoice = z.infer<typeof ModelChoice>;
 
 export const ModelOption = z.object({
   id: z.string(),
+  /** Readable name with the version ("Opus 5.5"). */
   label: z.string(),
   note: z.string().optional(),
+  /** For an alias ("opus"): the model it currently resolves to ("claude-opus-5-5"). */
+  resolvesTo: z.string().optional(),
 });
 export type ModelOption = z.infer<typeof ModelOption>;
 
@@ -94,6 +97,8 @@ export const JobEvent = z.discriminatedUnion("type", [
       .optional(),
     elapsedMs: z.number(),
     outputChars: z.number(),
+    /** The model answering in this stage, once Claude Code reports it ("claude-haiku-4-5-20251001"). */
+    model: z.string().optional(),
   }),
   z.object({ type: z.literal("partial"), headline: z.string(), chapters: z.array(z.string()) }),
   z.object({ type: z.literal("warning"), code: z.string(), message: z.string() }),
@@ -137,7 +142,10 @@ export type DoctorCheck = z.infer<typeof DoctorCheck>;
 export const RecentCall = z.object({
   file: z.string(),
   stage: z.string(),
+  /** The model that was asked for (`--model`). */
   model: z.string().optional(),
+  /** The model Claude Code reported in its init event. */
+  servedModel: z.string().optional(),
   effort: z.string().optional(),
   startedAt: z.string(),
   /** ms until Claude Code reported its session had started */
@@ -229,7 +237,10 @@ export const Answer = z.object({
   note: z.object({ n: z.number(), text: z.string() }).optional(),
   question: z.string(),
   answer: z.string(),
+  /** The model that was asked for (an alias such as "sonnet", or a full name). */
   model: z.string(),
+  /** The model that actually answered ("claude-sonnet-5-5"), when reported. */
+  servedModel: z.string().optional(),
   effort: z.string().optional(),
   createdAt: z.string(),
   durationMs: z.number().optional(),

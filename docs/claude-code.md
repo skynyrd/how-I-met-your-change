@@ -64,13 +64,25 @@ and, per question, the answering model and effort. Aliases (`opus`, `sonnet`,
 (`claude-opus-5-5`…) pin one. Effort is passed as `--effort`. At most two
 Claude Code calls run at once.
 
+Models are always named with their version ("Opus 5.5", not "opus"). The
+model pickers label an alias with the version it resolves to today ("Opus
+5.5 · always the latest"): the engine keeps a tiny map in
+`<data dir>/models.json` of what each alias last resolved to — updated
+whenever a call reports its model — and falls back to the table it shipped
+with (Opus 5.5, Sonnet 5.5, Haiku 4.5, Fable 5.1). The running page, the
+CLI's progress lines and summary ("Written by Opus 5.5 at xhigh · sorted by
+Haiku 4.5"), each answer ("Sonnet 5.5 · 12s") and the Doctor page show the
+model that actually answered.
+
 ## What you can see
 
 From the stream the runner reports, for every call:
 
 - **queued** — waiting for a free slot,
 - **launching** — the process started, no output yet,
-- **started** — Claude Code's session began (with the model it actually uses),
+- **started** — Claude Code's session began, with the model it actually
+  uses (from the init event; the runner returns it as `servedModel` and the
+  story records it per stage),
 - **thinking** / **writing** / **using a tool** — with the number of
   characters received,
 - **silent** — nothing printed for 45 s; the last stderr lines are included.
@@ -82,7 +94,8 @@ what drives the live summaries and counted bars.
 
 Every call writes one small log to `<data dir>/logs/` (the newest 60 are
 kept): the command and arguments (the prompt and JSON schema left out), the
-time of each event type, silence periods, stderr and the exit status. **It
+time of each event type, the name of the model that answered, silence
+periods, stderr and the exit status. **It
 never contains your code or Claude's answers.** `himyc doctor` and the
 browser's Doctor page summarize the most recent calls: when each started
 answering, how long it took, how it ended.

@@ -45,7 +45,10 @@ export interface AskOptions extends QuestionFocus {
 
 export interface AskResult {
   text: string;
+  /** The model that was asked for ("sonnet"). */
   model: string;
+  /** The model that answered ("claude-sonnet-5-5"), when the runner reports it. */
+  servedModel?: string;
   effort?: string;
   usage: Usage;
   filesRead: string[];
@@ -194,6 +197,7 @@ export async function answerQuestion(o: AskOptions): Promise<AskResult> {
   return {
     text: res.text.trim(),
     model: routed.model,
+    ...(res.servedModel ? { servedModel: res.servedModel } : {}),
     ...(routed.effort ? { effort: routed.effort } : {}),
     usage: res.usage,
     filesRead: [...filesRead],

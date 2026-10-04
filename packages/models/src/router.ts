@@ -73,6 +73,8 @@ export class ModelRouter {
     private readonly runners: Map<string, ModelRunner>,
     readonly profile: Profile,
     concurrency: Record<string, number> = {},
+    /** Called after each call whose runner reported the model that answered. */
+    private readonly hooks: { onServed?: (requested: string, served: string) => void } = {},
   ) {
     for (const id of runners.keys())
       this.limits.set(id, new Semaphore(concurrency[id] ?? DEFAULT_CONCURRENCY[id] ?? 2));
@@ -102,17 +104,27 @@ export class ModelRouter {
         });
     };
     const extra = effort ? { model, effort } : { model };
+    const served = <R extends { servedModel?: string }>(r: R): R => {
+      if (r.servedModel) {
+        try {
+          this.hooks.onServed?.(model, r.servedModel);
+        } catch {
+          // bookkeeping only; never fails the call
+        }
+      }
+      return r;
+    };
     return {
       runner,
       model,
       ...(effort ? { effort } : {}),
       generateObject: (req) => {
         queued(req);
-        return sem.run(() => runner.generateObject({ ...req, ...extra }));
+        return sem.run(() => runner.generateObject({ ...req, ...extra })).then(served);
       },
       generateText: (req) => {
         queued(req);
-        return sem.run(() => runner.generateText({ ...req, ...extra }));
+        return sem.run(() => runner.generateText({ ...req, ...extra })).then(served);
       },
     };
   }

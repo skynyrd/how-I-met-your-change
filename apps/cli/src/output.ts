@@ -4,7 +4,9 @@ import {
   type ChangeStory,
   describeSource,
   type EgressPreview,
+  modelLabel,
   richTextToPlain,
+  type StageRecord,
 } from "@himyc/schema";
 
 const tty = process.stderr.isTTY && !process.env.NO_COLOR;
@@ -29,6 +31,8 @@ export class StageNarrator {
   private readonly started = Date.now();
   private status = false;
   private lastSilent = "";
+  /** The model each stage was answered by, as Claude Code reported it. */
+  private readonly models = new Map<string, string>();
   constructor(private readonly out: NodeJS.WriteStream) {}
 
   /** Clear the live status line before printing a permanent one. */
@@ -66,7 +70,7 @@ export class StageNarrator {
         ? `${"█".repeat(Math.round(e.fraction * 12)).padEnd(12, "░")} ${String(Math.round(e.fraction * 100)).padStart(3)}% `
         : "";
     const secs = `${Math.round(e.elapsedMs / 1000)}s`;
-    const text = `  ${bar}${e.summary} · ${secs}`;
+    const text = `  ${bar}${e.summary}${e.model ? ` · ${modelLabel(e.model)}` : ""} · ${secs}`;
     this.out.write(`\r\x1b[2K${dim(text.length > width ? `${text.slice(0, width - 1)}…` : text)}`);
     this.status = true;
   }
@@ -75,9 +79,13 @@ export class StageNarrator {
     switch (e.type) {
       case "stage": {
         const text = STAGE_TEXT[e.stage] ?? e.stage;
+        const model = this.models.get(e.stage);
         if (e.status === "start")
           this.write(`${mark("◦")} ${text}${e.detail ? dim(` · ${e.detail}`) : ""}\n`);
-        else if (e.status === "done" && e.detail) this.write(dim(`  ${e.detail}\n`));
+        else if (e.status === "done" && (e.detail || model))
+          this.write(
+            dim(`  ${e.detail ? `${e.detail}${model ? ` · ${model}` : ""}` : `by ${model}`}\n`),
+          );
         else if (e.status === "skipped")
           this.write(dim(`  ${text} — skipped (${e.detail ?? "not needed"})\n`));
         else if (e.status === "failed") this.write(`${mark("!")} ${text} — failed\n`);
@@ -94,6 +102,7 @@ export class StageNarrator {
         break;
       }
       case "progress":
+        if (e.model) this.models.set(e.stage, modelLabel(e.model));
         this.live(e);
         break;
       case "warning":
@@ -195,14 +204,33 @@ export function renderSummary(story: ChangeStory, dir: string, inv: ChangeInvent
   }
   const cost = story.provenance.stages.reduce((a, s) => a + (s.costUsd ?? 0), 0);
   const calls = story.provenance.stages.filter((s) => !s.cached).length;
+  const byline = writtenBy(story.provenance.stages);
   out.push(
     dim(
       `${story.status} · ${calls} model call${calls === 1 ? "" : "s"}${cost ? ` · ~$${cost.toFixed(2)} of plan usage (estimate)` : ""}${story.contextFiles.length ? ` · read ${story.contextFiles.length} extra file${story.contextFiles.length === 1 ? "" : "s"}` : ""}`,
     ),
+    ...(byline ? [dim(byline)] : []),
     dim(`saved to ${dir}`),
     "",
   );
   return out.join("\n");
+}
+
+/** "Written by Opus 5.5 at xhigh · sorted by Haiku 4.5", from the stage records. */
+export function writtenBy(stages: StageRecord[]): string {
+  const sorting = (s: StageRecord) => /^(triage|classify)\b/.test(s.name);
+  const who = (group: StageRecord[]) => {
+    if (!group.length) return "";
+    const names = [...new Set(group.map((s) => modelLabel(s.servedModel ?? s.model)))];
+    const efforts = [...new Set(group.map((s) => s.effort).filter(Boolean))];
+    return `${names.join(" and ")}${efforts.length ? ` at ${efforts.join("/")}` : ""}`;
+  };
+  const writer = who(stages.filter((s) => !sorting(s)));
+  const sorter = who(stages.filter(sorting));
+  return [writer && `Written by ${writer}`, sorter && `sorted by ${sorter}`]
+    .filter(Boolean)
+    .join(" · ")
+    .replace(/^sorted/, "Sorted");
 }
 
 /** The egress preview shown before consent (Epic 13 D13.1). */

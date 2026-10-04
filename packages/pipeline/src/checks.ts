@@ -6,14 +6,17 @@ import {
   LIMITS,
   normalizeQuote,
   resolveRef,
+  visibleLength,
 } from "@himyc/schema";
+import { PROMPT_BUDGETS } from "./prompts";
 import type { ContextRegistry } from "./repo-tools";
 import type { BlockIR, ClaimIR, CodeRefIR, DiagramIR } from "./schemas";
 
 /**
  * Semantic checks for stage outputs (Epic 07 "semantic validation"). They
  * return human-readable problems that go back to the model in the single
- * repair round, so phrase them as instructions.
+ * repair round, so phrase them as instructions. Structural problems fail the
+ * stage if the repair doesn't fix them; advisory ones (lengths) are accepted.
  */
 export class Checker {
   constructor(
@@ -32,9 +35,55 @@ export class Checker {
       seen.add(r.id);
       const res = resolveRef(localRef(r), idx);
       if (!res.ok) out.push(`${where}: ${res.error}`);
-      if (r.emphasis.length > LIMITS.emphasisPerRef)
-        out.push(`${where}: ${r.id} emphasizes more than ${LIMITS.emphasisPerRef} lines`);
     }
+    return out;
+  }
+
+  // ── advisory checks: cosmetic, asked for once, then fitted at assembly ──
+
+  /** "headline is 152 characters; keep it under 110" when text passes the reader's cap. */
+  length(where: string, text: string, limit: number, budget: number): string[] {
+    const n = visibleLength(text);
+    return n > limit ? [`${where} is ${n} characters; keep it under ${budget}`] : [];
+  }
+
+  refAdvice(refs: CodeRefIR[], where: string): string[] {
+    return refs
+      .filter((r) => r.emphasis.length > LIMITS.emphasisPerRef)
+      .map(
+        (r) =>
+          `${where}: ${r.id} emphasizes ${r.emphasis.length} lines; keep it to the few (≤ 8) that matter most`,
+      );
+  }
+
+  diagramAdvice(d: DiagramIR | null, where: string): string[] {
+    if (!d) return [];
+    const out: string[] = [];
+    for (const n of d.nodes) {
+      if (n.label.length > LIMITS.diagramLabel)
+        out.push(
+          `${where}: node label "${n.label}" is ${n.label.length} characters; keep labels under ${PROMPT_BUDGETS.diagramLabel}`,
+        );
+      if (n.sublabel.length > LIMITS.diagramSublabel)
+        out.push(
+          `${where}: sublabel of ${n.id} is ${n.sublabel.length} characters; keep sublabels under ${PROMPT_BUDGETS.diagramSublabel}`,
+        );
+    }
+    return out;
+  }
+
+  blockAdvice(blocks: BlockIR[], where: string): string[] {
+    const out: string[] = [];
+    blocks.forEach((b, i) => {
+      if (b.type === "diagram") out.push(...this.diagramAdvice(b.diagram, `${where}[${i}]`));
+      if (b.type === "prose" || b.type === "aside") {
+        const n = visibleLength(b.text);
+        if (n > LIMITS.proseBlock)
+          out.push(
+            `${where}[${i}] is ${n} characters; split it into blocks of at most ${PROMPT_BUDGETS.proseWords} words`,
+          );
+      }
+    });
     return out;
   }
 
@@ -98,10 +147,6 @@ export class Checker {
     for (const n of d.nodes) {
       if (ids.has(n.id)) out.push(`${where}: duplicate node id ${n.id}`);
       ids.add(n.id);
-      if (n.label.length > LIMITS.diagramLabel)
-        out.push(`${where}: node label "${n.label}" exceeds ${LIMITS.diagramLabel} chars`);
-      if (n.sublabel.length > LIMITS.diagramSublabel)
-        out.push(`${where}: sublabel of ${n.id} exceeds ${LIMITS.diagramSublabel} chars`);
       if (n.conceptId && !conceptIds.has(n.conceptId))
         out.push(`${where}: node ${n.id} links unknown concept ${n.conceptId}`);
     }
@@ -128,8 +173,6 @@ export class Checker {
         if (!b.diagram) out.push(`${where}[${i}]: diagram block without a diagram`);
         else out.push(...this.diagram(b.diagram, conceptIds, `${where}[${i}]`));
       }
-      if ((b.type === "prose" || b.type === "aside") && b.text.length > LIMITS.proseBlock + 300)
-        out.push(`${where}[${i}]: prose block is too long; split it`);
     });
     return out;
   }

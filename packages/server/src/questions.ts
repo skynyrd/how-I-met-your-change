@@ -1,9 +1,14 @@
 // Contextual questions (Epic 12): one streamed answer per question, persisted
 // next to the story; replayable over SSE like generation jobs.
 import { randomUUID } from "node:crypto";
-import { ModelRouter } from "@himyc/models";
 import { answerQuestion, type RepoReader } from "@himyc/pipeline";
-import { type Answer, type AnswerEvent, EngineError, type QuestionRequest } from "@himyc/schema";
+import {
+  type Answer,
+  type AnswerEvent,
+  EngineError,
+  modelLabel,
+  type QuestionRequest,
+} from "@himyc/schema";
 import type { Engine } from "./engine";
 import { toApiError } from "./jobs";
 
@@ -61,10 +66,7 @@ export class QuestionRunner {
       try {
         emit({ type: "activity", summary: "Reading the step and its code" });
         const reader = await this.reader(storyId, story.source);
-        const router = new ModelRouter(
-          new Map([[this.engine.runner.info.id, this.engine.runner]]),
-          profile,
-        );
+        const router = this.engine.router(profile);
         const res = await answerQuestion({
           router,
           story,
@@ -82,15 +84,15 @@ export class QuestionRunner {
                 `${c.tool.replace(/_/g, " ")} ${(c.args as { path?: string; pattern?: string }).path ?? (c.args as { pattern?: string }).pattern ?? ""}`.trim(),
             }),
           onEvent: (e) => {
-            if (
-              e.type === "activity" &&
-              (e.phase === "thinking" || e.phase === "silent" || e.phase === "queued")
-            )
+            if (e.type !== "activity") return;
+            const who = e.model ? modelLabel(e.model) : "Claude";
+            if (e.phase === "started") emit({ type: "activity", summary: `Asking ${who}` });
+            else if (e.phase === "thinking" || e.phase === "silent" || e.phase === "queued")
               emit({
                 type: "activity",
                 summary:
                   e.phase === "thinking"
-                    ? "Claude is thinking"
+                    ? `${who} is thinking`
                     : (e.detail ?? "Waiting for Claude Code"),
               });
           },
@@ -99,6 +101,7 @@ export class QuestionRunner {
           ...base,
           answer: res.text,
           model: res.model,
+          ...(res.servedModel ? { servedModel: res.servedModel } : {}),
           ...(res.effort ? { effort: res.effort } : {}),
           durationMs: Date.now() - started,
           filesRead: res.filesRead,

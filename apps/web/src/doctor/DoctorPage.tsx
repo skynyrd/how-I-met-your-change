@@ -1,11 +1,30 @@
 import type { DoctorReport } from "@himyc/schema";
 import { useCallback, useEffect, useState } from "react";
 import type { ApiDataSource } from "../data/source";
+import { callModel } from "../new/modelNames";
 import { TopBar } from "../shell/TopBar";
 import styles from "./DoctorPage.module.css";
 
 const secs = (ms?: number) =>
   ms === undefined ? "—" : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
+
+/** "present_C2" (the log file's stage) → "Writing step C2". */
+const STAGE_NAMES: Record<string, string> = {
+  triage: "Sorting the changes",
+  classify: "Sorting the changes",
+  investigate: "Looking around the repository",
+  structure: "Finding the concepts",
+  narrative: "Problem and solution",
+  present: "Writing step",
+  synthesis: "Putting it together",
+  question: "Answering a question",
+};
+function stageName(stage: string): string {
+  const [head = stage, rest] = stage.split(/_(.+)/);
+  const name = STAGE_NAMES[head];
+  if (!name) return stage;
+  return head === "present" && rest ? `${name} ${rest}` : name;
+}
 
 /** `himyc doctor` in the browser: local checks only, none uses model quota. */
 export function DoctorPage({ api }: { api: ApiDataSource }) {
@@ -84,11 +103,8 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
                   <tbody>
                     {report.recentCalls.map((c) => (
                       <tr key={c.file} data-outcome={c.outcome}>
-                        <td>{c.stage}</td>
-                        <td>
-                          {c.model ?? "—"}
-                          {c.effort ? ` · ${c.effort}` : ""}
-                        </td>
+                        <td>{stageName(c.stage)}</td>
+                        <td>{callModel(c)}</td>
                         <td>{c.startedAfterMs !== undefined ? secs(c.startedAfterMs) : "never"}</td>
                         <td>{secs(c.durationMs)}</td>
                         <td>

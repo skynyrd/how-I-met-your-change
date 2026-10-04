@@ -226,6 +226,7 @@ function convert(e: PipelineEvent): JobEvent | null {
         ...(e.activity ? { activity: e.activity } : {}),
         elapsedMs: e.elapsedMs,
         outputChars: e.outputChars,
+        ...(e.model ? { model: e.model } : {}),
       };
     case "warning":
       return { type: "warning", code: e.code, message: e.message };

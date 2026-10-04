@@ -72,7 +72,7 @@ out({
     ...toolNames,
   ],
   mcp_servers: reply.initServers ?? servers.map(([name]) => ({ name, status: "connected" })),
-  model: flag("--model"),
+  model: reply.initModel ?? flag("--model"),
 });
 
 const toolResults = [];

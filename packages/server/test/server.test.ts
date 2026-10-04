@@ -208,12 +208,36 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
     const triage = progress.filter((e) => e.stage === "triage");
     expect(triage.some((e) => e.fraction === 1)).toBe(true);
     expect(progress.some((e) => e.activity === "thinking")).toBe(true);
+    // …and says which model is answering, as Claude Code reports it
+    expect(triage.some((e) => e.model === "claude-haiku-4-5-20251001")).toBe(true);
+    expect(progress.some((e) => e.stage === "present" && e.model === "claude-opus-5-5")).toBe(true);
 
     const done = events.at(-1) as Extract<JobEvent, { type: "done" }>;
     const got = await call(`/api/stories/${done.storyId}`);
     expect(got.status).toBe(200);
     const { story } = (await got.json()) as { story: unknown };
-    expect(ChangeStory.parse(story).status).toBe("complete");
+    const parsed = ChangeStory.parse(story);
+    expect(parsed.status).toBe("complete");
+    expect(parsed.warnings).toEqual([]);
+    const present = parsed.provenance.stages.find((s) => s.name.startsWith("present"))!;
+    expect(present).toMatchObject({ model: "opus", servedModel: "claude-opus-5-5" });
+    // every diff block of a step has a walkthrough note
+    for (const c of parsed.concepts) expect(c.presentation.annotations?.length).toBeGreaterThan(0);
+
+    // the aliases are labelled with what they resolved to
+    const models = (await (await call("/api/models")).json()) as {
+      id: string;
+      label: string;
+      note?: string;
+      resolvesTo?: string;
+    }[];
+    expect(models.find((m) => m.id === "opus")).toEqual({
+      id: "opus",
+      label: "Opus 5.5",
+      note: "always the latest",
+      resolvesTo: "claude-opus-5-5",
+    });
+    expect(models.find((m) => m.id === "claude-haiku-4-5-20251001")?.label).toBe("Haiku 4.5");
 
     const library = (await (await call("/api/stories")).json()) as { id: string }[];
     expect(library.map((s) => s.id)).toContain(done.storyId);
@@ -289,9 +313,16 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
     expect(done.answer).toMatchObject({
       question: "Why read A from the environment?",
       model: "sonnet",
+      servedModel: "claude-sonnet-5-5",
       effort: "low",
       stepId: "c-C1",
     });
+    expect(
+      events.some(
+        (e) =>
+          e.type === "activity" && /Sonnet 5\.5/.test(String((e as { summary?: string }).summary)),
+      ),
+    ).toBe(true);
     expect(String(done.answer!.answer)).toContain("Fake answer");
     expect(done.answer!.filesRead).toEqual(["src/a.ts"]); // it could read the repository
     const saved = (await (await call(`/api/stories/${story!.id}/questions`)).json()) as unknown[];
@@ -400,5 +431,52 @@ describe.skipIf(process.platform === "win32")("repository browser", () => {
     });
     expect(p.effort).toEqual({ analysis: "xhigh", writing: "xhigh", questions: "xhigh" });
     expect(engine.profile().effort).toBeUndefined();
+  });
+
+  it("labels aliases with the version they last resolved to", async () => {
+    const data = mkdtempSync(join(tmpdir(), "himyc-models-"));
+    const engine = new Engine({
+      store: new Store(data),
+      runner: new ClaudeCodeRunner({ command: [SMART_FAKE_CLAUDE] }),
+    });
+    const before = await engine.models();
+    expect(before.map((m) => m.label)).toEqual([
+      "Opus 5.5",
+      "Sonnet 5.5",
+      "Haiku 4.5",
+      "Fable 5.1",
+      "Fable 5.1",
+      "Opus 5.5",
+      "Sonnet 5.5",
+      "Haiku 4.5",
+    ]);
+    expect(before.filter((m) => m.note === "always the latest").map((m) => m.id)).toEqual([
+      "opus",
+      "sonnet",
+      "haiku",
+      "fable",
+    ]);
+
+    // a call through the engine's router reports the model that answered
+    const fake = new Engine({
+      store: new Store(data),
+      runner: new FakeRunner(() => ({ text: "ok", servedModel: "claude-opus-6-0" })),
+    });
+    await fake
+      .router({ runner: "fake", default: "opus", roles: {} })
+      .for("writing")
+      .generateText({ system: "", messages: [] });
+    engine.rememberServed("claude-sonnet-5-5", "claude-sonnet-6-0"); // pinned: not an alias
+    engine.rememberServed("haiku", "not a model; rm -rf /"); // not a model name
+    const after = await engine.models();
+    expect(after.find((m) => m.id === "opus")).toMatchObject({
+      label: "Opus 6.0",
+      resolvesTo: "claude-opus-6-0",
+    });
+    expect(after.find((m) => m.id === "haiku")?.label).toBe("Haiku 4.5");
+    expect(after.find((m) => m.id === "sonnet")?.label).toBe("Sonnet 5.5");
+    expect(JSON.parse(readFileSync(join(data, "models.json"), "utf8"))).toMatchObject({
+      opus: { model: "claude-opus-6-0" },
+    });
   });
 });

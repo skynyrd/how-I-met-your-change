@@ -98,7 +98,7 @@ splits it and caches each part as if it came from separate stages.
 | **S4 problem** | S2 brief, S2b findings (prior behavior), S3 concepts (titles/theses), removed/changed code of key units, test names | `ProblemChapter` | Evidence levels on every claim. Choose perspective (end-user → developer → operator → system). If undocumented, say so. **Never invent user impact.** |
 | **S5 solution** | S3 concepts + relations, key units, S2b callers/flow findings, S4 headline | `SolutionChapter` incl. `beforeAfter` diagrams | Conceptual, not code-level. Shared node IDs across before/after. `whyItWorks` required. |
 | **S6 order** | S3 graph (+ S4/S5 headlines) | `{teachingOrder, rationale, bridges[]}` | Must satisfy `requires` edges. Prefer: new concept/data model → core behavior → API/interface → consumers/UI → tests. Explain why the next step matters. |
-| **S7 present** (per concept) | that concept's units (both sides, full enclosing symbols), neighbors' titles, S4/S5 summaries | `{body, why, refs(CodeRef[]), presentation, claims, suggestedQuestions?}` | Pick a layout from the allowed set. Emphasize ≤ 12 lines per ref. Annotations are short (≤ 90 chars). Cite with `{{ref:Rn}}`. |
+| **S7 present** (per concept) | that concept's units (both sides, full enclosing symbols), neighbors' titles, S4/S5 summaries | `{body, why, refs(CodeRef[]), presentation, claims, suggestedQuestions?}` | Pick a layout from the allowed set. Emphasize ≤ 12 lines per ref. Annotations are the walkthrough: ≥ 1 note per hunk shown, in reading order, ≤ 180 chars (cap 240). Cite with `{{ref:Rn}}`. |
 | **S8 synthesis** | all IRs (titles, theses, bridges), other-groups stats | `Synthesis` | Flow diagram ≤ 10 nodes, linked to concepts. Each of the 7 answers ≤ 60 words. |
 | **S9 assemble/validate** (det.) | all IRs | `ChangeStory` | Run Epic 03 invariants. On violations, run a targeted repair of the *offending stage only* (max 2 rounds), else mark `partial` with warnings. |
 
@@ -227,6 +227,25 @@ splits it and caches each part as if it came from separate stages.
 - [x] Degradation rules: which failures still produce a `partial` story
       (e.g. S7 for one concept fails → that concept shows its refs with a
       thesis only)
+- [x] Lengths are cosmetic (2026-10-04, owner report: a story was "partial"
+      with ~20 "annotation too long" lines): prompts ask for clearly less
+      than the caps (`PROMPT_BUDGETS` vs `LIMITS`: notes 180/240, thesis
+      160/240, headline 110/140…); over-cap text is an advisory check in
+      the stage ("note 3 is 254 characters; keep it under 180"), fitted at
+      assembly (sentence, else word + "…"); never `partial`
+- [x] Warnings in words: structural violations collapse into one line per
+      kind with a count, repeated stage warnings likewise; no internal
+      paths. `partial` = a part could not be written (narrative, a step,
+      synthesis) or a structural check failed
+- [x] S7 walkthrough covers every hunk the step shows (2026-10-04, owner
+      report: most diff blocks had no note): `<step_hunks>` in the prompt
+      (reading order), ≥ 1 note per hunk, top to bottom, hunk by hunk,
+      deletion-only hunks on a "-" line; coverage/order are advisory
+      (named in the repair round, a remaining gap is accepted); PROMPT_VERSION 4
+- [x] Provenance keeps the served model and effort per stage (also for
+      cached stages); progress events carry the served model
+- [ ] Reader side of the walkthrough gaps: fill a hunk without a note with
+      its triage summary (Epic 09/11 track)
 
 ### Prompts
 - [x] Shared system preamble: role ("a senior engineer explaining a change
@@ -255,6 +274,8 @@ splits it and caches each part as if it came from separate stages.
 
 ### Tests
 - [ ] Unit tests per stage validator with fixture IRs (valid and invalid)
+      — walkthrough advice, fitting and warning wording are covered
+      (`test/fit.test.ts`); the other stage checks still need their own
 - [x] Executor tests with a fake runner: ordering, parallelism, cache hits,
       cancellation, repair, partial results
 - [ ] Golden-run test: fixture change + recorded model outputs → identical

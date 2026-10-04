@@ -57,26 +57,62 @@ against the text.
    undocumented motivation is labelled as such) and the **solution** (with an
    optional before → after diagram and why it works).
 6. **Present** — one call per concept, two at a time: the step's text, its
-   code references, why it's done this way, and an ordered **walkthrough**:
-   2–6 short notes, each anchored on a changed line of the new code. The
-   reader shows these as the numbered tooltips.
+   code references, why it's done this way, and an ordered **walkthrough**
+   of short notes (≤ 180 characters) anchored on changed lines. The reader
+   shows the step's change as one diff block per hunk and the notes as
+   numbered tooltips, so the prompt lists the step's hunks (`<step_hunks>`,
+   in reading order) and asks for **at least one note per hunk**, top to
+   bottom, hunk by hunk — a big hunk may get more, a hunk that only deletes
+   gets its note on a deleted line; typically 2–14 notes. A hunk the body
+   cites is shown too, so it needs a note as well. Missing hunks are named
+   in the repair round; a gap that survives the repair is accepted (the
+   reader fills it with the triage summary).
 7. **Synthesis** — a summary, a flow diagram of how the pieces connect, and
    seven answers (problem, who was affected, solution, why it works, key
    pieces, how they connect, what else changed).
 8. **Check (assemble)** — the story is assembled and validated: total
    coverage (every unit is in a concept, supporting or *Other*), all
    references resolve, quotes are verbatim, the teaching order is valid,
-   diagrams are within limits. Problems become warnings; a step that couldn't
-   be written is marked and shown with its code and a short summary.
+   diagrams are within limits. Text over a length cap is **fitted** (cut at
+   a sentence, else a word, with "…") — length is cosmetic and never makes
+   a story partial. Structural problems become warnings in words, **one line
+   per kind with a count** ("2 links in the text point at nothing."), never
+   internal paths; repeated stage warnings collapse the same way. A story is
+   **partial** only when a part of it could not be written (the problem and
+   solution, a step, or the synthesis) or a structural check failed; a step
+   that couldn't be written is shown with its code and a short summary.
 
 ## Validation and repair
 
 Each call asks Claude Code for structured output against a JSON schema (kept
 to a portable subset). The answer is parsed with Zod and checked
-semantically ("unit U9 was not listed", "annotation at F2.H1.L40: no such diff
-line"). If anything fails, the model gets **one repair round** with the exact
-problems. A stage that still fails degrades the story instead of failing it
-where possible.
+semantically ("unit U9 was not listed", "C2 requires C1, so C1 must come
+first"). If anything fails, the model gets **one repair round** with the
+exact problems. A stage that still fails degrades the story instead of
+failing it where possible.
+
+Some checks are **advisory**: lengths ("note 3 is 254 characters; keep it
+under 180"), walkthrough coverage and order ("this hunk has no note: F2.H3
+(lib/order_flow.dart)"), notes on lines that don't exist. They ask for the
+same single repair round, but an answer that still has them is accepted —
+and if the repair breaks a hard rule, the first answer is kept.
+
+### Lengths
+
+Prompts ask for clearly less than the reader's caps (`PROMPT_BUDGETS` in
+`prompts.ts` vs `LIMITS` in `@himyc/schema`), counted in visible characters:
+
+| Field | Prompt asks for | Cap |
+|---|---|---|
+| headline | ≤ 110 | 140 |
+| concept thesis | ≤ 160 | 240 |
+| bridge (learned / next) | ≤ 160 | 240 |
+| walkthrough note | ≤ 180 | 240 |
+| diagram label / sublabel | ≤ 24 / 32 | 28 / 40 |
+| prose block | 40–110 words | 1200 |
+
+Only text over a cap is sent back in the repair round; at assembly it is
+fitted.
 
 ## Caching and story IDs
 
@@ -103,7 +139,18 @@ answer as it is written. The pipeline's `ProgressTracker` turns that into:
   step being written, the question being investigated.
 
 Stages that can't be counted show a sliding bar, never an invented
-percentage.
+percentage. Progress events also carry the **model that answers** the stage,
+as Claude Code reports it in its init event (`claude-haiku-4-5-20251001`), so
+the running page and the CLI can say "with Haiku 4.5".
+
+## Which model wrote it
+
+Every `StageRecord` in the story's provenance keeps the model that was asked
+for (`opus`), the model that actually answered (`servedModel`,
+`claude-opus-5-5`) and the effort. A stage served from the cache keeps what
+was recorded when it ran. Answers to questions record their `servedModel`
+too. Everything human-facing names models with `modelLabel()` from
+`@himyc/schema` ("Opus 5.5", "Haiku 4.5").
 
 ## Questions
 

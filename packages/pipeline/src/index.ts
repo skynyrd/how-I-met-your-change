@@ -2,6 +2,7 @@
 export { Checker, localRef } from "./checks";
 export { changeHeader, type RepoContextLike, repoGist, section } from "./context";
 export { IdSpace, Scope } from "./convert";
+export { collapseWarnings, describeViolations, fitStory, fitText, type Warning } from "./fit";
 export {
   type AnalyzeInput,
   type AnalyzeOptions,
@@ -27,3 +28,4 @@ export {
 } from "./questions";
 export { ContextRegistry, type RepoReader, repoTools } from "./repo-tools";
 export * from "./schemas";
+export { type StepHunk, stepHunks, stepHunksText, walkthroughAdvice } from "./walkthrough";

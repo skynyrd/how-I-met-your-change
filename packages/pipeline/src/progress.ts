@@ -2,6 +2,7 @@
 // where it can be counted honestly, and a one-line summary of what the model
 // is doing right now, read from its partially streamed answer.
 import type { ActivityPhase, RunnerEvent, ToolCallRecord } from "@himyc/models";
+import { modelLabel } from "@himyc/schema";
 
 export interface ProgressEvent {
   type: "progress";
@@ -12,6 +13,8 @@ export interface ProgressEvent {
   activity?: ActivityPhase;
   elapsedMs: number;
   outputChars: number;
+  /** The model answering, once Claude Code reports it ("claude-haiku-4-5-20251001"). */
+  model?: string;
 }
 
 export interface ProgressContext {
@@ -26,6 +29,7 @@ interface CallState {
   partialDone: number;
   summary?: string;
   detail?: string;
+  model?: string;
   updated: number;
 }
 
@@ -36,6 +40,8 @@ interface StageState {
   lastEmit: number;
   lastKey: string;
   started: number;
+  /** The last model a call of this stage reported (kept after the call ends). */
+  model?: string;
 }
 
 const THROTTLE_MS = 250;
@@ -130,6 +136,9 @@ function describe(
   }
 }
 
+/** "Opus 5.5" once Claude Code has said which model answers, else "Claude". */
+const who = (c: CallState) => (c.model ? modelLabel(c.model) : "Claude");
+
 function activityText(c: CallState): string | undefined {
   const secs = `${Math.round(c.elapsedMs / 1000)}s`;
   switch (c.phase) {
@@ -140,9 +149,9 @@ function activityText(c: CallState): string | undefined {
     case "started":
       return c.detail ?? "Claude Code started";
     case "thinking":
-      return `Claude is thinking · ${secs}`;
+      return `${who(c)} is thinking · ${secs}`;
     case "writing":
-      return `Claude is writing · ${secs}`;
+      return `${who(c)} is writing · ${secs}`;
     case "using-tool":
       return c.detail ? `Using ${c.detail}` : "Reading the repository";
     case "silent":
@@ -169,11 +178,15 @@ export class ProgressTracker {
   runner(stage: string, call: string, e: RunnerEvent) {
     const c = this.call(stage, call);
     if (e.type === "activity") {
-      const changed = c.phase !== e.phase;
+      const changed = c.phase !== e.phase || (!!e.model && c.model !== e.model);
       c.phase = e.phase;
       c.elapsedMs = e.elapsedMs;
       c.chars = Math.max(c.chars, e.outputChars);
       if (e.detail) c.detail = e.detail;
+      if (e.model) {
+        c.model = e.model;
+        this.state(stage).model = e.model;
+      }
       c.updated = Date.now();
       this.flush(stage, changed || e.phase === "silent");
     } else if (e.type === "partial") {
@@ -245,7 +258,8 @@ export class ProgressTracker {
       latest?.summary ??
       (latest ? activityText(latest) : undefined) ??
       (s.total ? `${s.completed} of ${s.total} done` : "Working");
-    const key = `${summary}|${fraction?.toFixed(3)}|${latest?.phase}`;
+    const model = latest?.model ?? s.model;
+    const key = `${summary}|${fraction?.toFixed(3)}|${latest?.phase}|${model}`;
     if (!force && key === s.lastKey && now - s.lastEmit < 2000) return;
     s.lastEmit = now;
     s.lastKey = key;
@@ -257,6 +271,7 @@ export class ProgressTracker {
       ...(latest?.phase ? { activity: latest.phase } : {}),
       elapsedMs: now - s.started,
       outputChars: calls.reduce((a, c) => a + c.chars, 0),
+      ...(model ? { model } : {}),
     });
   }
 }
