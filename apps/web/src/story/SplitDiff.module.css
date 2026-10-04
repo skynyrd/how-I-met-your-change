@@ -76,6 +76,12 @@
   color: var(--ink-2);
 }
 
+/* the file's name moves to the next line whole; only a name longer than the line breaks inside */
+.name {
+  display: inline-block;
+  max-width: 100%;
+}
+
 /* in the pane, the header is one row: the folders give way first, then the hunk header */
 @media (min-width: 1100px) and (min-height: 560px) {
   [data-pane="code"] .caption {
@@ -91,6 +97,10 @@
     min-width: 2ch;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* (Chromium breaks at a <wbr> even in nowrap text) */
+  [data-pane="code"] .dir wbr {
+    display: none;
   }
   [data-pane="code"] .hunk {
     flex: 1 1 14rem;
@@ -291,6 +301,7 @@
 
 /* numbered note markers, on the line they explain (right side of the marker column) */
 .dot {
+  position: relative;
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -350,10 +361,22 @@
     0 0 0 3px var(--mark-ui, var(--mark));
 }
 
-/* focused: the page's focus ring, further out (it reads differently from pressed) */
+/*
+ * focused: the page's focus color as a square around the marker — pressed is
+ * a round ring close to it, so the two never read alike (in themes whose
+ * focus color is the accent, only the shape tells them apart)
+ */
 .dot:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
+  outline: none;
+}
+
+.dot:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--focus);
+  border-radius: 2px;
+  pointer-events: none;
 }
 
 /* ── the open note: a row under its line that pushes the code down ── */
@@ -534,6 +557,10 @@
     outline: 2px solid Highlight;
     outline-offset: 1px;
     box-shadow: none;
+  }
+  .dot:focus-visible::after {
+    border-color: Highlight;
+    inset: -6px;
   }
   .sign {
     color: CanvasText;

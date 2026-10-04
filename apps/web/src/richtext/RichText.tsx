@@ -1,6 +1,7 @@
 import { type Inline, parseInline, parseRichText } from "@himyc/schema";
 import { Fragment, type ReactNode, useState } from "react";
 import { useStory } from "../story/context";
+import { codeBreakParts } from "./codeBreaks";
 import { EvidenceNote } from "./Evidence";
 import styles from "./RichText.module.css";
 
@@ -107,7 +108,7 @@ function inline(
     case "code":
       return (
         <code key={i} className={styles.code}>
-          {n.v}
+          {codeBreaks(n.v)}
         </code>
       );
     case "em":
@@ -209,3 +210,19 @@ function ClaimMarker({
 }
 
 export { parseInline };
+
+/**
+ * Long inline code may wrap at the break points `codeBreakParts` finds
+ * before the browser splits a name anywhere (the last resort that keeps a
+ * phone page from widening).
+ */
+function codeBreaks(code: string): ReactNode {
+  const parts = codeBreakParts(code);
+  if (parts.length < 2) return code;
+  return parts.map((p, i) => (
+    <Fragment key={i}>
+      {i ? <wbr /> : null}
+      {p}
+    </Fragment>
+  ));
+}

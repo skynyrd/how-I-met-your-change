@@ -76,6 +76,33 @@ for (const [width, height] of [
     expect(m.width).toBeGreaterThanOrEqual(Math.min(288, width - 40));
   });
 
+test("reading the explanation above the code, → goes on from the note", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 560 });
+  await openMock(page, kotlinStory(), `#${SYNTH_STEP}/3`);
+  await expect(tooltip(page)).toHaveAccessibleName("Note 3 of 5");
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  // no note's line is in view up here (the explanation comes first)
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll("[data-note]")].every(
+        (m) => m.getBoundingClientRect().top > innerHeight,
+      ),
+    ),
+  ).toBe(true);
+  await page.keyboard.press("ArrowRight");
+  await expect(tooltip(page)).toHaveAccessibleName("Note 4 of 5");
+});
+
+test("a wrapped file path keeps the file's name whole", async ({ page }) => {
+  await openMock(page, kotlinStory(), `#${SYNTH_STEP}`);
+  const name = page
+    .getByRole("figure", { name: /PaymentIntentService\.kt$/ })
+    .first()
+    .locator("[data-block-head] figcaption > span:first-child > span:last-child");
+  await expect(name).toHaveText("PaymentIntentService.kt");
+  expect(await name.evaluate((el) => el.getClientRects().length)).toBe(1);
+});
+
 test("asking about a note happens under the note", async ({ page }) => {
   await openMock(page, kotlinStory(), `#${SYNTH_STEP}`, {
     answer: "Fake answer: counter orders are captured at once.",

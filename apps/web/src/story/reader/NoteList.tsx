@@ -44,7 +44,9 @@ export const NoteList = memo(function NoteList({
 
   // the list follows the walkthrough inside its own scroll area, never the pane;
   // a far row is reached at once and checked again while the rows on the way
-  // take their real height (and once more when a long list's rows are drawn)
+  // take their real height (and once more when a long list's rows are drawn).
+  // Rows that change height later (the fonts arrive, a note gets an answer)
+  // keep the row in view, until the reader moves the list themselves.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the rows' arrival is a reason to look again
   useEffect(() => {
     const el = box.current;
@@ -52,15 +54,20 @@ export const NoteList = memo(function NoteList({
     let frames = 0;
     let calm = 0;
     let raf = 0;
+    let glidingUntil = 0;
     const follow = (first: boolean) => {
       const li = el.querySelector<HTMLElement>(`li[data-n="${current}"]`);
       if (!li) return;
-      const head = el.querySelector<HTMLElement>("[data-caption]")?.offsetHeight ?? 0;
-      const top = li.offsetTop - head;
-      const bottom = li.offsetTop + li.offsetHeight;
+      // in the list's own coordinates, to the fraction of a pixel (the row shows whole)
+      const head = el.querySelector<HTMLElement>("[data-caption]")?.getBoundingClientRect().height;
+      const origin = el.getBoundingClientRect().top + el.clientTop - el.scrollTop;
+      const r = li.getBoundingClientRect();
+      const top = r.top - origin - (head ?? 0);
+      const bottom = r.bottom - origin;
       let to: number | null = null;
-      if (top < el.scrollTop) to = top;
-      else if (bottom > el.scrollTop + el.clientHeight) to = bottom - el.clientHeight;
+      if (top < el.scrollTop - 0.5) to = Math.floor(top);
+      else if (bottom > el.scrollTop + el.clientHeight + 0.5)
+        to = Math.ceil(bottom - el.clientHeight);
       if (to === null) {
         // in view: done once it stays so for two frames
         if (++calm >= 2) return;
@@ -69,12 +76,40 @@ export const NoteList = memo(function NoteList({
         const near = Math.abs(to - el.scrollTop) < el.clientHeight * 2;
         const glide = first && near && motionAllowed();
         el.scrollTo({ top: Math.max(0, to), behavior: glide ? "smooth" : "instant" });
-        if (glide) return;
+        if (glide) {
+          glidingUntil = performance.now() + 700;
+          return;
+        }
       }
       if (++frames < 12) raf = requestAnimationFrame(() => follow(false));
     };
+    // the reader's own hand on the list ends the following
+    let theirs = false;
+    const mine = () => {
+      theirs = true;
+    };
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    for (const e of events) el.addEventListener(e, mine, { passive: true });
+    let primed = false;
+    const ro = new ResizeObserver(() => {
+      if (!primed) {
+        primed = true; // the first call only reports the size it starts with
+        return;
+      }
+      if (theirs || performance.now() < glidingUntil) return;
+      cancelAnimationFrame(raf);
+      frames = 0;
+      calm = 0;
+      follow(false);
+    });
+    const list = el.querySelector("ol");
+    if (list) ro.observe(list);
     follow(true);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      for (const e of events) el.removeEventListener(e, mine);
+    };
   }, [current, wide, shown.length]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLOListElement>) => {

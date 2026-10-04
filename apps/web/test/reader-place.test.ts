@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { codeBreakParts } from "../src/richtext/codeBreaks";
 import { parsePlace, placeHash, placeKey } from "../src/story/reader/place";
+import { pickInView } from "../src/story/reader/scroll";
 import {
   firstSentence,
   plainSentence,
@@ -86,5 +88,62 @@ describe("file labels", () => {
     expect(ranges([1, 2, 3, 4, 9, 12, 13])).toBe("1–4, 9, 12–13");
     expect(ranges([5])).toBe("5");
     expect(ranges([])).toBe("");
+  });
+});
+
+describe("the note in view after the reader scrolled", () => {
+  // notes 1–5 with their lines' tops; the reader sees 300–700
+  const ys = [
+    [1, 100],
+    [2, 250],
+    [3, 400],
+    [4, 650],
+    [5, 900],
+  ] as const;
+
+  it("opens the first note in view going forward, the last going back", () => {
+    expect(pickInView(ys, "forward", 300, 700)).toBe(3);
+    expect(pickInView(ys, "back", 300, 700)).toBe(4);
+  });
+
+  it("between two notes: the next one below, or the one above", () => {
+    expect(pickInView(ys, "forward", 420, 640)).toBe(4);
+    expect(pickInView(ys, "back", 420, 640)).toBe(3);
+  });
+
+  it("above or below all the notes it keeps the walkthrough's own place", () => {
+    // reading the explanation above the code (a phone): → never starts over at note 1
+    expect(pickInView(ys, "forward", -900, 50)).toBeNull();
+    expect(pickInView(ys, "back", -900, 50)).toBeNull();
+    expect(pickInView(ys, "forward", 1000, 1400)).toBeNull();
+    expect(pickInView([], "forward", 0, 100)).toBeNull();
+  });
+});
+
+describe("break points in long inline code", () => {
+  it("before a member access, after a bracket, a comma or a slash", () => {
+    expect(codeBreakParts("unawaited(router.push(RouteNames.orderStatusPath")).toEqual([
+      "unawaited(",
+      "router",
+      ".push(",
+      "RouteNames",
+      ".orderStatusPath",
+    ]);
+    expect(codeBreakParts("services/restaurant-service/src/main")).toEqual([
+      "services/",
+      "restaurant-service/",
+      "src/",
+      "main",
+    ]);
+  });
+
+  it("leaves short code and plain names whole", () => {
+    expect(codeBreakParts("router.push(x)")).toEqual(["router.push(x)"]);
+    const name = "CounterPaymentCaptureCoordinatorFactoryProviderImplementation";
+    expect(codeBreakParts(name)).toEqual([name]);
+    // an ellipsis or a leading dot is not a member access
+    expect(codeBreakParts("someLongName... and .gitignore here")).toEqual([
+      "someLongName... and .gitignore here",
+    ]);
   });
 });

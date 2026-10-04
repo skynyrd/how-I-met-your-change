@@ -189,8 +189,8 @@ const Head = memo(function Head({
       <figcaption className={styles.caption}>
         {first ? (
           <span className={styles.path} title={block.path}>
-            <span className={styles.dir}>{dir}</span>
-            {block.path.slice(dir.length)}
+            <span className={styles.dir}>{breakAfterSlashes(dir)}</span>
+            <span className={styles.name}>{block.path.slice(dir.length)}</span>
           </span>
         ) : (
           <span className={styles.contPath}>{block.path.slice(dir.length)}</span>
@@ -233,6 +233,18 @@ const Head = memo(function Head({
     </div>
   );
 });
+
+/** A folder path that may wrap after its slashes (on a phone), never inside a folder's name first. */
+function breakAfterSlashes(dir: string): ReactNode[] {
+  return dir
+    .split("/")
+    .filter(Boolean)
+    .map((part, i) => (
+      <Fragment key={i}>
+        {part}/<wbr />
+      </Fragment>
+    ));
+}
 
 /** The lines and the open note. Memoized: a new estimate of the block's size does not redraw it. */
 const Body = memo(function Body({

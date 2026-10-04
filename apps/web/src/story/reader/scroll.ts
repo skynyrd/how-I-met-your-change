@@ -129,9 +129,12 @@ function settle(el: HTMLElement, scroller: HTMLElement) {
 
 /**
  * After the reader scrolled away: the note to open next — going forward,
- * the first whose line is at or below the top of what they see; going back,
- * the last above its bottom. `at(n)` finds a note's line (or its block while
- * the block is not drawn yet).
+ * the first whose line is in view; going back, the last one in view. When
+ * no note is in view and the reader is between two notes, the next one
+ * below (forward) or above (back). Above or below all of the notes (the
+ * explanation above the code on a phone, say) it is null: the walkthrough
+ * goes on from its own place, it never starts over. `at(n)` finds a note's
+ * line (or its block while the block is not drawn yet).
  */
 export function noteInView(
   scroller: HTMLElement,
@@ -151,7 +154,28 @@ export function noteInView(
       ?.closest<HTMLElement>("[data-block-head]");
     if (head) top = Math.max(top, head.getBoundingClientRect().bottom);
   }
-  const ys = notes.map((n) => [n, at(n)?.getBoundingClientRect().top] as const);
-  if (dir === "forward") return ys.find(([, y]) => y !== undefined && y >= top)?.[0] ?? null;
-  return ys.findLast(([, y]) => y !== undefined && y < bottom)?.[0] ?? null;
+  const ys: [number, number][] = [];
+  for (const n of notes) {
+    const y = at(n)?.getBoundingClientRect().top;
+    if (y !== undefined) ys.push([n, y]);
+  }
+  return pickInView(ys, dir, top, bottom);
+}
+
+/**
+ * The choice `noteInView` makes (pure): `ys` are notes with their lines' tops,
+ * in reading order; `top` and `bottom` bound what the reader sees.
+ */
+export function pickInView(
+  ys: readonly (readonly [number, number])[],
+  dir: "forward" | "back",
+  top: number,
+  bottom: number,
+): number | null {
+  const seen = ys.filter(([, y]) => y >= top && y < bottom);
+  if (seen.length) return (dir === "forward" ? seen[0] : seen.at(-1))![0];
+  const above = ys.filter(([, y]) => y < top);
+  const below = ys.filter(([, y]) => y >= bottom);
+  if (!above.length || !below.length) return null;
+  return (dir === "forward" ? below[0] : above.at(-1))![0];
 }

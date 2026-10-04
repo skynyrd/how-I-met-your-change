@@ -86,6 +86,20 @@ test.describe("keeping the reader's place", () => {
     await expect.poll(() => activeLineInView(page)).toBe(true);
   });
 
+  test("crossing between one column and two panes keeps the open note in view", async ({
+    page,
+  }) => {
+    await openMock(page, bigStory(), `#${SYNTH_STEP}/40`);
+    await expect(tooltip(page)).toHaveAccessibleName("Note 40 of 250");
+    const line = page.locator("[data-active-line]");
+    await expect(line).toBeInViewport();
+    await page.setViewportSize({ width: 800, height: 900 });
+    await expect(line).toBeInViewport();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(line).toBeInViewport();
+    await expect.poll(() => activeLineInView(page)).toBe(true);
+  });
+
   test("a link to a step goes there ('See the list.')", async ({ page }) => {
     await page.goto(`${STORY}#fits`);
     await page.getByRole("link", { name: "See the list." }).click();
@@ -272,6 +286,38 @@ test.describe("a big step", () => {
       await expect(tooltip(page)).toHaveAccessibleName(`Note ${n} of 250`);
       await expect.poll(() => activeLineInView(page), { message: `note ${n}` }).toBe(true);
     }
+  });
+
+  test("the notes list keeps the reader's row in view while rows change height", async ({
+    page,
+  }) => {
+    await openMock(page, bigStory(), `#${SYNTH_STEP}/150`);
+    await expect(tooltip(page)).toHaveAccessibleName("Note 150 of 250");
+    const row = page.locator('li[data-n="150"]');
+    await expect(row).toBeInViewport({ ratio: 1 });
+    // rows grow after the list was placed (late fonts, an answer count)
+    await page.addStyleTag({ content: "[data-note-list] button { padding-bottom: 2.5rem }" });
+    await expect
+      .poll(() =>
+        row.evaluate((li) => {
+          const box = li.closest("[data-note-list]")!.parentElement!.getBoundingClientRect();
+          const r = li.getBoundingClientRect();
+          return r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+        }),
+      )
+      .toBe(true);
+  });
+
+  test("the window itself never scrolls in the two-pane layout", async ({ page }) => {
+    await openMock(page, bigStory(), `#${SYNTH_STEP}`);
+    await expect(tooltip(page)).toBeVisible();
+    const overflow = () =>
+      page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    // the step's question box (visually hidden labels) at the end of a long explanation
+    await page.getByRole("textbox", { name: /Your question about/ }).focus();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 
   test("stepping through notes moves only the notes list, never the explanation", async ({

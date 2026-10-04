@@ -176,6 +176,19 @@ export function StepBody({
     return () => cancelAnimationFrame(id);
   }, []);
 
+  // the window crosses between one column and two panes (snapped to half a
+  // screen, say): the open note's line comes back into view in the new layout
+  const layoutSeen = useRef(wide);
+  useEffect(() => {
+    if (layoutSeen.current === wide) return;
+    layoutSeen.current = wide;
+    const id = requestAnimationFrame(() => {
+      const el = codeRef.current?.querySelector<HTMLElement>("[data-active-line]");
+      if (el) reveal(el, { smooth: false });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [wide]);
+
   const noteAsk = useCallback(
     (n: Note): NoteAsk => ({
       open: askOpen === n.n,
@@ -215,7 +228,7 @@ export function StepBody({
 
   if (step.kind === "other")
     return (
-      <Pane className={styles.single} kind="text" label="Other changes">
+      <Pane className={styles.single} kind="text" label="Other changes" scrolls={wide}>
         <OtherChanges model={model} />
         <div className={styles.askOther}>{ask}</div>
         {colophon}
@@ -290,7 +303,7 @@ export function StepBody({
 
   if (!hasVisual)
     return (
-      <Pane className={styles.single} kind="text" label="Explanation">
+      <Pane className={styles.single} kind="text" label="Explanation" scrolls={wide}>
         <div className={styles.measure}>
           {text}
           {ask}
@@ -325,7 +338,13 @@ export function StepBody({
           split ? ({ "--explain-w": `${(split * 100).toFixed(2)}%` } as CSSProperties) : undefined
         }
       >
-        <Pane className={styles.textPane} id={`explain-${step.id}`} kind="text" label="Explanation">
+        <Pane
+          className={styles.textPane}
+          id={`explain-${step.id}`}
+          kind="text"
+          label="Explanation"
+          scrolls={wide}
+        >
           {text}
           {wide ? ask : null}
           {colophon}
@@ -340,6 +359,7 @@ export function StepBody({
           />
         ) : null}
         <Pane
+          scrolls={wide}
           className={styles.codePane}
           ref={codeRef}
           kind="code"
@@ -448,7 +468,8 @@ export function StepBody({
 /**
  * A pane of the step. In the wide layout each pane scrolls on its own, so it
  * takes keyboard focus (arrow keys and Page Up/Down scroll it) — a scrollable
- * region must be reachable without a mouse.
+ * region must be reachable without a mouse. In one column the page scrolls,
+ * and the panes are no Tab stops of their own.
  */
 function Pane({
   className,
@@ -457,6 +478,7 @@ function Pane({
   id,
   ref,
   head,
+  scrolls,
   children,
 }: {
   className: string | undefined;
@@ -465,6 +487,8 @@ function Pane({
   id?: string;
   ref?: React.Ref<HTMLElement>;
   head?: boolean;
+  /** It scrolls on its own (the two-pane layout). */
+  scrolls: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -475,8 +499,8 @@ function Pane({
       data-pane={kind}
       data-headless={kind === "code" && !head ? "" : undefined}
       aria-label={label}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-reachable (WCAG 2.1.1)
-      tabIndex={0}
+      // a scrollable region must be keyboard-reachable (WCAG 2.1.1)
+      tabIndex={scrolls ? 0 : undefined}
     >
       {children}
     </section>

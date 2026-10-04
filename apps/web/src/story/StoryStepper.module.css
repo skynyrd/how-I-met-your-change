@@ -361,13 +361,19 @@
   padding: var(--s-5) var(--gutter) var(--s-6);
 }
 
+/*
+ * Positioned: what is laid out absolutely inside a pane (visually hidden
+ * labels, say) stays in the pane's own scroll area; it never makes the
+ * window scroll in the two-pane layout.
+ */
 .text-pane,
-.code-pane {
+.code-pane,
+.single {
+  position: relative;
   min-width: 0;
 }
 
 .code-pane {
-  position: relative;
   container-type: inline-size;
 }
 
@@ -574,13 +580,12 @@
   text-wrap: balance;
 }
 
+/*
+ * A new step's title takes the keyboard focus (so Tab goes on from there),
+ * but it is not a control: no ring flashes around it on every step.
+ */
 .title:focus {
   outline: none;
-}
-
-.title:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
 }
 
 .lede {
