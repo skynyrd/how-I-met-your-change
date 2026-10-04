@@ -209,7 +209,9 @@ light and dark.
 
 ## Themes (2026-10-04, owner)
 
-Beyond the day/night editions there are 13 more themes, each with its own colors and its own serif/sans/mono trio (all open fonts, self-hosted). The editorial rules still hold (one accent, no cards or gradients); the accent of each theme comes from its source palette. Contrast is enforced for every theme (see the decision log). The theme menu in the top bar previews each theme in its own colors and fonts.
+Beyond the day/night editions there are 13 more themes, each with its own colors and its own serif/sans/mono trio (all open fonts, self-hosted). The editorial rules still hold (one accent, no cards or gradients); the accent of each theme comes from its source palette. Contrast is enforced for every theme (see the decision log). The theme menu in the top bar previews each theme in its own colors, and in its own fonts while an entry is hovered or focused (opening the menu loads no font).
+
+Non-text tokens (2026-10-04): `--focus` is the accent nudged to 3:1 on `--paper` and `--paper-2` (every focus ring uses it); `--mark-ui` is the accent nudged to 3:1 on every code background — the add/del tints and the active wash included — for markers drawn on code (note numbers, the active line's edge), with `--on-mark-ui` (4.5:1) for text on it. Themes whose accent already reads keep it unchanged; Ayu Light, Solarized Dark and Monokai are nudged.
 
 ## Library cards and badges (2026-10-04, owner override)
 
@@ -254,6 +256,16 @@ badges** (the repository, the change). This is a deliberate exception to
 - [x] Define spacing scale and grid: reading column, margin/sidenote column,
       stage column, gutters, max widths
       _`--s-1…9`, `--measure`, three-column grid in `StoryPage.module.css`_
+- [x] Focus and marker tokens: `--focus` (3:1 on the page), `--mark-ui`
+      (3:1 on every code row), `--on-mark-ui` (4.5:1 on it); `themes.test.ts`
+      checks all 15 themes
+- [x] Theme menu as a menu (2026-10-04): roving focus (↑ ↓ Home End, ← →
+      between columns, type-ahead), Enter/Space choose, Escape/Tab/focus
+      leaving close and focus returns to the trigger, keys don't reach the
+      story; checked is ✓ + weight, focus is a 2 px `--focus` ring at 2 px;
+      two columns from 900 px; a switch waits (≤ 300 ms) for the new theme's
+      fonts so the page lays out once; on a 320-px phone a long name in the
+      trigger ends in … instead of widening the top bar
 - [x] Color tokens for light and dark, with a contrast check script
       (WCAG AA/AAA where specified)
       _Contrast is enforced by axe in the e2e suite (both themes). 2026-10-03: `--ink-3` raised to ≥ 4.5:1 on paper and diff rows_

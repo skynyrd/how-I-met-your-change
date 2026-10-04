@@ -145,12 +145,56 @@ collaboration.
       mid-export); the menu opens leftwards near the right edge; tokens are
       keyed by the inventory's language and lines like `constructor` keep
       their colors; an "Offline copy" mark where the Export menu sits
+- [x] Review round 2 (2026-10-04): Markdown that always fits — below the
+      snippet levels the noted lines ±2, then the notes as `path:line — note`
+      bullets with no code, then the first notes per step ("…and N more
+      notes"); `markdownInfo()` gives `{markdown, length, limit, fits, level}`
+      and the colophon says "fits a pull request description" only when true,
+      else states the length (tested with a 150-block story noted on every
+      block and a 266-block one; bovi: 58,416 characters)
+      _PR-description shape: "In short" (the seven answers) after the source
+      line, each step's code in `<details>`, `answered by` with the served
+      model's version, `<` escaped in questions, answers' headings demoted;
+      writing models before sorting models in the Markdown and the offline
+      page ("written by Opus 5.5, changes sorted by Haiku 4.5"), "through
+      Claude Code" without "your"_
+- [x] Offline page header (2026-10-04): "Offline copy · exported …" is a button
+      opening a small rule-framed note (Escape, outside click or tap close it);
+      the story route no longer ends in a notice, so the full-window reader
+      doesn't scroll; just "Offline copy" below 600 px. Export status
+      "Downloading <file> (size)" sits under the button (absolutely positioned,
+      role=status, ~6 s), so the button never moves
+- [x] Export dialog copy (2026-10-04): Markdown measured on open ("58,416
+      characters · fits a pull request description" / "…k characters — longer
+      than a GitHub PR description allows (65,536)"), ", and excerpts of N
+      unchanged files", story data says "Saved questions: Not included" and
+      "Also: the repository's path on this computer, author names and emails,
+      cost estimates"; "Opens as" names the theme on screen; the dialog starts
+      at its title; built-in examples say Markdown is only for stories himyc told
+- [x] Privacy: the offline page's envelope (reader and engine/CLI) carries
+      `shareableStory()` — the repository's folder name instead of its path,
+      authors' names without their emails, no cost estimates or token counts;
+      still a valid ChangeStory
+- [x] Offline Back/Forward: entering Diff mode pushes `#diff`; Back returns to
+      the story at the same step
+- [x] `himyc export` prints the privacy summary first and asks in a terminal
+      (unless `--yes`), warns when `-o`'s extension names another format,
+      accepts unique id prefixes, formats numbers, embeds the house fonts from
+      the built reader (`houseFontCss`, sharing `inlineFontRule` and the
+      font-face parsing with the reader through `@himyc/schema`)
+- [ ] The engine's `GET /api/stories/:id/export?format=html` should pass
+      `houseFontCss(webRoot)` too (packages/server; today its pages use system
+      fonts)
+- [ ] Markdown: link refs to GitHub blob lines for GitHub sources (optional)
 - [ ] Export options: leave out Other-Changes diffs above a size threshold;
       "include full files" (needs file contents in the bundle)
 - [ ] Offline pages from `himyc export` / the engine have plain code: precompute
       highlighting there too (Shiki in Node) to match the reader's export
-- [ ] Offline page: only the exported theme's fonts are embedded; other themes
+- [x] Offline page: only the exported theme's fonts are embedded; other themes
       fall back to system fonts
+      _2026-10-04: its Theme menu offers only the themes set in the embedded
+      fonts (a Paper export: Auto, Paper, Ink); the choice is kept per story
+      (`himyc-theme:<story id>`), the exported theme applies only without one_
 - [ ] Markdown in the browser for fixture stories (today it needs the engine:
       apps/web may import only @himyc/schema; move `storyToMarkdown` there or
       render it in the reader)

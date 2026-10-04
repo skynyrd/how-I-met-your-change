@@ -110,10 +110,12 @@ async function main(argv: string[]): Promise<number> {
         ...(values.format ? { format: values.format } : {}),
         ...(values.output ? { output: values.output } : {}),
         qa: !values["no-qa"],
+        yes: !!values.yes,
       },
-      () => {
-        const root = webRoot();
-        return root ? join(root, "export", "reader.html") : undefined;
+      {
+        webRoot,
+        // ask only someone who can answer
+        confirm: process.stdin.isTTY && process.stderr.isTTY ? ask : null,
       },
     );
   const engine = new Engine({ store });

@@ -17,6 +17,7 @@ import { createApp, Engine, JobRunner } from "../src";
 const TOKEN = "test-token-0123456789";
 const PORT = 4322;
 const ID = "0123456789abcdef";
+const LOCAL = "00000000000b0f10";
 
 function setup(withReader: boolean) {
   const raw = JSON.parse(
@@ -25,6 +26,28 @@ function setup(withReader: boolean) {
   const story = ChangeStory.parse({ ...raw.story, id: ID });
   const store = new Store(mkdtempSync(join(tmpdir(), "himyc-export-")));
   store.saveStory(story, DiffBundle.parse(raw.bundle));
+  store.saveStory(
+    ChangeStory.parse({
+      ...raw.story,
+      id: LOCAL,
+      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/bovi", rev: "HEAD" },
+      provenance: {
+        ...raw.story.provenance,
+        stages: [
+          {
+            name: "narrative",
+            runner: "claude-code-cli",
+            model: "opus",
+            durationMs: 1,
+            inputTokens: 10,
+            costUsd: 0.01,
+            cached: false,
+          },
+        ],
+      },
+    }),
+    DiffBundle.parse(raw.bundle),
+  );
   const saved: Answer = {
     id: "a1",
     storyId: ID,
@@ -97,6 +120,20 @@ describe("story export over HTTP (Epic 16)", () => {
     expect(env.exportedBy).toBe("engine");
     expect(env.answers).toHaveLength(1);
     expect(env.tokens).toBeUndefined();
+  });
+
+  it("leaves the repository's path and the costs out of the offline page", async () => {
+    const res = await get(`/api/stories/${LOCAL}/export?format=html`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    const env = ExportEnvelope.parse(JSON.parse(readExportData(html)!.data));
+    expect(env.story.source).toMatchObject({ kind: "local-commit", repoPath: "bovi" });
+    expect(html).not.toContain("/Users/me/Workspace");
+    expect(html).not.toMatch(/costUsd|inputTokens/);
+    // the story data keeps everything (the dialog says so)
+    const json = await (await get(`/api/stories/${LOCAL}/export?format=json`)).text();
+    expect(json).toContain("/Users/me/Workspace/bovi");
+    expect(json).toContain("costUsd");
   });
 
   it("refuses unknown formats, ids and stories", async () => {

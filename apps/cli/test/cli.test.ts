@@ -39,6 +39,7 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
         "  const raw = env.A;",
         "  if (raw === undefined) return 1;",
         "  const n = Number(raw);",
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: the code under test
         "  if (Number.isNaN(n)) throw new Error(`A must be a number, got ${raw}`);",
         "  return n;",
         "}",

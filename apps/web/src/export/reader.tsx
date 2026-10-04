@@ -6,8 +6,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { installPrecomputedTokens } from "../code/highlight";
 import { StaticDataSource } from "../data/source";
-import { installThemes } from "../design/themes";
+import { installThemes, themesWithFontsOf } from "../design/themes";
 import { installPrecomputedLayouts } from "../diagram/layout";
+import { applyTheme, configureTheme, savedTheme } from "../ui/hooks";
 import { StaticApp, Unreadable } from "./StaticApp";
 
 installThemes();
@@ -18,16 +19,18 @@ const root = createRoot(document.getElementById("root")!);
 
 StaticDataSource.fromDocument().then(
   (source) => {
-    const { theme, tokens, layouts } = source.envelope;
+    const { story, theme, tokens, layouts } = source.envelope;
     installPrecomputedTokens(tokens ?? {});
     installPrecomputedLayouts(layouts ?? []);
-    if (theme) {
-      // the theme menu reads the saved choice; the file opens in the exported theme
-      document.documentElement.setAttribute("data-theme", theme);
-      try {
-        localStorage.setItem("himyc-theme", theme);
-      } catch {}
-    }
+    // Only the exported theme's fonts are in the file: offer the themes set in
+    // them. The reader's choice is kept per story (every file:// page shares
+    // one storage); without one, the page opens in the theme it was exported in.
+    configureTheme({
+      key: `himyc-theme:${story.id}`,
+      initial: theme ?? "system",
+      offer: themesWithFontsOf(theme ?? "light"),
+    });
+    applyTheme(savedTheme());
     root.render(
       <StrictMode>
         <StaticApp source={source} />
