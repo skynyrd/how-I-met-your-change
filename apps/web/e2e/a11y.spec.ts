@@ -2,6 +2,20 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { engineLikeStory, MOCK_STORY, serveStory } from "./story-fixtures";
 
+/** One banner, one main, landmarks at the top level, all content inside one. */
+const LANDMARKS = [
+  "landmark-banner-is-top-level",
+  "landmark-complementary-is-top-level",
+  "landmark-contentinfo-is-top-level",
+  "landmark-main-is-top-level",
+  "landmark-no-duplicate-banner",
+  "landmark-no-duplicate-contentinfo",
+  "landmark-no-duplicate-main",
+  "landmark-one-main",
+  "landmark-unique",
+  "region",
+];
+
 const PAGES = [
   ["home", "/"],
   ["story", "/fixture/retry-idempotency"],
@@ -22,6 +36,12 @@ for (const theme of ["light", "dark"] as const) {
         .filter((v) => v.impact === "serious" || v.impact === "critical")
         .map((v) => `${v.id}: ${v.help} (${v.nodes.length}) e.g. ${v.nodes[0]?.target.join(" ")}`);
       expect(serious).toEqual([]);
+      if (name.includes("story")) {
+        const landmarks = await new AxeBuilder({ page }).withRules(LANDMARKS).analyze();
+        expect(landmarks.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual(
+          [],
+        );
+      }
     });
   }
 }
@@ -37,7 +57,7 @@ for (const theme of ["light", "dark"] as const)
       .getByRole("navigation", { name: "Steps" })
       .getByRole("button", { name: /Charging at most once/ })
       .click();
-    await page.getByRole("button", { name: "Note 3", exact: true }).click();
+    await page.getByRole("button", { name: /^Note 3,/ }).click();
     await expect(page.getByRole("note", { name: "Note 3 of 3" })).toContainText("Summary");
     await page.waitForLoadState("networkidle");
     const { violations } = await new AxeBuilder({ page })
@@ -51,6 +71,8 @@ for (const theme of ["light", "dark"] as const)
 
 // every theme keeps AA on a code step (story text, diff tints, syntax colors, the active note)
 const THEME_IDS = [
+  "light",
+  "dark",
   "solarized-light",
   "solarized-dark",
   "dracula",
@@ -76,4 +98,6 @@ for (const id of THEME_IDS)
       .filter((v) => v.impact === "serious" || v.impact === "critical")
       .map((v) => `${v.id}: ${v.nodes.length} e.g. ${v.nodes[0]?.target.join(" ")}`);
     expect(serious).toEqual([]);
+    const landmarks = await new AxeBuilder({ page }).withRules(LANDMARKS).analyze();
+    expect(landmarks.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
   });

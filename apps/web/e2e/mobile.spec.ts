@@ -31,5 +31,5 @@ test("the pager walks notes and steps on a phone", async ({ page }) => {
   await pager.getByRole("button", { name: "Next note →" }).click();
   await expect(page.getByRole("note", { name: "Note 2 of 2" })).toBeVisible();
   await pager.getByRole("button", { name: /^Next: / }).click();
-  await expect(page).toHaveURL(/#c-C4$/);
+  await expect(page).toHaveURL(/#c-C4(\/\d+)?$/);
 });

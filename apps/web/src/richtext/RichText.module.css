@@ -11,11 +11,13 @@
   margin-top: 0.3em;
 }
 
+/* inline code wraps where it must: a 60-character name never widens the page */
 .code {
   font-size: 0.82em;
   padding: 0 0.08em;
   color: var(--ink);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .strong {

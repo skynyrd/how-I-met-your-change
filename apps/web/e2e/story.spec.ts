@@ -45,12 +45,12 @@ test("each code step shows the change as before/after diff blocks", async ({ pag
   await expect(block).toBeVisible();
   await expect(block.getByText("Before", { exact: true })).toBeVisible();
   await expect(block.getByText("After", { exact: true })).toBeVisible();
-  await expect(block.getByRole("button", { name: "Note 1" })).toBeVisible();
+  await expect(block.getByRole("button", { name: /^Note 1, line \d+$/ })).toBeVisible();
 });
 
 test("clicking a note marker opens its tooltip; Escape closes it", async ({ page }) => {
   await page.goto(`${STORY}#c-C3`);
-  await page.getByRole("button", { name: "Note 2", exact: true }).click();
+  await page.getByRole("button", { name: /^Note 2,/ }).click();
   await expect(tooltip(page)).toHaveAccessibleName("Note 2 of 2");
   await expect(tooltip(page)).toContainText("Stripe's side");
   await page.keyboard.press("Escape");
@@ -62,7 +62,7 @@ test("the stepper jumps straight to a step, and the address follows", async ({ p
   await stepper(page)
     .getByRole("button", { name: /Remembering keys/ })
     .click();
-  await expect(page).toHaveURL(/#c-C2$/);
+  await expect(page).toHaveURL(/#c-C2(\/\d+)?$/);
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(
     "Remembering keys in the database",
   );
@@ -85,9 +85,9 @@ test("d opens Diff and comes back; a concept label in Diff leads to its step", a
     .getByRole("button", { name: /Charging at most once/ })
     .first()
     .click();
-  await expect(page).toHaveURL(new RegExp(`${STORY}#c-C\\d$`));
+  await expect(page).toHaveURL(new RegExp(`${STORY}#c-C\\d(/\\d+)?$`));
   await expect(currentStep(page)).toBeVisible();
-  const id = new URL(page.url()).hash.slice(1);
+  const id = new URL(page.url()).hash.slice(1).split("/")[0];
   await expect(page.locator(`main[data-step="${id}"]`)).toBeVisible();
 });
 
@@ -210,6 +210,11 @@ test.describe("two panes", () => {
     await expect.poll(width).toBeGreaterThan(before + 80);
     expect(Number(await sep.getAttribute("aria-valuenow"))).toBeGreaterThan(value);
     await expect(tooltip(page)).toHaveAccessibleName("Note 1 of 2"); // arrows did not walk notes
+    await expect(sep).toHaveAttribute("aria-valuetext", /^Explanation \d+% of the width$/);
+    // the keys commit a moment after the last one
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("himyc-explain-width")))
+      .not.toBeNull();
     const resized = await width();
     await page.reload();
     await expect.poll(async () => Math.abs((await width()) - resized)).toBeLessThan(2);
@@ -286,15 +291,15 @@ test("the open note is a row under its line, pushing the code down", async ({ pa
   await expect(note.getByRole("button", { name: "Previous note" })).toBeDisabled();
 });
 
-test("split or unified: the reader's choice is remembered", async ({ page }) => {
+test("auto, split or unified: the reader's choice is remembered", async ({ page }) => {
   await page.goto(`${STORY}#c-C3`);
   const block = page.getByRole("figure", { name: "src/payments/service.ts" });
   const layout = page.getByRole("group", { name: "Diff layout" });
-  await expect(layout.getByRole("button", { name: "Split" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await layout.getByRole("button", { name: "Unified" }).click();
+  const button = (name: string) => layout.getByRole("button", { name, exact: true });
+  // Auto by default: these lines fit side by side at 1440
+  await expect(button("Auto")).toHaveAttribute("aria-pressed", "true");
+  await expect(block).toHaveAttribute("data-view", "split");
+  await button("Unified").click();
   await expect(block).toHaveAttribute("data-view", "unified");
   await expect(block.getByText("Before", { exact: true })).toHaveCount(0);
   await expect(tooltip(page)).toBeVisible(); // the open note stays open
@@ -303,6 +308,14 @@ test("split or unified: the reader's choice is remembered", async ({ page }) => 
     "data-view",
     "unified",
   );
+  await expect(button("Unified")).toHaveAttribute("aria-pressed", "true");
+  await button("Split").click();
+  await expect(block).toHaveAttribute("data-view", "split");
+  await page.reload();
+  await expect(button("Split")).toHaveAttribute("aria-pressed", "true");
+  await button("Auto").click();
+  await expect(button("Auto")).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => localStorage.getItem("himyc-diff-view"))).toBeNull();
 });
 
 test.describe("a story like the engine writes", () => {
@@ -319,7 +332,7 @@ test.describe("a story like the engine writes", () => {
   }) => {
     const repo = page.getByRole("figure", { name: "src/db/client.ts" });
     await expect(repo).toBeVisible();
-    const marker = repo.getByRole("button", { name: "Note 3", exact: true });
+    const marker = repo.getByRole("button", { name: /^Note 3,/ });
     await expect(marker).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");

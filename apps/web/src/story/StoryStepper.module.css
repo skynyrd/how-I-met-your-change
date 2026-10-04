@@ -7,6 +7,23 @@
  */
 .reader {
   --gutter: var(--s-6);
+  /* a step slides in from the side: it never widens the page meanwhile */
+  overflow-x: clip;
+}
+
+/*
+ * One column: what a focused element scrolls to stays clear of the bars
+ * stuck over the page (the top bar and the stepper above, the pager below).
+ */
+:root:has(.reader) {
+  scroll-padding-top: calc(var(--topbar-h) + 2.6rem + var(--s-3));
+  scroll-padding-bottom: calc(2.4rem + var(--s-3));
+}
+
+@media (max-height: 500px) {
+  :root:has(.reader) {
+    scroll-padding-top: calc(var(--topbar-h) + var(--s-3));
+  }
 }
 
 @media (min-width: 1100px) and (min-height: 560px) {
@@ -23,21 +40,43 @@
   }
 }
 
-/* ── header ─────────────────────────────────────────────── */
-.header {
-  padding: var(--s-4) var(--gutter) var(--s-3);
+/* "Skip to the walkthrough controls": out of sight until focused */
+.skip {
+  position: absolute;
+  left: var(--gutter);
+  top: calc(var(--topbar-h) + var(--s-1));
+  z-index: 20;
+  padding: var(--s-1) var(--s-2);
+  background: var(--paper);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  transform: translateY(-200%);
+  opacity: 0;
 }
 
+.skip:focus {
+  transform: none;
+  opacity: 1;
+}
+
+/* ── header ─────────────────────────────────────────────── */
+.header {
+  padding: var(--s-3) var(--gutter) var(--s-3);
+}
+
+/* the dateline and Export share a row; Export wraps under it rather than crush it */
 .head-top {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--s-2) var(--s-5);
-  min-height: 1.75rem;
+  gap: var(--s-1) var(--s-5);
 }
 
 .dateline {
   display: flex;
+  flex: 1 1 18rem;
   flex-wrap: wrap;
   gap: 0 var(--s-3);
   min-width: 0;
@@ -55,14 +94,21 @@
   color: var(--ink-3);
 }
 
+.dateline span {
+  white-space: nowrap;
+}
+
 .repo {
   color: var(--ink);
   font-weight: 600;
 }
 
+/* Export keeps to the right, also when it wraps under the dateline (its menu opens leftwards) */
 .head-actions {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
   align-items: center;
   gap: var(--s-3);
 }
@@ -77,11 +123,27 @@
   text-wrap: balance;
 }
 
-/* in the two-pane layout the panes get the height: a smaller headline that may run wider */
+/* in the two-pane layout the panes get the height: one line, opened in full on click or focus */
 @media (min-width: 1100px) and (min-height: 560px) {
+  .header {
+    padding: 0.4rem var(--gutter);
+  }
   .headline {
-    max-width: 96ch;
-    font-size: clamp(1.25rem, 0.8rem + 0.75vw, 1.65rem);
+    max-width: none;
+    font-size: clamp(1.2rem, 0.8rem + 0.7vw, 1.6rem);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .headline:focus,
+  .headline[data-full] {
+    -webkit-line-clamp: unset;
+    display: block;
+  }
+  .headline:focus-visible {
+    outline-offset: 2px;
   }
 }
 
@@ -138,6 +200,13 @@
   border-bottom: var(--rule-w) solid var(--rule);
 }
 
+/* a short window (a phone on its side, 200% zoom): the stepper scrolls away */
+@media (max-height: 500px) {
+  .stepper-wrap {
+    position: static;
+  }
+}
+
 .stepper {
   display: flex;
   margin: 0;
@@ -147,10 +216,35 @@
   scrollbar-width: none;
 }
 
+/* steps hidden past an edge: the edge fades */
+.stepper-wrap[data-fade-left] .stepper {
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+}
+
+.stepper-wrap[data-fade-right] .stepper {
+  mask-image: linear-gradient(to left, transparent, #000 2.5rem);
+}
+
+.stepper-wrap[data-fade-left][data-fade-right] .stepper {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 2.5rem,
+    #000 calc(100% - 2.5rem),
+    transparent
+  );
+}
+
 .stepper li {
   position: relative;
   flex: 1 1 0;
   min-width: 8.5rem;
+}
+
+/* the current step gets the room to say its whole name */
+.stepper li[data-state="current"] {
+  flex-grow: 2;
+  min-width: min(16rem, 70vw);
 }
 
 /* the line that connects the steps */
@@ -185,10 +279,11 @@
   align-items: baseline;
   width: calc(100% + var(--s-2));
   margin-left: calc(-1 * var(--s-2));
-  padding: 0.7rem var(--s-4) 0.6rem var(--s-2);
+  padding: 0.45rem var(--s-4) 0.35rem var(--s-2);
   text-align: left;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
+  line-height: 1.25;
   color: var(--ink-2);
 }
 
@@ -222,6 +317,24 @@
   white-space: nowrap;
 }
 
+.stepper li[data-state="current"] .step-label {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* wide: labels may take two lines (the current one says it all) */
+@media (min-width: 1100px) {
+  .step-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .stepper li[data-state="current"] .step-label {
+    -webkit-line-clamp: unset;
+  }
+}
+
 /* ── one step ───────────────────────────────────────────── */
 .step {
   min-height: 60vh;
@@ -235,6 +348,12 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .step {
+    animation: none;
+  }
+}
+
 .panes {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -242,8 +361,15 @@
   padding: var(--s-5) var(--gutter) var(--s-6);
 }
 
+/*
+ * Positioned: what is laid out absolutely inside a pane (visually hidden
+ * labels, say) stays in the pane's own scroll area; it never makes the
+ * window scroll in the two-pane layout.
+ */
 .text-pane,
-.code-pane {
+.code-pane,
+.single {
+  position: relative;
   min-width: 0;
 }
 
@@ -255,8 +381,10 @@
   padding: var(--s-5) var(--gutter) var(--s-6);
 }
 
+/* a step without code reads at a measure, in the middle of the window */
 .measure {
   max-width: 44rem;
+  margin-inline: auto;
 }
 
 /* the wide layout: two panes, each its own scroller */
@@ -265,18 +393,14 @@
     flex: 1 1 auto;
     min-height: 0;
   }
-  /* a width remembered on another screen still respects the limits (Divider.tsx) */
+  /* one default width for every step (walking the steps never moves the divider);
+     a width remembered on another screen still respects the limits (Divider.tsx) */
   .panes {
     height: 100%;
     padding: 0;
     gap: 0;
     grid-template-columns:
-      clamp(17rem, var(--explain-w, clamp(20rem, 27vw, 32rem)), 62%)
-      0.75rem minmax(0, 1fr);
-  }
-  .panes:not([data-has-code]) {
-    grid-template-columns:
-      clamp(17rem, var(--explain-w, clamp(22rem, 32vw, 36rem)), 62%)
+      clamp(17rem, var(--explain-w, clamp(20rem, 28vw, 34rem)), 62%)
       0.75rem minmax(0, 1fr);
   }
   .text-pane,
@@ -291,10 +415,17 @@
   }
   .text-pane {
     padding: var(--s-5) var(--s-4) var(--s-6) var(--gutter);
+    scroll-padding-block: var(--s-5);
   }
   .code-pane {
-    --pane-head: 2.5rem;
+    --pane-head: 1.75rem;
     padding: 0 var(--gutter) var(--s-6) var(--s-4);
+    /* a focused line or button clears the pane head and a file header */
+    scroll-padding-top: calc(var(--pane-head) + 2.25rem);
+    scroll-padding-bottom: var(--s-4);
+  }
+  .code-pane[data-headless] {
+    padding-top: var(--s-5);
   }
   .pane-head {
     position: sticky;
@@ -368,10 +499,9 @@
 
 .pane-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: var(--s-4);
-  padding: var(--s-2) 0;
+  padding: 0.15rem 0;
   background: var(--paper);
   font-family: var(--font-sans);
   font-size: var(--text-xs);
@@ -379,6 +509,7 @@
 }
 
 .pane-count {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -412,7 +543,22 @@
 }
 
 .visual {
+  position: relative;
   min-width: 0;
+}
+
+/* measures the code font: one `ch` and one line (SplitDiff's columns) */
+.probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: calc(var(--text-code) * 0.94);
+  line-height: 1.6;
+  font-variant-ligatures: none;
 }
 
 /* ── the explanation ────────────────────────────────────── */
@@ -432,6 +578,14 @@
   line-height: var(--leading-tight);
   letter-spacing: -0.005em;
   text-wrap: balance;
+}
+
+/*
+ * A new step's title takes the keyboard focus (so Tab goes on from there),
+ * but it is not a control: no ring flashes around it on every step.
+ */
+.title:focus {
+  outline: none;
 }
 
 .lede {
@@ -476,89 +630,6 @@
   color: var(--ink-2);
 }
 
-/* the walkthrough, as a list beside the code */
-.note-list {
-  margin: var(--s-5) 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: var(--rule-w) solid var(--rule);
-}
-
-.note-list li {
-  border-bottom: var(--rule-w) solid var(--rule);
-}
-
-.note-file {
-  display: block;
-  padding: var(--s-2) 0 0 calc(1.6rem + var(--s-2));
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--ink-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.note-list button {
-  display: grid;
-  grid-template-columns: 1.6rem minmax(0, 1fr);
-  gap: var(--s-2);
-  width: 100%;
-  padding: 0.45rem 0;
-  text-align: left;
-  font-size: 0.95rem;
-  line-height: 1.4;
-  color: var(--ink-2);
-}
-
-.note-list button:hover {
-  color: var(--ink);
-}
-
-.note-list :where(li[data-active]) button {
-  color: var(--ink);
-}
-
-.note-list li[data-active] {
-  box-shadow: inset 2px 0 0 var(--mark);
-  background: var(--paper-2);
-}
-
-.note-list :where(li[data-active]) .note-file,
-.note-list :where(li[data-active]) button {
-  padding-left: var(--s-2);
-}
-
-.note-list :where(li[data-active]) button {
-  grid-template-columns: calc(1.6rem - var(--s-2)) minmax(0, 1fr);
-}
-
-.note-list li[data-source="summary"] .note-text {
-  font-style: italic;
-}
-
-/* like the markers on the code: filled for the walkthrough, hollow for a summary */
-.note-num {
-  display: inline-grid;
-  place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
-  margin-top: 0.12rem;
-  border-radius: 50%;
-  font-family: var(--font-sans);
-  font-size: 0.64rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--on-mark);
-  background: var(--mark);
-}
-
-.note-num[data-source="summary"] {
-  color: var(--mark-ink);
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1.5px var(--mark);
-}
-
 /* ── pager ──────────────────────────────────────────────── */
 .pager {
   position: sticky;
@@ -568,7 +639,7 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--s-4);
-  padding: var(--s-2) var(--gutter);
+  padding: 0.2rem var(--gutter);
   background: color-mix(in srgb, var(--paper) 94%, transparent);
   backdrop-filter: blur(6px);
   border-top: var(--rule-w) solid var(--rule);
@@ -584,7 +655,8 @@
 }
 
 .pager button {
-  padding: var(--s-1) 0;
+  min-height: 24px;
+  padding: 2px 0;
   color: var(--ink-2);
   text-decoration: underline;
   text-decoration-color: var(--rule);
@@ -633,6 +705,12 @@
   border-top: var(--rule-w) solid var(--rule);
 }
 
+/* beside a step without code, the colophon keeps the text's measure */
+.single .colophon {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
 .keys {
   font-family: var(--font-sans);
   font-size: var(--text-xs);
@@ -647,6 +725,16 @@
   border-radius: 2px;
 }
 
+.keys-toggle {
+  color: var(--ink-2);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
+
+.keys-toggle:hover {
+  color: var(--ink);
+}
+
 .ask-other {
   max-width: 52rem;
 }
@@ -659,6 +747,21 @@
   .reader {
     --gutter: var(--s-4);
   }
+  /* a phone: the title block stays short, the dateline in two lines where it can */
+  .header {
+    padding: var(--s-2) var(--gutter);
+  }
+  .dateline {
+    gap: 0 var(--s-2);
+    letter-spacing: 0.06em;
+  }
+  .dateline span:not(:last-child)::after {
+    margin-left: var(--s-2);
+  }
+  .headline {
+    font-size: 1.2rem;
+    line-height: 1.15;
+  }
   .colophon {
     padding-left: var(--s-4);
     padding-right: var(--s-4);
@@ -666,7 +769,17 @@
   .position {
     display: none;
   }
-  .head-top {
-    align-items: flex-start;
+}
+
+/* forced colors: the stepper's progress bars stay visible */
+@media (forced-colors: active) {
+  .stepper li::before {
+    background: GrayText;
+  }
+  .stepper li[data-state="done"]::before {
+    background: CanvasText;
+  }
+  .stepper li[data-state="current"]::before {
+    background: Highlight;
   }
 }

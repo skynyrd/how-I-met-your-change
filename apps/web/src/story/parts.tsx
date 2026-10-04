@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { StoryModel } from "../data/model";
+import { isOfflinePage } from "../data/source";
 import { DiffFile } from "../diff/DiffFile";
 import { RichText } from "../richtext/RichText";
 import { useStory as useStoryModel } from "./context";
@@ -108,7 +109,7 @@ export function OtherChanges({ model }: { model: StoryModel }) {
   return (
     <section className={styles.appendix} id="other" aria-labelledby="other-title">
       <p className={styles.kicker}>Appendix</p>
-      <h2 className={styles.appendixTitle} id="other-title">
+      <h2 className={styles.appendixTitle} id="other-title" tabIndex={-1}>
         Other changes
       </h2>
       {groups.length === 0 ? (
@@ -181,7 +182,7 @@ export function Provenance({ model }: { model: StoryModel }) {
     <p className={styles.provenance}>
       {runner === undefined
         ? "Written by hand as a reference story"
-        : `Generated ${fmtDate(p.generatedAt)} with ${runner === "claude-code-cli" ? "your Claude Code" : runner}`}
+        : `Generated ${fmtDate(p.generatedAt)} with ${runner === "claude-code-cli" ? (isOfflinePage() ? "Claude Code" : "your Claude Code") : runner}`}
       {models ? ` · ${models}` : ""}
       {runner === undefined ? "" : ` · ${calls} model call${calls === 1 ? "" : "s"}`}
       {extra
