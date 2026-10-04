@@ -30,14 +30,20 @@ side by side, then open the link `himyc` prints (Vite proxies `/api`).
 playwright install chromium`), or set `CHROMIUM` to a browser binary you
 already have.
 
+## Using it
+
+`pnpm himyc open` opens your library in the browser: tell a story from a link,
+a folder or a revision, read it step by step beside its diff, open the Diff
+page, ask questions about a step or a note, and export it as one offline HTML
+file, as Markdown for a pull request description, or as JSON. Every place that
+names a model says which version wrote it ("Opus 5.5"). See
+[`docs/using.md`](docs/using.md).
+
 ## How models are run
 
-The MVP uses Anthropic models in one of two ways:
-
-- **Your Claude Code (your Claude plan).** The app spawns *your* installed and
-  logged-in `claude` CLI, locked down (no tools besides read-only repository
-  tools, isolated working directory). It never reads your credentials.
-- **An Anthropic API key** (metered Console billing).
-
-See [`.plan/research/ai-execution.md`](.plan/research/ai-execution.md) for why,
-and for the caveats.
+The app spawns *your* installed and logged-in `claude` CLI (your Claude plan),
+locked down: no tools besides read-only repository tools, an empty working
+directory (never your repository). It never reads your credentials. A runner
+for an Anthropic API key exists in the code but isn't wired into the app yet.
+See [`docs/claude-code.md`](docs/claude-code.md), and
+[`.plan/research/ai-execution.md`](.plan/research/ai-execution.md) for why.

@@ -55,8 +55,10 @@ in the browser.
 
 ## Running git and Claude Code
 
-- git runs with repository hooks disabled and without checking anything out
-  into your working tree; the local source is read-only.
+- git runs with repository hooks and `core.fsmonitor` disabled and without
+  checking anything out into your working tree; the local source is
+  read-only. (The browser can make the engine run git in any folder you type,
+  so a repository's own configuration never gets to run a program.)
 - Claude Code runs in an empty temporary directory, with no built-in tools, a
   replaced system prompt, an environment allowlist, and a startup check that
   kills the call if anything unexpected was loaded. See
@@ -75,4 +77,14 @@ In your data directory (private permissions):
 | `logs/` | one diagnostics log per Claude Code call — timings, event types, stderr; no code, no answers |
 | `settings.json` | consent per repository, recently used repositories |
 
-Delete a story's folder (or the whole data directory) to remove it.
+Delete a story's folder (or the whole data directory) to remove it, or use
+**Delete** on its card in the library.
+
+## Exported files
+
+An exported file carries code from the change, so the Export dialog says what
+it contains before anything is written. The offline page and the Markdown name
+the repository by its folder only and leave out the authors' emails, cost and
+token counts; the offline page makes no network requests. The story data
+(JSON) keeps everything, including the repository's path on this computer and
+the authors' emails, and its dialog says so.

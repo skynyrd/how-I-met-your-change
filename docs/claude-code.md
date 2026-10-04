@@ -97,8 +97,18 @@ kept): the command and arguments (the prompt and JSON schema left out), the
 time of each event type, the name of the model that answered, silence
 periods, stderr and the exit status. **It
 never contains your code or Claude's answers.** `himyc doctor` and the
-browser's Doctor page summarize the most recent calls: when each started
-answering, how long it took, how it ended.
+browser's Doctor page summarize the most recent calls: what the call was for
+("Sorting the changes", "Writing a step"), when it ran, the model that
+answered with its version, when it started answering, how long it took and how
+it ended (a call of a run you stopped reads "stopped").
+
+## Login status
+
+The top bar and Doctor ask `claude auth status` (no model call). Logged in
+shows a green dot. `loggedIn: false`, no login method, or a non-zero exit
+means logged out. An answer that says neither (an empty answer, or no exit
+code because the check timed out) is shown neutrally as "(login not
+confirmed)", never as a failure: stories may still work.
 
 ## Failures
 

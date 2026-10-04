@@ -59,16 +59,20 @@ against the text.
 6. **Present** — one call per concept, two at a time: the step's text, its
    code references, why it's done this way, and an ordered **walkthrough**
    of short notes (≤ 180 characters) anchored on changed lines. The reader
-   shows the step's change as one diff block per hunk and the notes as
-   numbered tooltips, so the prompt lists the step's hunks (`<step_hunks>`,
+   shows the step's change as one diff block per hunk with the notes as
+   numbered markers on their lines (the open one a row under its line), so
+   the prompt lists the step's hunks (`<step_hunks>`,
    in reading order — only hunks whose changed lines the prompt's code
    section actually shows, so the model never has to guess a line id) and
    asks for **at least one note per hunk**, top to
    bottom, hunk by hunk — a big hunk may get more, a hunk that only deletes
    gets its note on a deleted line; typically 2–14 notes. A hunk the body
    cites is shown too, so it needs a note as well. Missing hunks are named
-   in the repair round; a gap that survives the repair is accepted (the
-   reader fills it with the triage summary).
+   in the repair round; a gap that survives the repair is accepted: the
+   reader fills it with the unit's triage summary ("Summary of this change",
+   a hollow marker), or, when a unit has none, with a factual note ("Not
+   summarised: +4 −2 lines in `OrderService.kt`."). Every changed block
+   therefore has a note.
 7. **Synthesis** — a summary, a flow diagram of how the pieces connect, and
    seven answers (problem, who was affected, solution, why it works, key
    pieces, how they connect, what else changed).

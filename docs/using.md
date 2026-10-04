@@ -37,12 +37,52 @@ When the story is done it prints a summary and keeps the reader running until
 you press Ctrl-C. In a script, a pipe or with `--json`, it prints the story and
 exits instead.
 
-From the browser: `pnpm himyc open` opens your library. Paste a link or path
-into the box on the home page, or follow **Browse a repository** to pick:
+From the browser: `pnpm himyc open` opens your library. Paste a pull request
+or commit link, a folder, or a revision or range into the box on the home
+page. Local inputs are checked before anything starts: a missing folder, a
+folder that isn't a git repository (with a link to browse it) or a revision
+that names no commit is explained right under the box, and what you typed
+stays there. Bare revisions such as `HEAD~1` or `main...feature` are read in
+the repository himyc was started in; the line under the box names it
+("Revisions and ranges are read in bovi") with a **change** link to pick
+another. GitHub links are checked when the run starts.
+
+Or follow **Browse a repository** (`/new`) and pick:
 
 1. a repository (recently used ones are listed; you can browse folders),
-2. a commit, a branch (everything since it left the default branch), or a range,
-3. the models and effort, then **Tell the story**.
+2. **A commit**, **A branch** (everything since it left the default branch) or
+   **A range** — each tab keeps its own pick; a range is read as you type and
+   can't be told when both ends are the same commit or one doesn't exist.
+   Commits that already have a story say **Told · Open story →**.
+3. Once you pick, a slim bar at the bottom shows your pick, the models (for
+   example `Opus 5.5 · Haiku 4.5`; **Models…** changes them and the effort)
+   and **Tell the story →**.
+
+### Before anything is sent
+
+The first time a repository is used, a preview says what would leave your
+computer: the change (`bovi@85b44e2 · Capture a lunch paid at the counter`),
+which models it is sent to with their versions and what each does (`Opus 5.5
+for the analysis and writing`, `Haiku 4.5 for sorting the changes`), the
+repository, how many files and kilobytes of diff, the size in changed lines,
+what else is included (description, commit messages, a README excerpt),
+whether the model may read more files, what is never sent (generated, lock,
+vendored and binary files), billing and data policy. A range of several
+commits is named by its count and its latest subject ("3 commits, up to
+“…”").
+
+**Cancel** sends nothing and shows **Not sent**; **Try again** shows the
+preview again. After you press **Send and tell the story** you aren't asked
+again for that repository. The terminal prints the same preview and asks
+`Continue? [y/N]` (`--yes` accepts it).
+
+### Big changes
+
+A change with more than about 8,000 story-relevant lines (mechanical changes
+such as lockfiles and formatting don't count) stops before any model reads
+it. The preview's **Size** row warns you first. The stop gives the size and
+two ways on: **Tell it anyway — takes longer and uses more of your plan**, or
+**Pick a smaller range**. In the terminal, add `--allow-large`.
 
 ### Options
 
@@ -53,100 +93,207 @@ into the box on the home page, or follow **Browse a repository** to pick:
 | `--light-model`, `--light-effort` | The same for sorting the changes (default: `haiku`) |
 | `--no-investigation` | Don't let the model read files beyond the diff |
 | `--yes` | Accept the egress preview without asking |
-| `--allow-large` | Continue when the change is very large (> 8,000 relevant lines) |
+| `--allow-large` | Tell a change above the size limit (> 8,000 relevant lines) anyway |
 | `--no-open` | Don't open the browser; print the reader's address |
 | `--port <n>` | Serve the reader on this port |
 | `--json`, `--out <file>` | Print the story JSON / also write `{story, bundle}` to a file |
 
-Other commands: `himyc ls` lists your stories, `himyc open` opens the library,
-`himyc doctor` checks your setup and shows the most recent Claude Code calls.
+Other commands: `himyc ls` lists your stories (id, date, repository, change,
+models, status, headline), `himyc open` opens the library, `himyc doctor`
+checks your setup and shows the most recent Claude Code calls, `himyc export`
+writes a story to a file (see [Exporting](#exporting)).
 
 ## While it runs
 
-The progress page shows every stage with a bar and what Claude is doing at
-that moment ("src/api/pagination.ts — “Rounds the page count up”",
-"The problem: “…”", "Claude is thinking · 14s"). If Claude Code prints
-nothing for 45 seconds you'll see **Claude Code is quiet** with its last error
-lines — see [troubleshooting](troubleshooting.md). **Stop** cancels the run;
-finished stages stay cached.
+The progress page lists the stages, each with a mark: ✓ done, a short bar for
+the stage running now, ○ still to come. It says what Claude is doing at that
+moment ("src/api/pagination.ts — “Rounds the page count up”", "The problem:
+“…”", "Opus 5.5 is thinking · 14s") and which model is working on each stage
+("with Haiku 4.5"). If Claude Code prints nothing for 45 seconds you'll see **Claude
+Code is quiet** — see [troubleshooting](troubleshooting.md).
+
+**Stop** sits next to the overall bar. A stopped run says **Stopped by you**
+and keeps the stages that finished; **Try again** starts a new run that picks
+up from them. Every ending has **Try again** and **← Your stories**; a problem
+with the change itself (a revision that doesn't exist, say) also offers
+**Browse a repository**. A run started in a terminal is tried again there. A
+run from an earlier launch of himyc says so and points to your library.
+
+The top bar shows **Claude Code** with a green dot when it is logged in, and a
+grey dot with "(login not confirmed)" when Claude Code doesn't say. **Reader
+link expired** means the page's link is from an earlier launch of himyc: run
+`pnpm himyc open` for a fresh one.
 
 ## Your library
 
 Every story you tell is kept, and `himyc open` shows them on the home page as
-cards, newest first, with stories still being told on top (their cards turn
-into the finished story on their own; open one to follow along). A run that
-fails part-way stays listed as **Failed** until you stop the reader; open it
-to see why.
+cards: stories being told first (they turn into the finished story on their
+own; open one to follow along), then finished stories and failed runs, newest
+first. When a change is told again, the newer run replaces an older failed or
+waiting card. Going back to the library returns to where you were. It looks
+for stories started elsewhere (another tab, a terminal) when you come back to
+the page.
 
 A card shows the headline, the repository (`owner/repo`, or the folder name
-of a local repository — hover it for the full path), the change (`PR #123`,
-`commit 5975565`, `branch feature`, `main..topic`), its status (**Partial**
-and **Failed** stand out), the models that wrote it with their versions
-(`Opus 5.5 · Haiku 4.5`; hover for effort and how many calls each made), and
-the number of files, steps and warnings. Click anywhere on a card to open it.
+of a local repository — hover it for the full path; two folders of the same
+name are told apart by their parent folder, `work/catalog-api`), the change
+(`PR #123`, `commit 5975565`, `branch feature`, `main..topic`), its status
+(**Partial** and **Failed** stand out), the models that wrote it with their
+versions (`Opus 5.5 · Haiku 4.5`; hover for effort and how many calls each
+made), and the number of files, steps and warnings. Click anywhere on a card
+to open it.
+
+A run that failed saved no story: its card has **Dismiss**, which removes the
+card and deletes nothing. A change stopped for its size reads "A big change in
+bovi waits for your OK" and is marked **Waiting for your OK**: open it to tell
+it anyway or pick a smaller range, or dismiss it.
 
 With five or more stories you can filter by repository and by words in the
-headline; the filter is kept in the address. **Delete** (on hover, or
+headline; the filters are kept in the address. **Delete** (on hover, or
 keyboard focus) removes a story and its saved questions after you confirm.
-`himyc ls` lists the same library in the terminal.
 
 ## Reading a story
 
+### Steps and your place
+
 - The **stepper** at the top: The problem, The solution, one step per
-  concept, Big picture, Other changes. Click any step.
-- The story uses the whole window. On a wide screen (from about 1100 px) a
-  step is two panes that **scroll on their own**: the explanation on the left,
-  the code on the right. Drag the divider between them — or focus it and use
-  ← / → (Shift for bigger steps, Home / End for the limits) — to give either
-  side more room; double-click resets it. The width is remembered in this
-  browser. On a very large step the divider moves alone while you drag and
-  the panes follow when you let go. Narrower screens show one scrolling
-  column.
-- Code steps show **diff blocks**: before on the left, after on the right, or
-  **Unified** (one column, deletions above additions) — switch at the top of
-  the code pane; the choice is remembered. Without a choice, narrow code panes
-  and phones get the unified view.
-- Indentation every line of a block shares is hidden ("indent −12" in the
-  block's header), and long lines wrap at a dot, bracket or comma where they
-  can, with continuation lines indented under their line.
-- Numbered markers sit on the lines the notes explain, numbered top to bottom
-  (a removed line before the line replacing it), so **Next note** walks down
-  the page. Opening a step brings its first note into view in the code pane. The open note appears as a row right
-  under its line (the code below moves down, nothing is covered), with
-  ↑ Previous / Next ↓ and **Ask about this note**. Every changed block has at
-  least one note: where the model wrote none, the block shows its change's
-  one-line summary — a hollow marker labelled **Summary of this change**.
-  The notes are also listed in the explanation pane, grouped by file.
+  concept, Big picture, Other changes. Click any step. The current step shows
+  its whole name; on a narrow screen the edges fade where more steps are
+  hidden.
+- **Your place is kept.** The address names the step and the note
+  (`…#c-C1/7`), so a reload or a shared link opens that note, and a link to
+  another note of the same step opens it in view. This browser tab also
+  remembers it, so the Diff page (`d`), Back and the top bar's **Story** link
+  bring you back to the same note, and so does resizing the window between one
+  column and two panes.
+- **→ / ←** walk the notes, then the steps. Closing a note (Esc or ×) keeps
+  your place: → opens the next note, ← the same one again. If you scrolled the
+  code away from the last note, → and ← open a note you can see; if you
+  scrolled up to read the explanation, they go on from where you were.
+
+### Two panes
+
+The story uses the whole window. On a wide screen (from about 1100 px wide
+and 560 px tall) a step is two panes that **scroll on their own**: the
+explanation on the left, the code on the right; the window itself doesn't
+scroll. Drag the divider between them — or focus it and use ← / → (Shift for
+bigger steps, Home / End for the limits) — to give either side more room;
+double-click resets it. The width is remembered in this browser and is the
+same for every step. On a very large step the divider moves alone while you
+drag and the panes follow when you let go. Steps without code (the problem,
+the solution) keep a reading width in the middle.
+
+Narrower screens show one column. On a phone the code comes right after the
+explanation, the list of notes is folded ("58 notes in this step"), and long
+names and paths wrap without widening the page.
+
+### Diff blocks
+
+Code steps show the change as **diff blocks**. The switch at the top of the
+code pane reads **Auto · Split · Unified**, and your choice is remembered.
+Auto decides per file: a file is shown before | after side by side when its
+lines fit, and in one column when they are long — its header then says
+"unified · long lines". New and deleted files are always one column ("new
+file", "deleted"). Split still falls back to one column when a side would be
+too narrow to read ("unified · narrow").
+
+A file's first block has the full header: path, hunk, Before | After for
+side-by-side blocks, and **diff ↗** to the Diff page. Its later hunks have a
+slim header that says how many lines lie between them ("⋯ 18 unchanged
+lines"). **Files (14)** above the code lists every file of the step with its
++/− counts and note numbers; choose one to go to its first note.
+
+Indentation every line of a block shares is hidden ("indent −12" in the
+block's header). Long lines wrap at a dot, bracket or comma where they can,
+start on their first row beside their indentation, and continue two columns
+further in. On a phone indentation is drawn at half its width and the line
+numbers are slimmer.
+
+### Notes
+
+Numbered markers sit on the lines the notes explain, next to the line's +/−
+sign. They are numbered top to bottom (a removed line before the line
+replacing it), so **Next note** walks down the page. The open note appears as
+a row right under its line, and the code below moves down so nothing is
+covered; the line keeps its added or removed tint and gets an accent bar. In
+side-by-side view the note spans both sides, with a small tick under the side
+it belongs to. It has ↑ Previous / Next ↓, × and **Ask about this note**.
+
+Every changed block has at least one note. Where the model wrote none, the
+block shows its change's one-line summary, with a hollow marker labelled
+**Summary of this change**; without a summary it says what changed ("Not
+summarised: +4 −2 lines in `OrderService.kt`").
+
+The notes are also listed in the explanation pane, grouped by file (each named
+by the shortest part of its path that tells it apart). On a wide screen the
+list scrolls on its own under "Notes · 7 of 58" and follows the walkthrough;
+at its end the wheel goes on to the explanation below it.
+
+### The rest of a step
+
 - References in the text (`service.ts:7–11`) open the matching note or scroll
   the code to those lines; hovering one marks its lines. ⌘/Ctrl-click opens
-  the Diff view at those lines.
+  the Diff page at those lines.
 - Evidence markers (● observed, ○ inferred, ◌ uncertain) open what a claim is
   based on.
 - **Big picture** has a flow diagram and seven answers, with a
   "Check yourself" mode that hides them until you reveal each one.
 - **Other changes** lists everything set aside, with the reason; every row
   expands to its diff.
-- A story that could only be partly written says so under the headline; its
-  warnings fold into one line ("N notes about this story") you can open.
+- A story that could only be partly written says so under the headline
+  ("Parts of this story could not be written."); its warnings fold into one
+  line ("2 notes about this story") you can open.
 - The end of the explanation pane says which models wrote the story, with
   versions and effort ("Written by Opus 5.5 (xhigh) · sorted by Haiku 4.5").
+
+### Keyboard and screen readers
+
+Tab reaches the open note's marker, the notes list (one stop; ↑ / ↓ move
+inside it) and the pager. **Skip to the walkthrough controls** jumps straight
+to the pager. Moving to another step puts the focus on its title, and closing
+a note puts it back on the note's marker. Screen readers hear one short line
+per move ("Note 3 of 58, RewardReservationService.kt: …", "Step 4 of 5: Big
+picture"). **Keyboard shortcuts on/off**, at the end of the explanation,
+turns the single-key shortcuts off (for example, for speech input).
 
 | Key | Action |
 |---|---|
 | → / ← (or j / k) | Next / previous note, then step |
 | ] / [ | Next / previous step |
 | Esc | Close the note |
-| d | Switch between Story and Diff |
+| d | Switch between the story and the Diff page (back to the same note) |
+| ↑ / ↓, Home / End in the notes list | Move between notes |
+
+### The Diff page
+
+**Diff** in the top bar (or `d`) shows the whole change the familiar way, file
+by file, connected to the story. **← Back to the story** (or `d` again)
+returns to the note you were on.
+
+- The file list on the left groups the files into the story and other
+  changes; the numeral beside a file is the story step it belongs to (hover
+  it: "Step 03 · The change"). **All · Story · Other** filters the files. On a
+  phone the list folds away above the diff.
+- **Wrap lines** is on below 1600 px wide and remembered. Wrapped, a hunk's
+  shared indentation is hidden ("indent −4") and long lines wrap under their
+  own indentation (at half width on a phone); unwrapped, they scroll sideways.
+- Each changed range is labelled with its step ("03 · The change ↗"); click
+  the label to read it in the story. Files set aside are collapsed with their
+  reason.
+- A reference followed with ⌘/Ctrl-click, or **diff ↗** on a block, lands on
+  its lines, highlighted.
 
 ## Asking questions
 
-Under every step there's **Ask about this step**; every note's tooltip has
-**Ask about this note**. Pick the model and effort next to the box (default:
-Sonnet; your choice is remembered in this browser), type, press Enter.
-The answer streams in under the step with the model, the time it took and any
-files Claude read. Follow-up questions on the same step see the earlier ones.
-Questions work for stories `himyc` told (the built-in example stories can't
-be asked about).
+Under every step there's **Ask about this step**; every note's **Ask about
+this note** opens a small box right under the note. Pick the model and effort
+next to the box (default: Sonnet; your choice is remembered in this browser),
+type, press Enter. The answer streams in with the model and its version, the
+time it took and any files Claude read ("Sonnet 5.5 · 4s · read
+README.md"). Answers about a note stay under it, and its row in the notes list
+counts them ("· 1 answer"). Follow-up questions on the same step see the
+earlier ones. Questions work for stories `himyc` told (the built-in example
+stories can't be asked about).
 
 ## Exporting
 
@@ -160,7 +307,7 @@ a few seconds.
 
 | Format | What you get |
 |---|---|
-| **Offline page** (`.html`) | One self-contained file a teammate opens in any browser, from disk, without the app or a network: the stepper, the diff blocks with their notes, the big picture, other changes, Diff mode and your saved questions (read-only), in the theme on your screen. Highlighting, diagram layouts and the theme's fonts are inside the file; it loads nothing from anywhere. It names the repository by its folder only, and leaves out the authors' emails and cost estimates. |
+| **Offline page** (`.html`) | One self-contained file a teammate opens in any browser, from disk, without the app or a network: the stepper, the diff blocks with their notes, the big picture, other changes, the Diff page and your saved questions (read-only), in the theme on your screen. Highlighting, diagram layouts and the theme's fonts are inside the file; it loads nothing from anywhere. It names the repository by its folder only, and leaves out the authors' emails and cost estimates. |
 | **Markdown** (`.md`) | The story as a pull request description: the headline, "In short" (the seven answers), the problem and the solution, each step with its code folded under "The code: N changes in M files" and its notes under the code they explain (fenced `diff` blocks), diagrams as Mermaid, other changes as a table, saved questions and the models that wrote it. The dialog measures it first ("58,416 characters · fits a pull request description"). To stay under GitHub's 65,536 characters a big change is told with less code, step by step: shorter snippets, then only the lines the notes point at, then the notes as `path:line — note` without code, then the first notes of each step ("…and 40 more notes"). Its last lines say whether it fits; when even that is too long they say how long it is. Needs the local engine (stories `himyc` told; the built-in examples can't). |
 | **Story data** (`.json`) | `{story, bundle}`, the same as `himyc <input> --out` — for tools, or to open again with himyc. Saved questions are not included; it does carry what the other formats leave out: the repository's path on this computer, the authors' emails and cost estimates. |
 
@@ -177,11 +324,12 @@ the story (the writing models first, then the one that sorted the changes, as
 in the Markdown), that it is read-only, and that anyone with the file can read
 the code in it. Escape or a click elsewhere closes it.
 
-The page fills the window like the app. Diff mode is a step in the browser's
-history: Back returns to the story at the step you were on, Forward to Diff
-mode again. Its Theme menu offers only the themes set in the fonts inside the
+The page fills the window like the app. Its Diff page is a step in the browser's
+history: Back returns to the story at the step you were on, Forward to the Diff
+page again. Its Theme menu offers only the themes set in the fonts inside the
 file (a page exported in Paper offers Auto, Paper and Ink); the choice is kept
-for that story when you open the file again.
+for that story when you open the file again. When only one theme matches
+(Nord, say, has fonts of its own), the top bar just names it.
 
 ### From a terminal
 

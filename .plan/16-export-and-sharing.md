@@ -182,9 +182,8 @@ collaboration.
       accepts unique id prefixes, formats numbers, embeds the house fonts from
       the built reader (`houseFontCss`, sharing `inlineFontRule` and the
       font-face parsing with the reader through `@himyc/schema`)
-- [ ] The engine's `GET /api/stories/:id/export?format=html` should pass
-      `houseFontCss(webRoot)` too (packages/server; today its pages use system
-      fonts)
+- [x] The engine's `GET /api/stories/:id/export?format=html` passes
+      `houseFontCss(webRoot)` too
 - [ ] Markdown: link refs to GitHub blob lines for GitHub sources (optional)
 - [ ] Export options: leave out Other-Changes diffs above a size threshold;
       "include full files" (needs file contents in the bundle)

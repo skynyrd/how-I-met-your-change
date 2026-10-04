@@ -28,8 +28,11 @@ to attach.
 - **Claude Code is not logged in** — run `claude auth login`.
 - **Your Claude plan's usage limit was reached** — wait for the reset and run
   the same command again: finished stages are cached.
-- **The change is too large** — stories work best below ~8,000 relevant
-  lines. Pick a smaller range, or pass `--allow-large`.
+- **This change is big** — stories work best below ~8,000 story-relevant
+  lines, so a bigger change stops before any model reads it (the consent
+  preview's Size row warns you first). Pick a smaller range, press **Tell it
+  anyway** in the browser, or pass `--allow-large` in the terminal. In your
+  library the run waits as "A big change in <repo> waits for your OK".
 - **Refusing to run: unexpected tools were loaded** — Claude Code loaded
   something the isolation check didn't expect (for example a newer Claude Code
   with a new built-in). Update How I Met Your Change, or report the message.
@@ -43,6 +46,12 @@ to attach.
   changes.
 - **Open stories through the link himyc prints** — the page was opened without
   the launch token. Use the link from the terminal, or run `pnpm himyc open`.
+- **Reader link expired** (in the top bar, or as a page) — the page's link is
+  from an earlier launch of himyc; each launch has its own token. Run
+  `pnpm himyc open` for a fresh link. Your stories are all still there.
+- **Claude Code (login not confirmed)** with a grey dot — `claude auth status`
+  didn't say whether you are logged in. Stories may still work; if they fail
+  to start, run `claude auth login`.
 
 ## A story looks wrong
 
@@ -51,7 +60,9 @@ to attach.
   changes, the reason says why.
 - A problem marked "not stated; inferred from the code" means the change had
   no description of why it was made.
-- Warnings at the top of the story list stages that could only be partly
-  written.
+- A story that could only be partly written says "Parts of this story could
+  not be written." under its headline; its warnings fold into one line ("2
+  notes about this story") that you can open. A step that could not be written
+  still shows its code, with each block's one-line summary as its note.
 - Re-telling the same change with a different model or effort creates a
   separate story; with the same settings, cached stages are reused.

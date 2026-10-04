@@ -55,11 +55,21 @@ rule of the system: **the model selects; it never invents coordinates.**
 ## 3. Consent
 
 Before the first model call for a repository, you see an **egress preview**:
-which repository, how many files and kilobytes of diff, what else is included
-(description, commit messages, linked issues, a README excerpt), whether the
-model may read more files, which files are *never* sent (lockfiles, generated
-and vendored files, binaries), how billing works and the data policy. Nothing
-is sent until you accept. The answer is remembered per repository.
+the change (`bovi@85b44e2` and its subject), the models it goes to with their
+versions and what each does (`Opus 5.5` for the analysis and writing,
+`Haiku 4.5` for sorting the changes), which repository, how many files and
+kilobytes of diff, its size in story-relevant changed lines, what else is
+included (description, commit messages, linked issues, a README excerpt),
+whether the model may read more files, which files are *never* sent
+(lockfiles, generated and vendored files, binaries), how billing works and
+the data policy. Nothing is sent until you accept. The answer is remembered
+per repository. The browser and the terminal show the same preview.
+
+A change with more than 8,000 story-relevant lines stops right after the
+mechanical changes are set aside, before any model call, and says how big it
+is; the preview's Size row warns about it first. You can tell it anyway
+(**Tell it anyway** in the browser, `--allow-large` in the terminal) or pick a
+smaller range.
 
 ## 4. The pipeline
 
@@ -99,20 +109,27 @@ hidden.
 ## 6. Reading it
 
 The reader is a **horizontal stepper**: The problem → The solution → one step
-per concept → Big picture → Other changes. Each code step shows the change
-as **git-diff blocks, before on the left and after on the right**, with
-numbered notes on the lines they explain. The active note opens as a tooltip;
-→ / ← walk through the notes and then the steps. A **Diff** view shows the
-plain diff, connected back to the story.
+per concept → Big picture → Other changes. On a wide screen a step is two
+panes that scroll on their own, the explanation and the code, with a divider
+between them. Each code step shows the change as **git-diff blocks**, per
+file: side by side when its lines fit, otherwise in one column. Numbered notes
+sit on the lines they explain, and every changed block has at least one. The
+open note appears as a row under its line, so it covers no code; → / ← walk
+through the notes and then the steps, and the address keeps your place
+(`#c-C1/7`). The **Diff page** shows the plain diff, file by file, connected
+back to the story. A story can be exported as one offline HTML file, as
+Markdown for a pull request description, or as JSON. Details: [using
+it](using.md#reading-a-story).
 
 ## 7. Asking questions
 
-Under every step — and from every note's tooltip — you can ask a question.
-The engine sends Claude the whole story in brief, the step in full (its text,
-notes and code), the note you asked about and earlier questions in the same
-thread; Claude may also read other files of the repository (read-only). The
-answer streams in under the step and is kept with the story. You choose the
-model and effort for each question.
+Under every step, and under every note (**Ask about this note**), you can ask
+a question. The engine sends Claude the whole story in brief, the step in full
+(its text, notes and code), the note you asked about and earlier questions in
+the same thread; Claude may also read other files of the repository
+(read-only). The answer streams in where you asked it, names the model that
+wrote it, and is kept with the story. You choose the model and effort for each
+question.
 
 ## What it deliberately does not do
 
