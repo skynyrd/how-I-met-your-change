@@ -125,6 +125,12 @@ function load(store: Store, target: string): Loaded {
   }
 }
 
+/** "58 KB", "1.2 MB": as the reader's "Downloading …" line says it. */
+export function fileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
 const plural = (n: number, word: string) =>
   `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
@@ -211,7 +217,7 @@ export async function exportCommand(
   }
 
   const dest = args.output ?? exportFileName(story, format);
-  const size = `${Math.max(1, Math.round(Buffer.byteLength(out) / 1024)).toLocaleString("en")} KB`;
+  const size = fileSize(Buffer.byteLength(out));
   extra.push(["File", dest === "-" ? `standard output (${size})` : `${dest} (${size})`]);
   const lines = [`Exporting ${KIND[format]}:`, ...summary(loaded, format, answers, extra)];
   if (toFile && fromExt && fromExt !== format)

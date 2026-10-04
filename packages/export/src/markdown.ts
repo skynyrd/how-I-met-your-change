@@ -561,9 +561,12 @@ class Writer {
       ["How do they connect?", this.rich(a.connections)],
       ["What else changed?", this.rich(a.otherChanges)],
     ];
+    // an answer the story left empty (no key pieces) gets no line
+    const rows = qa.filter(([, ans]) => ans.trim());
+    if (!rows.length) return;
     this.push("**In short**");
     this.push(
-      qa
+      rows
         .map(([q, ans], i) => `${i + 1}. **${q}** ${ans.replace(/\n\n+/g, "\n   ").trimEnd()}`)
         .join("\n"),
     );

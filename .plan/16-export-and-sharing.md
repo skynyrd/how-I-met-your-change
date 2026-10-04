@@ -166,14 +166,15 @@ collaboration.
       role=status, ~6 s), so the button never moves
 - [x] Export dialog copy (2026-10-04): Markdown measured on open ("58,416
       characters · fits a pull request description" / "…k characters — longer
-      than a GitHub PR description allows (65,536)"), "…and excerpts of N
+      than a GitHub PR description allows (65,536)"), ", and excerpts of N
       unchanged files", story data says "Saved questions: Not included" and
       "Also: the repository's path on this computer, author names and emails,
       cost estimates"; "Opens as" names the theme on screen; the dialog starts
       at its title; built-in examples say Markdown is only for stories himyc told
 - [x] Privacy: the offline page's envelope (reader and engine/CLI) carries
-      `shareableStory()` — the repository's folder name instead of its path, no
-      cost estimates or token counts; still a valid ChangeStory
+      `shareableStory()` — the repository's folder name instead of its path,
+      authors' names without their emails, no cost estimates or token counts;
+      still a valid ChangeStory
 - [x] Offline Back/Forward: entering Diff mode pushes `#diff`; Back returns to
       the story at the same step
 - [x] `himyc export` prints the privacy summary first and asks in a terminal

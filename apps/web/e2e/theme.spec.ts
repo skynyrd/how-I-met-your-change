@@ -119,6 +119,29 @@ test("opening the menu downloads no font, and every theme shows at once at 1440�
   await expect.poll(() => fonts.some((f) => /source-serif/.test(f))).toBe(true);
 });
 
+test.describe("on a 320-px phone", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("a long theme name doesn't push the top bar past the window", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("himyc-theme", "catppuccin-mocha"));
+    await page.goto(STORY);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // the name may end in …, but the button still says it in full
+    await expect(trigger(page)).toHaveAccessibleName("Theme · Catppuccin Mocha");
+    const bar = await trigger(page).evaluate((el) => {
+      const right = (e: Element) => e.getBoundingClientRect().right;
+      const items = [...el.closest("header")!.querySelectorAll("*")];
+      return Math.max(...items.map(right));
+    });
+    expect(bar).toBeLessThanOrEqual(320);
+    await trigger(page).click();
+    const box = (await menu(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  });
+});
+
 for (const theme of ["ayu-light", "solarized-dark", "monokai"])
   test(`the menu's focus ring and its checked entry are distinct and AA (${theme})`, async ({
     page,

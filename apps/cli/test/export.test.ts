@@ -19,7 +19,7 @@ import {
 } from "@himyc/schema";
 import { Store } from "@himyc/store";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { exportCommand } from "../src/export";
+import { exportCommand, fileSize } from "../src/export";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const FIXTURE = join(root, "packages/fixtures/data/retry-idempotency.json");
@@ -67,7 +67,7 @@ describe("himyc export (Epic 16)", () => {
     // the privacy summary comes first, like the reader's dialog
     expect(r.stderr).toMatch(/^Exporting Markdown:\n {2}Repository {2}acme\/shop on GitHub\n/);
     expect(r.stderr).toContain(
-      "  Code        The code each step explains, from up to 11 changed files …and excerpts of 1 unchanged file",
+      "  Code        The code each step explains, from up to 11 changed files, and excerpts of 1 unchanged file",
     );
     expect(r.stderr).toMatch(
       / {2}Length {6}\d{2},\d{3} characters · fits a pull request description/,
@@ -138,6 +138,14 @@ describe("himyc export (Epic 16)", () => {
     const help = himyc("export", "--help").stdout;
     expect(help).toContain("--format html|md|json");
     expect(help).toContain("--yes");
+  });
+});
+
+describe("himyc export's sizes", () => {
+  it("names a file's size as the reader's status line does", () => {
+    expect(fileSize(200)).toBe("1 KB");
+    expect(fileSize(58_416)).toBe("57 KB");
+    expect(fileSize(1_282_000)).toBe("1.2 MB");
   });
 });
 

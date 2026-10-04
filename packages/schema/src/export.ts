@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { Answer } from "./api";
 import { modelLabel } from "./models";
-import type { SourceRef } from "./source";
+import type { Person, SourceRef } from "./source";
 import { ChangeStory, DiffBundle, type StageRecord } from "./story";
 
 export const EXPORT_FORMAT_VERSION = 1 as const;
@@ -248,14 +248,15 @@ const count = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n
 export function exportCodeText(bundle: DiffBundle, format: ExportFormat): string {
   const code = exportedCode(bundle);
   if (format === "md")
-    return `The code each step explains, from up to ${count(code.files, "changed file")}${code.contextFiles ? ` …and excerpts of ${count(code.contextFiles, "unchanged file")}` : ""}`;
+    return `The code each step explains, from up to ${count(code.files, "changed file")}${code.contextFiles ? `, and excerpts of ${count(code.contextFiles, "unchanged file")}` : ""}`;
   return `${count(code.files, "changed file")}${code.contextFiles ? ` and ${count(code.contextFiles, "unchanged file")} read for context` : ""} · ${count(code.lines, "line")} of code (the changes with a few lines around them)`;
 }
 
 /**
- * What the story data (JSON) carries besides the story and its code — the
- * offline page and the Markdown leave these out: "the repository's path on
- * this computer, author names and emails, cost estimates". "" when none.
+ * What the story data (JSON) carries besides the story and its code: "the
+ * repository's path on this computer, author names and emails, cost
+ * estimates". The offline page and the Markdown name the authors but leave
+ * out the path, the emails and the costs (see {@link shareableStory}). "" when none.
  */
 export function exportAlsoText(story: ChangeStory): string {
   const also = [
@@ -289,18 +290,25 @@ export function describeExportChange(story: {
 /**
  * The story as an offline page carries it (D16.5): a teammate reads the
  * change, not this computer. The repository's path becomes its folder name
- * ("/Users/me/Workspace/bovi" → "bovi"); cost estimates and token counts are
- * left out. The result is still a valid ChangeStory.
+ * ("/Users/me/Workspace/bovi" → "bovi"); authors keep their names (the page
+ * shows them) but not their emails; cost estimates and token counts are left
+ * out. The result is still a valid ChangeStory.
  */
 export function shareableStory(story: ChangeStory): ChangeStory {
   const source =
     "repoPath" in story.source
       ? { ...story.source, repoPath: folderOf(story.source.repoPath) }
       : story.source;
+  const person = ({ email: _e, ...p }: Person): Person => p;
+  const meta = {
+    ...story.meta,
+    authors: story.meta.authors.map(person),
+    commits: story.meta.commits.map((c) => ({ ...c, author: person(c.author) })),
+  };
   const stages = story.provenance.stages.map(
     ({ costUsd: _c, costKind: _k, inputTokens: _i, outputTokens: _o, ...stage }) => stage,
   );
-  return { ...story, source, provenance: { ...story.provenance, stages } };
+  return { ...story, source, meta, provenance: { ...story.provenance, stages } };
 }
 
 // ── who wrote it ────────────────────────────────────────────────────

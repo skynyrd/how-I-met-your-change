@@ -264,7 +264,8 @@ badges** (the repository, the change). This is a deliberate exception to
       leaving close and focus returns to the trigger, keys don't reach the
       story; checked is ✓ + weight, focus is a 2 px `--focus` ring at 2 px;
       two columns from 900 px; a switch waits (≤ 300 ms) for the new theme's
-      fonts so the page lays out once
+      fonts so the page lays out once; on a 320-px phone a long name in the
+      trigger ends in … instead of widening the top bar
 - [x] Color tokens for light and dark, with a contrast check script
       (WCAG AA/AAA where specified)
       _Contrast is enforced by axe in the e2e suite (both themes). 2026-10-03: `--ink-3` raised to ≥ 4.5:1 on paper and diff rows_

@@ -16,6 +16,16 @@
   color: var(--ink);
 }
 
+/* small phones: a long name ("Catppuccin Mocha") ends in … rather than pushing the bar
+   wider than the window; the whole name stays in the button's text */
+@media (max-width: 480px) {
+  .button {
+    max-width: max(6rem, calc(100vw - 11.5rem));
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 /* a floating popover: one hairline, the page's paper */
 .menu {
   position: absolute;

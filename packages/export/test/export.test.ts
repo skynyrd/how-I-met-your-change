@@ -121,6 +121,15 @@ describe("Markdown export", () => {
     expect(md).toContain("1. **What problem was solved?** When checkout timed out");
     expect(md).toContain("5. **What are the important pieces?**");
     expect(md).toContain("   - idempotencyKey(): one stable key per payment attempt (step 03)");
+    // an answer left empty gets no line (no dangling "5. **…?**")
+    const synthesis = story.synthesis!;
+    const bare = ChangeStory.parse({
+      ...story,
+      synthesis: { ...synthesis, answers: { ...synthesis.answers, keyPieces: [] } },
+    });
+    const out = storyToMarkdown(bare, bundle);
+    expect(out).not.toContain("What are the important pieces?");
+    expect(out).toContain("5. **How do they connect?**");
   });
 
   it("names the models that wrote the story, with their versions", () => {
@@ -362,6 +371,7 @@ describe("offline page and story data", () => {
     const local = ChangeStory.parse({
       ...story,
       source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "HEAD" },
+      meta: { ...story.meta, authors: [{ name: "Ann", email: "ann@example.com" }] },
       provenance: {
         ...story.provenance,
         stages: [
@@ -389,6 +399,9 @@ describe("offline page and story data", () => {
     const json = JSON.stringify(env);
     expect(json).not.toContain("/Users/me");
     expect(json).not.toMatch(/costUsd|costKind|inputTokens|outputTokens/);
+    // the page names the authors, without their emails
+    expect(env.story.meta.authors).toEqual([{ name: "Ann" }]);
+    expect(json).not.toContain("ann@example.com");
     expect(env.story.provenance.stages[0]).toMatchObject({ model: "opus", durationMs: 1 });
     // the story itself is untouched
     expect(local.provenance.stages[0]!.costUsd).toBe(0.42);

@@ -94,6 +94,29 @@ describe("what an offline page carries", () => {
     expect(shareableStory(fixture).source).toEqual(fixture.source);
   });
 
+  it("keeps the authors' names (the page shows them) but not their emails", () => {
+    const ann = { name: "Ann", email: "ann@example.com", login: "ann" };
+    const story = ChangeStory.parse({
+      ...fixture,
+      meta: {
+        ...fixture.meta,
+        authors: [ann, { name: "Bo" }],
+        commits: [{ sha: "a".repeat(40), subject: "Fix", author: ann, date: "2026-10-04" }],
+      },
+    });
+    const shared = ChangeStory.parse(shareableStory(story));
+    expect(shared.meta.authors).toEqual([{ name: "Ann", login: "ann" }, { name: "Bo" }]);
+    expect(shared.meta.commits[0]).toEqual({
+      sha: "a".repeat(40),
+      subject: "Fix",
+      author: { name: "Ann", login: "ann" },
+      date: "2026-10-04",
+    });
+    expect(JSON.stringify(shared)).not.toContain("ann@example.com");
+    // the story itself is untouched
+    expect(story.meta.authors[0]!.email).toBe("ann@example.com");
+  });
+
   it("describes the repository and the change for the privacy summary", () => {
     expect(describeExportRepo(fixture.source)).toBe("acme/shop on GitHub");
     expect(describeExportRepo({ kind: "local-commit", repoPath: "/w/bovi", rev: "HEAD" })).toBe(
@@ -127,7 +150,7 @@ describe("what an offline page carries", () => {
       "11 changed files and 1 unchanged file read for context · 133 lines of code (the changes with a few lines around them)",
     );
     expect(exportCodeText(bundle, "md")).toBe(
-      "The code each step explains, from up to 11 changed files …and excerpts of 1 unchanged file",
+      "The code each step explains, from up to 11 changed files, and excerpts of 1 unchanged file",
     );
     expect(exportAlsoText(fixture)).toBe("Author names");
     const local = ChangeStory.parse({
