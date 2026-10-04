@@ -84,6 +84,8 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^shiki$/, replacement: here("src/export/stubs/shiki.ts") },
+      // no highlight worker either: a worker would be a second file
+      { find: /^\.\/highlightClient$/, replacement: here("src/export/stubs/highlightClient.ts") },
       { find: /^elkjs\/lib\/elk\.bundled\.js$/, replacement: here("src/export/stubs/elk.ts") },
     ],
   },

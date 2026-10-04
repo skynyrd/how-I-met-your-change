@@ -1,166 +1,132 @@
 import { useEffect, useState } from "react";
-import type { HighlighterGeneric, ThemedToken, ThemeRegistrationRaw } from "shiki";
+import { keepCodeFacesWarm } from "./codeFonts";
+import { createDelivery, nextFrame } from "./delivery";
+import { highlightOffThread } from "./highlightClient";
+import { SYNTAX_CLASSES, shikiLang, type Tok } from "./syntax";
+
+export { SYNTAX_CLASSES, type SyntaxClass, type Tok } from "./syntax";
 
 /**
- * One Shiki theme whose colors are sentinels for token classes. Tokens carry
- * the class, and CSS colors them with `var(--syn-<class>)` — so every UI
- * theme (design/themes.ts) styles code without re-highlighting.
+ * Syntax highlighting (D11.1). Shiki runs in a worker (code/highlight.worker.ts);
+ * only when no worker can run (tests, a failed worker) does it run here, on
+ * the main thread. Tokens carry a class (code/syntax.ts), which code/syntax.css
+ * colors with the theme's `--syn-*` variables. The offline page highlights
+ * from precomputed tokens only (below).
  */
-export const SYNTAX_CLASSES = ["fg", "dim", "faint", "kw", "str", "num", "type", "fn"] as const;
-export type SyntaxClass = (typeof SYNTAX_CLASSES)[number];
 
-const SENTINEL = Object.fromEntries(
-  SYNTAX_CLASSES.map((c, i) => [c, `#0000${(i + 1).toString(16).padStart(2, "0")}`]),
-) as Record<SyntaxClass, string>;
-const CLASS_OF = new Map(SYNTAX_CLASSES.map((c) => [SENTINEL[c], c]));
-
-const SEMANTIC: ThemeRegistrationRaw = {
-  name: "himyc-semantic",
-  type: "light",
-  colors: { "editor.foreground": SENTINEL.fg, "editor.background": "#00000000" },
-  settings: [
-    { settings: { foreground: SENTINEL.fg } },
-    {
-      scope: ["comment", "punctuation.definition.comment"],
-      settings: { foreground: SENTINEL.faint, fontStyle: "italic" },
-    },
-    {
-      scope: ["keyword", "storage", "storage.type", "keyword.operator.new", "keyword.control"],
-      settings: { foreground: SENTINEL.kw, fontStyle: "bold" },
-    },
-    {
-      scope: ["string", "string.template", "punctuation.definition.string"],
-      settings: { foreground: SENTINEL.str },
-    },
-    {
-      scope: ["constant.numeric", "constant.language", "constant.character"],
-      settings: { foreground: SENTINEL.num },
-    },
-    {
-      scope: ["entity.name.type", "support.type", "entity.name.class", "support.class"],
-      settings: { foreground: SENTINEL.type },
-    },
-    {
-      scope: ["entity.name.function", "support.function", "meta.function-call"],
-      settings: { foreground: SENTINEL.fn },
-    },
-    {
-      scope: ["punctuation", "meta.brace", "keyword.operator"],
-      settings: { foreground: SENTINEL.dim },
-    },
-    { scope: ["variable.parameter"], settings: { foreground: SENTINEL.fg, fontStyle: "italic" } },
-  ],
-};
-
-const LANGS: Record<string, string> = {
-  typescript: "typescript",
-  tsx: "tsx",
-  javascript: "javascript",
-  jsx: "jsx",
-  python: "python",
-  go: "go",
-  rust: "rust",
-  java: "java",
-  kotlin: "kotlin",
-  ruby: "ruby",
-  php: "php",
-  csharp: "csharp",
-  c: "c",
-  cpp: "cpp",
-  swift: "swift",
-  sql: "sql",
-  json: "json",
-  jsonc: "jsonc",
-  yaml: "yaml",
-  toml: "toml",
-  markdown: "markdown",
-  css: "css",
-  scss: "scss",
-  html: "html",
-  shellscript: "shellscript",
-  docker: "docker",
-};
-
-let shiki: Promise<typeof import("shiki")> | null = null;
-let highlighter: Promise<HighlighterGeneric<string, string>> | null = null;
-const loaded = new Set<string>();
-
-const loadShiki = () => {
-  shiki ??= import("shiki");
-  return shiki;
-};
-
-async function getHighlighter() {
-  if (!highlighter)
-    highlighter = loadShiki().then(
-      ({ createHighlighter }) =>
-        createHighlighter({ themes: [SEMANTIC], langs: [] }) as Promise<
-          HighlighterGeneric<string, string>
-        >,
-    );
-  return highlighter;
-}
-
-/** The Shiki id for an inventory language id (most are the same: dart, proto, scala…). */
-const shikiLang = (language: string) => LANGS[language] ?? language;
-
-export type Tok = {
-  content: string;
-  cls: SyntaxClass;
-  bold?: boolean;
-  italic?: boolean;
-};
+keepCodeFacesWarm();
 
 const cache = new Map<string, Tok[][]>();
+/** Requests in flight, shared by every view of the same code. */
+const inflight = new Map<string, Promise<Tok[][] | null>>();
+/** Languages Shiki does not know (asked once). */
+const unknown = new Set<string>();
+
+let mainThread: Promise<typeof import("./tokenizer")> | null = null;
+const onMainThread = async (code: string, lang: string) => {
+  mainThread ??= import("./tokenizer");
+  return (await mainThread).highlightCode(code, lang);
+};
+
+/**
+ * Requests made in one task (one render's effects) share a generation;
+ * later generations — the view the reader just opened — are highlighted and
+ * delivered first.
+ */
+let generation = 0;
+let generationOpen = false;
+function currentGeneration() {
+  if (!generationOpen) {
+    generationOpen = true;
+    generation++;
+    setTimeout(() => {
+      generationOpen = false;
+    }, 0);
+  }
+  return generation;
+}
+
+async function highlight(code: string, lang: string): Promise<Tok[][] | null> {
+  const off = highlightOffThread(code, lang, currentGeneration());
+  if (off) {
+    try {
+      return await off;
+    } catch {
+      // the worker failed: highlight here instead
+    }
+  }
+  return onMainThread(code, lang);
+}
+
+const keyOf = (code: string, language: string) => `${shikiLang(language)}\u0000${code}`;
+
+/** Code no highlighter will color: no language, plain text, or one Shiki does not know. */
+const plain = (language: string) => {
+  const lang = shikiLang(language);
+  return !lang || lang === "text" || unknown.has(lang);
+};
 
 export async function tokenize(code: string, language: string): Promise<Tok[][] | null> {
   if (precomputed) return fromPrecomputed(code, language);
   const lang = shikiLang(language);
-  if (!lang || lang === "text") return null;
-  const key = `${lang}\u0000${code}`;
+  if (plain(language)) return null;
+  const key = keyOf(code, language);
   const hit = cache.get(key);
   if (hit) return hit;
-  if (!LANGS[language] && !Object.hasOwn((await loadShiki()).bundledLanguages, lang)) return null;
-  const h = await getHighlighter();
-  if (!loaded.has(lang)) {
-    await h.loadLanguage(lang as never);
-    loaded.add(lang);
+  let pending = inflight.get(key);
+  if (!pending) {
+    pending = highlight(code, lang).finally(() => inflight.delete(key));
+    inflight.set(key, pending);
   }
-  const { tokens } = h.codeToTokens(code, { lang, theme: "himyc-semantic" });
-  const out = tokens.map((line: ThemedToken[]) =>
-    line.map((t) => {
-      const fs = Number(t.fontStyle ?? 0);
-      const tok: Tok = {
-        content: t.content,
-        cls: CLASS_OF.get(t.color?.toLowerCase() ?? "") ?? "fg",
-      };
-      if (fs & 2) tok.bold = true;
-      if (fs & 1) tok.italic = true;
-      return tok;
-    }),
-  );
-  cache.set(key, out);
+  const out = await pending;
+  if (out) cache.set(key, out);
+  else unknown.add(lang);
   return out;
 }
+
+/** Tokens already at hand: precomputed, or highlighted before. */
+const peek = (code: string, language: string): Tok[][] | null =>
+  precomputed ? fromPrecomputed(code, language) : (cache.get(keyOf(code, language)) ?? null);
+
+/** About eight blocks' tokens per frame (code/delivery.ts). */
+const deliver = createDelivery({ perFrame: 8, nextFrame });
 
 /** Tokens for a list of lines, or null while loading / for unknown languages. */
 export function useTokens(lines: string[], language: string): Tok[][] | null {
   const code = lines.join("\n");
-  const [tokens, setTokens] = useState<Tok[][] | null>(() =>
-    precomputed
-      ? fromPrecomputed(code, language)
-      : (cache.get(`${shikiLang(language)}\u0000${code}`) ?? null),
-  );
+  const [state, setState] = useState(() => ({ code, language, tokens: peek(code, language) }));
   useEffect(() => {
+    const ready = peek(code, language);
+    if (ready) {
+      setState((s) =>
+        s.code === code && s.language === language && s.tokens
+          ? s
+          : { code, language, tokens: ready },
+      );
+      return;
+    }
+    // nothing will arrive: no highlighter for this code (or the offline
+    // page's table has no colors for it) — no delivery to wait for
+    if (precomputed || plain(language)) return;
     let alive = true;
-    tokenize(code, language)
-      .then((t) => alive && setTokens(t))
-      .catch(() => alive && setTokens(null));
+    const generation = currentGeneration();
+    const settle = (tokens: Tok[][] | null) =>
+      deliver({
+        generation,
+        alive: () => alive,
+        run: () =>
+          setState((s) =>
+            s.code === code && s.language === language && s.tokens === tokens
+              ? s
+              : { code, language, tokens },
+          ),
+      });
+    tokenize(code, language).then(settle, () => settle(null));
     return () => {
       alive = false;
     };
   }, [code, language]);
-  return tokens;
+  return state.code === code && state.language === language ? state.tokens : peek(code, language);
 }
 
 // ── precomputed tokens (Epic 16, D16.3) ─────────────────────────────

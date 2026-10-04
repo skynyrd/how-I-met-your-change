@@ -7,7 +7,8 @@ import type { StoryModel } from "../data/model";
  * notes anchored to lines, numbered in reading order — top to bottom through
  * the blocks as displayed, so "next note" walks down the page. Every changed
  * block carries at least one note: a block nothing else explains gets the
- * one-line summary of its change.
+ * one-line summary of its change, or — when the change has none — a plain
+ * statement of what changed where.
  */
 
 export type StepKind = "problem" | "solution" | "concept" | "synthesis" | "other";
@@ -22,7 +23,8 @@ export interface Note {
   /**
    * annotation: the model's walkthrough; prose: a paragraph that cites this
    * code; summary: the change's own one-line summary (story.classification),
-   * for a block nothing else explains.
+   * for a block nothing else explains — or, without one, the counts and the
+   * file ("Not summarised: +6 −2 lines in `LunchMenuService.kt`.").
    */
   source: "annotation" | "prose" | "summary";
   /** The block the note's line is shown in. */
@@ -283,10 +285,46 @@ export function displayOrder(blocks: DiffBlock[]): Map<string, { block: string; 
 }
 
 /**
+ * The line a note about some changed lines sits on: the first non-blank line
+ * they add (after side); when they add only blank lines, the first non-blank
+ * line they remove (before side); failing both, the first changed line.
+ */
+function noteAnchor(changed: Line[]): Line | undefined {
+  const filled = (l: Line) => l.text.trim() !== "";
+  return (
+    changed.find((l) => l.kind === "add" && filled(l)) ??
+    changed.find((l) => l.kind === "del" && filled(l)) ??
+    changed.find((l) => l.kind === "add") ??
+    changed[0]
+  );
+}
+
+/** Longest fallback note (a long file name is shortened to fit). */
+export const FALLBACK_MAX = 120;
+
+/**
+ * The note for a changed block nothing explains and no summary covers:
+ * facts only — the counts and the file, never a guess at the meaning.
+ */
+export function fallbackNote(block: DiffBlock): string {
+  const adds = block.lines.filter((l) => l.kind === "add").length;
+  const dels = block.lines.filter((l) => l.kind === "del").length;
+  const counts = [adds ? `+${adds}` : "", dels ? `−${dels}` : ""].filter(Boolean).join(" ");
+  const lines = adds + dels === 1 ? "line" : "lines";
+  const head = `Not summarised: ${counts} ${lines} in \``;
+  const tail = "`.";
+  let name = block.path.slice(block.path.lastIndexOf("/") + 1);
+  const room = FALLBACK_MAX - head.length - tail.length;
+  if (name.length > room) name = `${name.slice(0, room - 1)}…`;
+  return `${head}${name}${tail}`;
+}
+
+/**
  * A note for every changed block nothing explains yet: the one-line summary
  * of each change unit in it (story.classification), anchored on the unit's
- * first changed line in the block — after side, or before side if it only
- * deletes.
+ * first non-blank changed line in the block (`noteAnchor`). A changed block
+ * that still has no note — its changes carry no summary — gets a factual
+ * one (`fallbackNote`).
  */
 export function summaryNotes(
   m: StoryModel,
@@ -300,30 +338,37 @@ export function summaryNotes(
     const said = new Set<string>();
     // one note per line: two changes anchored on the same line share it
     const onLine = new Map<string, Omit<Note, "n">>();
-    for (const u of m.bundle.inventory.units) {
-      if (!u.hunkIds.includes(b.key)) continue;
-      const summary = m.story.classification[u.id]?.summary.trim();
-      if (!summary || said.has(summary)) continue;
-      const mine = new Set(u.lineIds);
-      const changed = b.lines.filter((l) => l.kind !== "context" && (!mine.size || mine.has(l.id)));
-      const anchor = changed.find((l) => l.kind === "add") ?? changed[0];
-      if (!anchor) continue;
-      said.add(summary);
+    const add = (anchor: Line, text: string) => {
       const shared = onLine.get(anchor.id);
       if (shared) {
-        shared.text = `${shared.text}\n\n${summary}`;
-        continue;
+        shared.text = `${shared.text}\n\n${text}`;
+        return;
       }
       const note: Omit<Note, "n"> = {
         lineId: anchor.id,
         side: anchor.kind === "del" ? "old" : "new",
-        text: summary,
+        text,
         source: "summary",
         blockKey: b.key,
       };
       onLine.set(anchor.id, note);
       out.push(note);
+    };
+    for (const u of m.bundle.inventory.units) {
+      if (!u.hunkIds.includes(b.key)) continue;
+      const summary = m.story.classification[u.id]?.summary.trim();
+      if (!summary || said.has(summary)) continue;
+      const mine = new Set(u.lineIds);
+      const anchor = noteAnchor(
+        b.lines.filter((l) => l.kind !== "context" && (!mine.size || mine.has(l.id))),
+      );
+      if (!anchor) continue;
+      said.add(summary);
+      add(anchor, summary);
     }
+    if (onLine.size) continue;
+    const anchor = noteAnchor(b.lines.filter((l) => l.kind !== "context"));
+    if (anchor) add(anchor, fallbackNote(b));
   }
   return out;
 }
@@ -353,7 +398,15 @@ export function languageOfPath(path: string): string {
   return EXT_LANGUAGE[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "";
 }
 
-const short = (s: string, max = 28) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+/** At most `max` characters, cut at a word boundary ("…" included). */
+export function short(s: string, max = 40): string {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max - 1);
+  // the last whole word that fits (a word ending right at the cut counts)
+  const space = s[max - 1] === " " ? cut.length : cut.lastIndexOf(" ");
+  const words = space > max / 3 ? cut.slice(0, space) : cut;
+  return `${words.replace(/[\s,;:.·–—-]+$/, "")}…`;
+}
 
 export function buildSteps(m: StoryModel): Step[] {
   const s = m.story;

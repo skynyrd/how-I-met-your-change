@@ -106,7 +106,7 @@ test("a story exports as one offline page that reads without any network", async
   const block = off.getByRole("figure", { name: "src/payments/service.ts" });
   await expect(block).toBeVisible();
   await expect(block).toContainText("idempotencyKey(order)");
-  await expect(block.locator('[style*="--syn-kw"]').first()).toBeVisible();
+  await expect(block.locator(".syn-kw").first()).toBeVisible();
   await expect(off.getByText("our side: already recorded?").first()).toBeVisible();
   // read-only: no questions box and no Export, and it says so
   await expect(off.getByText(/Ask about/)).toHaveCount(0);

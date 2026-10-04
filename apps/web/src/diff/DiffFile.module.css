@@ -1,4 +1,6 @@
 .file {
+  /* the right gutter for "part of …" labels: the code never runs under them */
+  --label-w: clamp(4.5rem, 16vw, 13rem);
   font-variant-ligatures: none;
   font-feature-settings:
     "liga" 0,
@@ -7,7 +9,18 @@
   font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.65;
-  scroll-margin-top: calc(var(--topbar-h) + var(--s-4));
+  /* the page's scroll-padding-top (base.css) already clears the sticky top bar */
+  scroll-margin-top: 0;
+}
+
+/*
+ * Files far from the viewport are neither laid out nor painted (D11.5); the
+ * estimated height comes inline from the line count, and "auto" keeps the
+ * real one once a file has been shown. A file a link points at renders in
+ * full, so it lands exactly.
+ */
+.file:not([data-compact], [data-target]) {
+  content-visibility: auto;
 }
 
 .head {
@@ -45,6 +58,11 @@
 .path {
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+.dir {
+  color: var(--ink-2);
+  font-weight: 400;
 }
 
 .old {
@@ -98,23 +116,46 @@
   min-width: 100%;
 }
 
+.file[data-wrap] .table {
+  width: 100%;
+}
+
 .hunk-head {
   display: flex;
   gap: var(--s-3);
-  padding: 0.2em 0 0.2em 6.2rem;
+  padding-left: 6.2rem;
   color: var(--ink-3);
   font-size: 0.72rem;
 }
 
+.hunk-head > span:not(.part-col) {
+  padding: 0.2em 0;
+}
+
+.hunk-range {
+  flex: none;
+  white-space: nowrap;
+}
+
+.dedent {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  cursor: help;
+}
+
 .hunk-section {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ink-2);
 }
 
 .line {
   display: grid;
-  grid-template-columns: 2.6rem 2.6rem 3px 1.2rem 1fr auto;
+  grid-template-columns: 2.6rem 2.6rem 3px 1.2rem minmax(0, 1fr) var(--label-w);
   align-items: baseline;
-  scroll-margin-top: 40vh;
 }
 
 .no {
@@ -180,24 +221,100 @@
 }
 
 .text {
+  min-width: 0;
   white-space: pre;
   padding-right: 1.5rem;
   tab-size: 2;
+  color: var(--syn-fg);
+}
+
+/*
+ * Wrapped lines hang: continuation lines start two columns right of the
+ * line's own indentation (--indent), so they read as a continuation. The
+ * first row starts at --indent through text-indent (the indentation's own
+ * spaces are hidden, see .lead): spaces or a box there would be a wrap
+ * opportunity and could leave the first row empty. Breaks prefer spaces and
+ * the <wbr> offered at member accesses, brackets and commas; splitting a
+ * name is the last resort.
+ */
+.file[data-wrap] .text {
+  --indent: calc(var(--cols, 0) * var(--indent-scale, 1) * 1ch);
+  position: relative;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-left: calc(var(--indent) + 2ch);
+  text-indent: -2ch;
+  padding-right: var(--s-3);
+}
+
+/* the line's own indentation: still in the text (copied code keeps it), not drawn */
+.lead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}
+
+/* ColumnProbe: one invisible line, measured for the columns that fit */
+.file.probe {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  border: 0;
+  content-visibility: visible;
+}
+
+/*
+ * The label column: its own column on every line, so a label never covers
+ * code. Unwrapped, it stays at the right edge while the code scrolls
+ * sideways beneath its rule, like the edge of the window.
+ */
+.part-col {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 var(--s-2) 0 var(--s-3);
+  border-left: var(--rule-w) solid var(--rule);
+  background: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  /* one code line high: a label sits on its line's first row */
+  line-height: calc(0.78rem * 1.65);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hunk-head .part-col {
+  flex: none;
+  width: var(--label-w);
+  margin-left: auto;
+}
+
+.file[data-wrap] .part-col {
+  position: static;
 }
 
 .part-of,
 .part-of-other {
-  position: sticky;
-  right: 0;
-  padding: 0 var(--s-3);
-  font-family: var(--font-sans);
-  font-size: 0.7rem;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  background: linear-gradient(to right, transparent, var(--paper) 0.8rem);
+  vertical-align: top;
 }
 
 .part-of {
   color: var(--mark-ink);
+  text-align: left;
 }
 
 .part-of:hover {
@@ -207,4 +324,56 @@
 .part-of-other {
   color: var(--ink-3);
   font-style: italic;
+}
+
+/*
+ * Narrow screens: every column counts. Line numbers shrink, and a "part of …"
+ * label takes a row of its own under its line instead of a column.
+ */
+@media (max-width: 700px) {
+  .file {
+    --no-w: 2.1rem;
+    /* deep indentation (Kotlin: 12–16 columns) would leave no room for code */
+    --indent-scale: 0.5;
+  }
+
+  .line {
+    grid-template-columns: var(--no-w) var(--no-w) 3px 1rem minmax(0, 1fr);
+  }
+
+  .no {
+    padding-right: 0.4rem;
+  }
+
+  .hunk-head {
+    flex-wrap: wrap;
+    gap: 0 var(--s-2);
+    padding-left: calc(2 * var(--no-w) + 3px + 1rem);
+  }
+
+  .part-col {
+    grid-column: 5;
+    position: static;
+    padding: 0 0 var(--s-1) var(--s-2);
+    border-left: 0;
+    background: none;
+    white-space: normal;
+  }
+
+  .part-col:empty,
+  .hunk-head .part-col {
+    display: none;
+  }
+
+  .part-of,
+  .part-of-other {
+    white-space: normal;
+    text-align: left;
+  }
+
+  .part-of::before,
+  .part-of-other::before {
+    content: "↳ ";
+    color: var(--ink-3);
+  }
 }

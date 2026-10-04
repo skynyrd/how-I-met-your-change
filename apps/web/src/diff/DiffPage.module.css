@@ -15,6 +15,18 @@
   font-size: var(--text-sm);
 }
 
+.back {
+  display: inline-block;
+  margin-bottom: var(--s-5);
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--mark-ink);
+  text-decoration: underline;
+}
+
 .filters {
   display: flex;
   gap: var(--s-4);
@@ -85,6 +97,11 @@
   color: var(--mark-ink);
 }
 
+.group li[data-current] .fname {
+  color: var(--mark-ink);
+  font-weight: 600;
+}
+
 .fdir {
   font-size: 0.7rem;
   color: var(--ink-3);
@@ -114,18 +131,38 @@
 }
 
 .main {
+  position: relative;
   min-width: 0;
 }
 
 .summary {
   display: flex;
-  gap: var(--s-2);
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
   align-items: baseline;
   margin-bottom: var(--s-4);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+}
+
+.counts {
+  margin: 0;
+}
+
+/* a plain toggle, like the filters: underlined in the accent when on */
+.wrap {
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--ink-3);
+  border-bottom: 1px solid transparent;
+}
+
+.wrap[aria-pressed="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--mark);
 }
 
 .add {
@@ -164,13 +201,37 @@
   background: var(--ink-3);
 }
 
+/* only on narrow screens: the list folds away above the diff */
+.list-toggle {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .page {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-4);
     padding: var(--s-4);
   }
   .tree {
     position: static;
     max-height: none;
+  }
+  .list-toggle {
+    display: block;
+    margin-bottom: var(--s-3);
+    color: var(--ink-2);
+  }
+  .tree:not([data-open]) .list,
+  .tree:not([data-open]) .hint {
+    display: none;
+  }
+  .back {
+    margin-bottom: var(--s-3);
+  }
+  .filters {
+    margin-bottom: var(--s-3);
+  }
+  .legend {
+    display: none;
   }
 }

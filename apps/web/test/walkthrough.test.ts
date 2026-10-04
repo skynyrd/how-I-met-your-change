@@ -7,18 +7,23 @@ import {
   buildSteps,
   type DiffBlock,
   displayOrder,
+  FALLBACK_MAX,
+  fallbackNote,
   type Line,
+  short,
   splitRows,
   summaryNotes,
 } from "../src/story/walkthrough";
 
-function load(name: string) {
+// biome-ignore lint/suspicious/noExplicitAny: fixture JSON, adjusted per test
+function load(name: string, adjust: (raw: any) => void = () => {}) {
   const raw = JSON.parse(
     readFileSync(
       join(import.meta.dirname, "../../../packages/fixtures/data", `${name}.json`),
       "utf8",
     ),
   );
+  adjust(raw);
   return new StoryModel(ChangeStory.parse(raw.story), DiffBundle.parse(raw.bundle));
 }
 
@@ -123,6 +128,34 @@ describe("buildSteps", () => {
       }
   });
 
+  it("labels a step with a long title at a word boundary, in at most 40 characters", () => {
+    const long = "Charging at most once, even when Stripe times out and the worker retries";
+    const c3 = buildSteps(
+      load("retry-idempotency", (raw) => {
+        raw.story.concepts.find((c: { id: string }) => c.id === "C3").title = long;
+      }),
+    ).find((s) => s.id === "c-C3")!;
+    expect(c3.title).toBe(long);
+    expect(c3.label).toBe("Charging at most once, even when Stripe…");
+    expect(c3.label.length).toBeLessThanOrEqual(40);
+    // short titles stay whole
+    expect(steps.find((s) => s.id === "c-C1")!.label).toBe("One key per payment attempt");
+  });
+
+  it("explains a block whose change has no summary with the plain facts", () => {
+    // C3 also shows the database client's change, which nothing explains
+    const c3 = buildSteps(
+      load("retry-idempotency", (raw) => {
+        raw.story.concepts.find((c: { id: string }) => c.id === "C3").unitIds.push("U5");
+        delete raw.story.classification.U5;
+      }),
+    ).find((s) => s.id === "c-C3")!;
+    const db = c3.blocks.find((b) => b.path === "src/db/client.ts")!;
+    const note = c3.notes.find((n) => n.blockKey === db.key)!;
+    expect(note.source).toBe("summary");
+    expect(note.text).toMatch(/^Not summarised: \+\d+( −\d+)? lines? in `client\.ts`\.$/);
+  });
+
   it("explains an unannotated block with its change's summary", () => {
     const c2 = steps.find((s) => s.id === "c-C2")!;
     const summaries = c2.notes.filter((n) => n.source === "summary");
@@ -184,6 +217,24 @@ describe("summaryNotes", () => {
     ]);
   });
 
+  it("anchors on the first non-blank changed line, not on a blank one", () => {
+    const b = block("F6.H1", "caaa");
+    b.lines[1]!.text = "";
+    b.lines[2]!.text = "   ";
+    const notes = summaryNotes(
+      model([{ id: "U8", hunk: "F6.H1", lines: ["F6.H1.L2", "F6.H1.L3", "F6.H1.L4"] }]),
+      [b],
+      [],
+    );
+    expect(notes[0]).toMatchObject({ lineId: "F6.H1.L4", side: "new" });
+    // only blank lines added: the first non-blank line removed
+    const c = block("F7.H1", "dda");
+    c.lines[0]!.text = "";
+    c.lines[2]!.text = "";
+    const [only] = summaryNotes(model([{ id: "U9", hunk: "F7.H1", lines: [] }]), [c], []);
+    expect(only).toMatchObject({ lineId: "F7.H1.L2", side: "old" });
+  });
+
   it("anchors a deletion-only block on its first deleted line (before side)", () => {
     const notes = summaryNotes(
       model([{ id: "U2", hunk: "F2.H1", lines: ["F2.H1.L2", "F2.H1.L3"] }]),
@@ -224,6 +275,38 @@ describe("summaryNotes", () => {
     ]);
   });
 
+  it("states the facts for a block whose change has no summary", () => {
+    const b = block("F8.H1", "cadaa");
+    b.path = "services/restaurant-service/src/main/kotlin/LunchMenuService.kt";
+    const m3 = {
+      bundle: { inventory: { units: [{ id: "U10", hunkIds: ["F8.H1"], lineIds: [] }] } },
+      story: { classification: {} },
+    } as unknown as StoryModel;
+    expect(summaryNotes(m3, [b], [])).toEqual([
+      {
+        lineId: "F8.H1.L2",
+        side: "new",
+        text: "Not summarised: +3 −1 lines in `LunchMenuService.kt`.",
+        source: "summary",
+        blockKey: "F8.H1",
+      },
+    ]);
+    // a block covered by no change unit at all gets the same
+    const lone = { ...m3, bundle: { inventory: { units: [] } } } as unknown as StoryModel;
+    expect(summaryNotes(lone, [b], [])[0]!.text).toMatch(/^Not summarised/);
+  });
+
+  it("keeps the fallback within 120 characters, whatever the file is called", () => {
+    const b = block("F9.H1", "a");
+    expect(fallbackNote(b)).toBe("Not summarised: +1 line in `F9.H1.kt`.");
+    b.path = `src/${"VeryLongGeneratedName".repeat(10)}.kt`;
+    const text = fallbackNote(b);
+    expect(text.length).toBeLessThanOrEqual(FALLBACK_MAX);
+    expect(text).toMatch(/^Not summarised: \+1 line in `VeryLong.*…`\.$/);
+    const del = block("F9.H2", "dd");
+    expect(fallbackNote(del)).toBe("Not summarised: −2 lines in `F9.H2.kt`.");
+  });
+
   it("never puts two notes on one line: changes anchored on the same line share it", () => {
     const notes = summaryNotes(
       model([
@@ -236,5 +319,24 @@ describe("summaryNotes", () => {
     expect(notes.map((n) => [n.lineId, n.text])).toEqual([
       ["F5.H1.L2", "What U6 does\n\nWhat U7 does"],
     ]);
+  });
+});
+
+describe("short", () => {
+  it("cuts at a word boundary, at most 40 characters, the ellipsis included", () => {
+    expect(short("Remembering keys in the database")).toBe("Remembering keys in the database");
+    const cut = short("Remembering every idempotency key in the payments database table");
+    expect(cut).toBe("Remembering every idempotency key in…");
+    expect(cut.length).toBeLessThanOrEqual(40);
+    // no dangling punctuation before the ellipsis
+    expect(short("Charging at most once, even when retried, twice over")).toBe(
+      "Charging at most once, even when…",
+    );
+    // a word ending right at the limit is kept whole
+    expect(short("abcdefghi abcdefghi abcdefghi abcdefgh xyz")).toBe(
+      "abcdefghi abcdefghi abcdefghi abcdefgh…",
+    );
+    // one word longer than the limit is cut inside it
+    expect(short("x".repeat(60))).toBe(`${"x".repeat(39)}…`);
   });
 });
