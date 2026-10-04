@@ -5,6 +5,8 @@
  * every theme keeps WCAG AA (4.5:1) on its backgrounds, diff tints included.
  */
 
+import { HOUSE_FONTS } from "@himyc/schema";
+
 type Hex = string;
 type Rgba = [number, number, number, number];
 
@@ -60,7 +62,7 @@ export const THEMES: ThemeDef[] = [
     name: "Paper",
     credit: "The house theme (day)",
     dark: false,
-    fonts: fonts("Newsreader Variable", "Instrument Sans Variable", "JetBrains Mono Variable"),
+    fonts: fonts(HOUSE_FONTS.serif, HOUSE_FONTS.sans, HOUSE_FONTS.mono),
     colors: {
       paper: "#f6f2ea",
       paper2: "#efe9de",
@@ -92,7 +94,7 @@ export const THEMES: ThemeDef[] = [
     name: "Ink",
     credit: "The house theme (night)",
     dark: true,
-    fonts: fonts("Newsreader Variable", "Instrument Sans Variable", "JetBrains Mono Variable"),
+    fonts: fonts(HOUSE_FONTS.serif, HOUSE_FONTS.sans, HOUSE_FONTS.mono),
     colors: {
       paper: "#15140f",
       paper2: "#1d1c16",
@@ -599,6 +601,8 @@ export function themeVars(t: ThemeDef): Record<string, string> {
   const [mr, mg, mb] = rgb(c.mark);
   const onMark = contrast("#ffffff", c.mark) >= contrast(c.paper, c.mark) ? "#ffffff" : c.paper;
   const rgba = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a})`;
+  // non-text marks (WCAG 1.4.11): 3:1 on what they sit on
+  const markUi = ensureContrast(c.mark, bg.code, t.dark, 3);
   const vars: Record<string, string> = {
     "--font-serif": t.fonts.serif,
     "--font-sans": t.fonts.sans,
@@ -619,7 +623,11 @@ export function themeVars(t: ThemeDef): Record<string, string> {
     "--diff-add-ink": text(c.addInk),
     "--diff-del": rgba(c.del),
     "--diff-del-ink": text(c.delInk),
-    "--focus": c.mark,
+    // the focus ring: the accent, nudged to 3:1 on the page's backgrounds
+    "--focus": ensureContrast(c.mark, bg.plain, t.dark, 3),
+    // markers drawn on code (note numbers, the active line's edge): 3:1 on every code row
+    "--mark-ui": markUi,
+    "--on-mark-ui": readableOn(markUi),
     "--syn-bold": String(t.keywordWeight ?? 400),
   };
   for (const [k, v] of Object.entries(t.syntax)) vars[`--syn-${k}`] = code(v);
@@ -633,6 +641,31 @@ export function themeVars(t: ThemeDef): Record<string, string> {
         ? "#000000"
         : "#ffffff";
   }
+
+  // text on a marker: the paper when it reads (4.5:1), else black or white
+  function readableOn(bgc: Hex) {
+    if (contrast(c.paper, bgc) >= 4.5) return c.paper;
+    return contrast("#000000", bgc) > contrast("#ffffff", bgc) ? "#000000" : "#ffffff";
+  }
+}
+
+/** A theme's three font families, by first name ("Newsreader Variable", …). */
+export function themeFamilies(t: ThemeDef): string[] {
+  return [t.fonts.serif, t.fonts.sans, t.fonts.mono].map(
+    (stack) => /^"([^"]+)"/.exec(stack)?.[1] ?? stack,
+  );
+}
+
+/**
+ * The themes an offline page can show as designed: those set in the same
+ * three fonts as the theme it was exported in (only its fonts are inside the
+ * file), plus "system" (Auto) when both Paper and Ink are among them.
+ */
+export function themesWithFontsOf(id: string): string[] {
+  const of = THEMES.find((t) => t.id === id) ?? THEMES[0]!;
+  const key = themeFamilies(of).join("|");
+  const ids = THEMES.filter((t) => themeFamilies(t).join("|") === key).map((t) => t.id);
+  return ids.includes("light") && ids.includes("dark") ? ["system", ...ids] : ids;
 }
 
 const block = (sel: string, t: ThemeDef) =>
