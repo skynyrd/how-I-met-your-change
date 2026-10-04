@@ -1,4 +1,6 @@
 import {
+  type Answer,
+  AnswerEvent,
   type ApiError,
   ChangeStory,
   type CommitSummary,
@@ -9,6 +11,7 @@ import {
   JobEvent,
   type LibraryItem,
   type ModelOption,
+  type QuestionRequest,
   type RepoSummary,
 } from "@himyc/schema";
 
@@ -176,15 +179,45 @@ export class ApiDataSource implements DataSource {
    * Follows a job's server-sent events. Uses fetch (not EventSource) so the
    * token travels in a header, never in a URL.
    */
-  async follow(jobId: string, onEvent: (e: JobEvent) => void, signal: AbortSignal): Promise<void> {
-    const res = await fetch(`${this.base}/api/jobs/${jobId}/events`, {
+  follow(jobId: string, onEvent: (e: JobEvent) => void, signal: AbortSignal): Promise<void> {
+    return this.sse(`/api/jobs/${jobId}/events`, JobEvent, onEvent, signal);
+  }
+
+  async ask(
+    storyId: string,
+    req: QuestionRequest,
+  ): Promise<{ answerId: string; threadId: string }> {
+    const res = await this.request(`/api/stories/${encodeURIComponent(storyId)}/questions`, {
+      method: "POST",
+      body: JSON.stringify(req),
+    });
+    return (await res.json()) as { answerId: string; threadId: string };
+  }
+
+  async answers(storyId: string): Promise<Answer[]> {
+    return (await (
+      await this.request(`/api/stories/${encodeURIComponent(storyId)}/questions`)
+    ).json()) as Answer[];
+  }
+
+  followAnswer(answerId: string, onEvent: (e: AnswerEvent) => void, signal: AbortSignal) {
+    return this.sse(`/api/answers/${answerId}/events`, AnswerEvent, onEvent, signal);
+  }
+
+  private async sse<T>(
+    path: string,
+    schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } },
+    onEvent: (e: T) => void,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const res = await fetch(`${this.base}${path}`, {
       headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
       signal,
     });
     if (!res.ok || !res.body)
       throw new ApiRequestError(res.status, {
         code: "HTTP",
-        message: "The job could not be followed.",
+        message: "The stream could not be followed.",
       });
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buf = "";
@@ -202,7 +235,7 @@ export class ApiDataSource implements DataSource {
           .join("\n");
         buf = buf.slice(i + 2);
         if (data) {
-          const parsed = JobEvent.safeParse(JSON.parse(data));
+          const parsed = schema.safeParse(JSON.parse(data));
           if (parsed.success) onEvent(parsed.data);
         }
         i = buf.indexOf("\n\n");

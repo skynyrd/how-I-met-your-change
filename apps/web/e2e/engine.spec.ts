@@ -67,6 +67,20 @@ test("tell a story from the browser: consent, progress, then the story", async (
 
   await page.reload(); // the token survives a reload of this tab
   await expect(page.locator("main[data-kind='other']")).toBeVisible();
+
+  // ask about a step, with a chosen model; the answer streams in under the step
+  await page.getByRole("navigation", { name: "Steps" }).getByRole("button").nth(2).click();
+  await page.getByRole("button", { name: "Ask about this note →" }).click();
+  await page.getByLabel("Model for answers").selectOption("claude-haiku-4-5-20251001");
+  await page.getByLabel(/Your question about note 1/).fill("Why read A from the environment?");
+  await page.getByRole("button", { name: "Ask ↵" }).click();
+  const thread = page.getByRole("list", { name: "Questions and answers" });
+  await expect(thread).toContainText("Fake answer to “Why read A from the environment?”");
+  await expect(thread).toContainText("claude-haiku-4-5-20251001");
+  await page.reload(); // answers are kept with the story
+  await expect(page.getByRole("list", { name: "Questions and answers" })).toContainText(
+    "Fake answer",
+  );
   await page.getByRole("link", { name: "Diff" }).click();
   await expect(page.getByRole("navigation", { name: "Changed files" })).toContainText("a.ts");
 

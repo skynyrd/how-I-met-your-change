@@ -17,6 +17,7 @@ export function SplitDiff({
   onSelect,
   onOpenDiff,
   focusToken,
+  onAsk,
 }: {
   block: DiffBlock;
   notes: Note[];
@@ -24,6 +25,8 @@ export function SplitDiff({
   total: number;
   /** Changes when the reader moves to another note: bring it into view. */
   focusToken: number;
+  /** Ask a question about this note (only when questions are available). */
+  onAsk?: (note: Note) => void;
   onSelect: (n: number | null) => void;
   onOpenDiff?: () => void;
 }) {
@@ -122,6 +125,11 @@ export function SplitDiff({
                         </button>
                       </p>
                       <RichText text={note.text} className={styles.tipText} />
+                      {onAsk ? (
+                        <button type="button" className={styles.tipAsk} onClick={() => onAsk(note)}>
+                          Ask about this note →
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}

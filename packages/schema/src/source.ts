@@ -103,7 +103,7 @@ export function describeSource(ref: SourceRef, opts: { short?: boolean } = {}): 
     case "github-compare":
       return `${ref.owner}/${ref.repo} ${ref.base}...${ref.head}`;
     case "local-commit":
-      return `${repo(ref.repoPath)}@${ref.rev}`;
+      return `${repo(ref.repoPath)}@${/^[0-9a-f]{40}$/.test(ref.rev) ? ref.rev.slice(0, 7) : ref.rev}`;
     case "local-range":
       return `${repo(ref.repoPath)} ${ref.base}${ref.mergeBase ? "..." : ".."}${ref.head}`;
   }

@@ -1,8 +1,10 @@
 // HTTP API (Epic 02 routes). Bound to 127.0.0.1; every /api call needs the launch token.
 import {
+  type AnswerEvent,
   CreateStoryRequest,
   type JobEvent,
   type LibraryItem,
+  QuestionRequest,
   type StoryPending,
 } from "@himyc/schema";
 import { Hono } from "hono";
@@ -12,6 +14,7 @@ import { listDir, repoLog, repoSummary } from "./browse";
 import { doctor } from "./doctor";
 import type { Engine } from "./engine";
 import { type JobRunner, toApiError } from "./jobs";
+import { QuestionRunner } from "./questions";
 import { guard, securityHeaders } from "./security";
 import { serveWeb } from "./static";
 
@@ -36,6 +39,7 @@ const error = (code: string, message: string, hint?: string) => ({
 
 export function createApp(opts: AppOptions) {
   const { engine, jobs } = opts;
+  const questions = new QuestionRunner(engine);
   const app = new Hono();
   app.use("*", securityHeaders);
   app.use(
@@ -97,6 +101,56 @@ export function createApp(opts: AppOptions) {
     if (!body.success) return c.json(error("INPUT_INVALID", "Expected {input: string}"), 400);
     const job = jobs.start(body.data);
     return c.json({ jobId: job.id }, 202);
+  });
+
+  // contextual questions (Epic 12)
+  app.get("/api/stories/:id/questions", (c) => {
+    const id = c.req.param("id");
+    if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
+    return c.json(engine.store.answers(id));
+  });
+
+  app.post("/api/stories/:id/questions", async (c) => {
+    const id = c.req.param("id");
+    if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
+    const body = QuestionRequest.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(error("INPUT_INVALID", "Expected {question: string}"), 400);
+    return c.json(questions.ask(id, body.data), 202);
+  });
+
+  app.get("/api/answers/:id/events", (c) => {
+    const id = c.req.param("id");
+    if (!JOB_ID.test(id) || !questions.get(id))
+      return c.json(error("NOT_FOUND", "No such answer"), 404);
+    return streamSSE(c, async (stream) => {
+      const queue: AnswerEvent[] = [];
+      let wake: (() => void) | null = null;
+      const unsubscribe = questions.subscribe(id, (e) => {
+        queue.push(e);
+        wake?.();
+      });
+      stream.onAbort(() => {
+        unsubscribe?.();
+        wake?.();
+      });
+      try {
+        while (!stream.aborted) {
+          while (queue.length) {
+            const e = queue.shift()!;
+            await stream.writeSSE({ event: e.type, data: JSON.stringify(e) });
+            if (e.type === "done" || e.type === "error") return;
+          }
+          await new Promise<void>((r) => {
+            wake = r;
+            setTimeout(r, 15_000);
+          });
+          wake = null;
+          if (!queue.length && !stream.aborted) await stream.write(": keep-alive\n\n");
+        }
+      } finally {
+        unsubscribe?.();
+      }
+    });
   });
 
   app.get("/api/jobs", (c) => c.json(jobs.list()));

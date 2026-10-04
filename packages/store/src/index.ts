@@ -116,6 +116,16 @@ export class Store {
       .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
   }
 
+  /** Questions and answers about a story (Epic 12), oldest first. */
+  answers<T = unknown>(storyId: string): T[] {
+    return readJson<T[]>(join(this.storyDir(storyId), "questions.json")) ?? [];
+  }
+
+  saveAnswer(storyId: string, answer: { id: string }) {
+    const all = this.answers<{ id: string }>(storyId).filter((a) => a.id !== answer.id);
+    writeJson(join(this.storyDir(storyId), "questions.json"), [...all, answer]);
+  }
+
   deleteStory(id: string) {
     rmSync(join(this.root, "stories", id), { recursive: true, force: true });
   }

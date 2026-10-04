@@ -17,5 +17,13 @@ export {
 } from "./pipeline";
 export { countKey, lastString, type ProgressEvent, ProgressTracker } from "./progress";
 export * as prompts from "./prompts";
+export {
+  type AskOptions,
+  type AskResult,
+  answerQuestion,
+  QUESTION_SYSTEM,
+  type QuestionFocus,
+  questionContext,
+} from "./questions";
 export { ContextRegistry, type RepoReader, repoTools } from "./repo-tools";
 export * from "./schemas";

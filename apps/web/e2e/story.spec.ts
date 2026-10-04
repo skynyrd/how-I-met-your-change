@@ -158,3 +158,10 @@ test("home lists the reference stories", async ({ page }) => {
   await page.getByRole("link", { name: /rounds up/ }).click();
   await expect(page).toHaveURL(/\/fixture\/pagination-fix$/);
 });
+
+test("reference stories explain where questions come from", async ({ page }) => {
+  await page.goto(`${STORY}#c-C1`);
+  await expect(page.getByRole("region", { name: "Ask about this step" })).toContainText(
+    "Questions are answered by your Claude Code",
+  );
+});

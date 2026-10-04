@@ -24,6 +24,7 @@ import {
   EngineError,
   type ModelChoice,
   type ModelOption,
+  type ModelSetting,
   type SourceRef,
 } from "@himyc/schema";
 import {
@@ -92,7 +93,7 @@ export class Engine {
       ...(raw.repoContext.gitattributes ? { gitattributes: raw.repoContext.gitattributes } : {}),
       readHead: (path, side) => raw.files.read(path, side),
     });
-    const repoKey = "repoPath" in ref ? ref.repoPath : `${ref.host}/${ref.owner}/${ref.repo}`;
+    const repoKey = this.repoKeyOf(ref);
     if ("repoPath" in ref) this.store.addRecentRepo(ref.repoPath);
     return { ref, raw, inventory, repoKey };
   }
@@ -133,6 +134,20 @@ export class Engine {
       roles,
       ...(Object.keys(effort).length ? { effort } : {}),
     };
+  }
+
+  /** Profile for answering questions: the chosen model (default sonnet) and effort. */
+  questionProfile(setting?: ModelSetting): Profile {
+    const base = this.profile();
+    return {
+      ...base,
+      roles: { ...base.roles, ...(setting?.model ? { questions: setting.model } : {}) },
+      ...(setting?.effort ? { effort: { questions: setting.effort } } : {}),
+    };
+  }
+
+  repoKeyOf(ref: SourceRef): string {
+    return "repoPath" in ref ? ref.repoPath : `${ref.host}/${ref.owner}/${ref.repo}`;
   }
 
   storyId(p: PreparedChange, choice?: ModelChoice): string {

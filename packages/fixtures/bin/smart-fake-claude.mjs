@@ -109,6 +109,35 @@ const dia = (cid) => ({
   edges: [{ from: "a", to: "b", label: "", status: "unchanged", style: "sync" }],
 });
 
+// questions (no --json-schema): a plain-text answer, streamed, after one read
+if (!flag("--json-schema")) {
+  const question = /<question>\n?([\s\S]*?)\n?<\/question>/.exec(prompt)?.[1]?.trim() ?? "?";
+  if (servers.length && units[0]) {
+    const [, s] = servers[0];
+    await rpc(s.url, "tools/call", {
+      name: "read_file",
+      arguments: { path: units[0].path, side: "head", startLine: 1, endLine: 3 },
+    });
+  }
+  const text = `Fake answer to “${question}”. The change is in \`${units[0]?.path ?? "the code"}\`.`;
+  const ev = (event) => out({ type: "stream_event", event });
+  await sleep(delay / 2); // "thinking"
+  ev({ type: "content_block_start", index: 0, content_block: { type: "text" } });
+  for (const chunk of text.match(/.{1,12}/g) ?? []) {
+    ev({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: chunk } });
+    await sleep(delay / 20);
+  }
+  out({
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    result: text,
+    duration_ms: 5,
+    usage: { input_tokens: 10, output_tokens: 5 },
+  });
+  process.exit(0);
+}
+
 let value;
 const task = /^TASK: (\w+)/m.exec(prompt)?.[1];
 if (task === "triage") {

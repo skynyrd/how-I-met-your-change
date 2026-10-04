@@ -122,7 +122,7 @@ function StoryRoute({
     <>
       <TopBar source={describeSource(model.story.source, { short: true })} basePath={basePath} />
       {view === "story" ? (
-        <StoryStepper model={model} basePath={basePath} />
+        <StoryStepper model={model} basePath={basePath} storyId={prefix === "/s" ? id : null} />
       ) : (
         <DiffPage model={model} basePath={basePath} />
       )}

@@ -261,6 +261,60 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
     }
   });
 
+  it("answers a question about a step, streamed, and keeps it", async () => {
+    const [story] = (await (await call("/api/stories")).json()) as { id: string }[];
+    const asked = await call(`/api/stories/${story!.id}/questions`, {
+      method: "POST",
+      body: JSON.stringify({
+        question: "Why read A from the environment?",
+        stepId: "c-C1",
+        note: { n: 1, text: "Reads A" },
+        model: { model: "sonnet", effort: "low" },
+      }),
+    });
+    expect(asked.status).toBe(202);
+    const { answerId, threadId } = (await asked.json()) as { answerId: string; threadId: string };
+    expect(threadId).toBe("step:c-C1");
+    const res = await fetch(`${server.origin}/api/answers/${answerId}/events`, {
+      headers: { authorization: `Bearer ${server.token}` },
+    });
+    const body = await res.text();
+    const events = body
+      .split("\n")
+      .filter((l) => l.startsWith("data:"))
+      .map((l) => JSON.parse(l.slice(5)) as { type: string; answer?: Record<string, unknown> });
+    expect(events.some((e) => e.type === "delta")).toBe(true);
+    const done = events.at(-1)!;
+    expect(done.type).toBe("done");
+    expect(done.answer).toMatchObject({
+      question: "Why read A from the environment?",
+      model: "sonnet",
+      effort: "low",
+      stepId: "c-C1",
+    });
+    expect(String(done.answer!.answer)).toContain("Fake answer");
+    expect(done.answer!.filesRead).toEqual(["src/a.ts"]); // it could read the repository
+    const saved = (await (await call(`/api/stories/${story!.id}/questions`)).json()) as unknown[];
+    expect(saved).toHaveLength(1);
+  });
+
+  it("rejects malformed questions", async () => {
+    const [story] = (await (await call("/api/stories")).json()) as { id: string }[];
+    const r = await call(`/api/stories/${story!.id}/questions`, {
+      method: "POST",
+      body: JSON.stringify({ question: "" }),
+    });
+    expect(r.status).toBe(400);
+    expect(
+      (
+        await call("/api/stories/0123456789abcdef/questions", {
+          method: "POST",
+          body: JSON.stringify({ question: "x" }),
+        })
+      ).status,
+    ).toBe(404);
+  });
+
   it("notices when Claude Code goes quiet", async () => {
     const runner = new ClaudeCodeRunner({ command: [SMART_FAKE_CLAUDE], silenceMs: 300 });
     process.env.HIMYC_FAKE_DELAY_MS = "1600";

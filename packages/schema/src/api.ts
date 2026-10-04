@@ -21,7 +21,7 @@ export type EgressPreview = z.infer<typeof EgressPreview>;
 export const EffortLevel = z.enum(["low", "medium", "high", "xhigh", "max"]);
 export type EffortLevel = z.infer<typeof EffortLevel>;
 
-const ModelSetting = z.object({
+export const ModelSetting = z.object({
   /** A Claude Code model alias (`opus`) or full name (`claude-opus-5-5`). */
   model: z
     .string()
@@ -30,6 +30,8 @@ const ModelSetting = z.object({
     .optional(),
   effort: EffortLevel.optional(),
 });
+
+export type ModelSetting = z.infer<typeof ModelSetting>;
 
 /** Model + effort for the two groups of stages; unset fields keep the defaults. */
 export const ModelChoice = z.object({
@@ -204,3 +206,44 @@ export const CommitSummary = z.object({
   parents: z.number().int(),
 });
 export type CommitSummary = z.infer<typeof CommitSummary>;
+
+// ── contextual questions (Epic 12) ──────────────────────────────
+
+export const QuestionRequest = z.object({
+  question: z.string().trim().min(1).max(2000),
+  /** The step the reader is on ("problem", "c-C2", …). */
+  stepId: z.string().max(40).optional(),
+  /** The walkthrough note the question is about. */
+  note: z.object({ n: z.number().int().positive(), text: z.string().max(4000) }).optional(),
+  /** Answers in the same thread see the earlier questions. */
+  threadId: z.string().max(80).optional(),
+  model: ModelSetting.optional(),
+});
+export type QuestionRequest = z.infer<typeof QuestionRequest>;
+
+export const Answer = z.object({
+  id: z.string(),
+  storyId: z.string(),
+  threadId: z.string(),
+  stepId: z.string().optional(),
+  note: z.object({ n: z.number(), text: z.string() }).optional(),
+  question: z.string(),
+  answer: z.string(),
+  model: z.string(),
+  effort: z.string().optional(),
+  createdAt: z.string(),
+  durationMs: z.number().optional(),
+  filesRead: z.array(z.string()),
+  status: z.enum(["done", "error"]),
+  error: ApiError.optional(),
+});
+export type Answer = z.infer<typeof Answer>;
+
+export const AnswerEvent = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("delta"), text: z.string() }),
+  z.object({ type: z.literal("activity"), summary: z.string() }),
+  z.object({ type: z.literal("tool"), summary: z.string() }),
+  z.object({ type: z.literal("done"), answer: Answer }),
+  z.object({ type: z.literal("error"), error: ApiError }),
+]);
+export type AnswerEvent = z.infer<typeof AnswerEvent>;

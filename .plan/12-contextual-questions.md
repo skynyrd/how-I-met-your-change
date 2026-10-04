@@ -129,6 +129,10 @@ simplest robust path is preferred.
   shouldn't refuse benign tangents ("what's an idempotency key in
   general?"). Answer briefly with `scope: general-knowledge`.
 
+## Implementation status (2026-10-04)
+
+Shipped: ask box under every step and "Ask about this note" in every tooltip; model + effort per question (remembered per browser); streamed answers (SSE) rendered from a safe Markdown subset; per-step threads persisted with the story; suggested questions from the present stage; RepoTools for answers when the repository is reachable. Not yet: structured answers with code refs and evidence levels, answer refs that focus the code, a global `?`/`/` shortcut, question counts on the stepper.
+
 ## TODO
 
 - [ ] `packages/qa`: `StoryAnalyst.answerQuestion(story, anchor, question,

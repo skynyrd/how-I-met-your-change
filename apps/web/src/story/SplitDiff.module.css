@@ -280,6 +280,16 @@
   color: var(--ink-2);
 }
 
+.tip-ask {
+  margin-top: var(--s-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--mark-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--mark);
+  text-underline-offset: 0.3em;
+}
+
 .tip-text p + p {
   margin-top: 0.5em;
 }

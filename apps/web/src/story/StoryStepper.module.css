@@ -362,3 +362,9 @@
     display: none;
   }
 }
+
+.ask-other {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 var(--s-6);
+}

@@ -2,13 +2,15 @@ import { describeSource, richTextToPlain } from "@himyc/schema";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { StoryModel } from "../data/model";
+import { api } from "../data/source";
 import { Diagram, Morph } from "../diagram/Diagram";
 import { RichText } from "../richtext/RichText";
+import { AskBox, type AskBoxHandle } from "./AskBox";
 import { StoryContext } from "./context";
 import { EVIDENCE, fmtDate, OtherChanges, PERSPECTIVE, Provenance, SevenAnswers } from "./parts";
 import { SplitDiff } from "./SplitDiff";
 import styles from "./StoryStepper.module.css";
-import { buildSteps, type Step } from "./walkthrough";
+import { buildSteps, type Note, type Step } from "./walkthrough";
 
 /**
  * The story as a horizontal stepper (owner's direction, 2026-10-04): one step
@@ -16,7 +18,16 @@ import { buildSteps, type Step } from "./walkthrough";
  * walkthrough of notes on the after side. Next/previous walk the notes first,
  * then the steps.
  */
-export function StoryStepper({ model, basePath }: { model: StoryModel; basePath: string }) {
+export function StoryStepper({
+  model,
+  basePath,
+  storyId = null,
+}: {
+  model: StoryModel;
+  basePath: string;
+  /** Set for stories served by the local engine: questions can be asked. */
+  storyId?: string | null;
+}) {
   const navigate = useNavigate();
   const steps = useMemo(() => buildSteps(model), [model]);
   const initial = Math.max(
@@ -135,6 +146,7 @@ export function StoryStepper({ model, basePath }: { model: StoryModel; basePath:
 
       <main className={styles.step} data-step={step.id} data-kind={step.kind} key={step.id}>
         <StepBody
+          storyId={storyId}
           step={step}
           note={note}
           setNote={setNote}
@@ -215,6 +227,7 @@ function Header({ model }: { model: StoryModel }) {
 }
 
 function StepBody({
+  storyId,
   step,
   note,
   setNote,
@@ -222,6 +235,7 @@ function StepBody({
   model,
   basePath,
 }: {
+  storyId: string | null;
   step: Step;
   note: number | null;
   setNote: (n: number | null) => void;
@@ -232,12 +246,32 @@ function StepBody({
   const navigate = useNavigate();
   const s = model.story;
   const [morph, setMorph] = useState<"before" | "after">("before");
+  const [askNote, setAskNote] = useState<{ n: number; text: string } | null>(null);
+  const askRef = useRef<AskBoxHandle>(null);
+  const live = !!storyId && api.connected;
+  const askAbout = (n: Note) => {
+    setAskNote({ n: n.n, text: n.text });
+    askRef.current?.focus();
+  };
   const c = step.concept;
+  const ask = (
+    <AskBox
+      ref={askRef}
+      api={api}
+      storyId={storyId}
+      stepId={step.id}
+      stepLabel={step.label}
+      note={askNote}
+      onClearNote={() => setAskNote(null)}
+      suggestions={c?.suggestedQuestions ?? []}
+    />
+  );
 
   if (step.kind === "other")
     return (
       <div className={styles.full}>
         <OtherChanges model={model} />
+        <div className={styles.askOther}>{ask}</div>
       </div>
     );
 
@@ -329,6 +363,7 @@ function StepBody({
           total={step.notes.length}
           onSelect={setNote}
           focusToken={focusToken}
+          {...(live ? { onAsk: askAbout } : {})}
           onOpenDiff={() => navigate(`${basePath}/diff#file-${b.fileId}`)}
         />
       ))}
@@ -336,10 +371,13 @@ function StepBody({
   );
 
   return (
-    <div className={styles.layout} data-has-code={step.blocks.length > 0 || undefined}>
-      {text}
-      {visual}
-    </div>
+    <>
+      <div className={styles.layout} data-has-code={step.blocks.length > 0 || undefined}>
+        {text}
+        {visual}
+      </div>
+      {ask}
+    </>
   );
 }
 
