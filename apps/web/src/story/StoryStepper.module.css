@@ -77,6 +77,14 @@
   text-wrap: balance;
 }
 
+/* in the two-pane layout the panes get the height: a smaller headline that may run wider */
+@media (min-width: 1100px) and (min-height: 560px) {
+  .headline {
+    max-width: 96ch;
+    font-size: clamp(1.25rem, 0.8rem + 0.75vw, 1.65rem);
+  }
+}
+
 .notice {
   display: flex;
   flex-wrap: wrap;
@@ -169,13 +177,15 @@
   background: color-mix(in srgb, var(--ink-3) 60%, var(--rule));
 }
 
+/* the button reaches a little left of its step, so a focus ring clears the number */
 .stepper button {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--s-2);
   align-items: baseline;
-  width: 100%;
-  padding: 0.7rem var(--s-4) 0.6rem 0;
+  width: calc(100% + var(--s-2));
+  margin-left: calc(-1 * var(--s-2));
+  padding: 0.7rem var(--s-4) 0.6rem var(--s-2);
   text-align: left;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
@@ -186,7 +196,7 @@
   outline-offset: -2px;
 }
 
-.stepper li[data-state="current"] button {
+.stepper :where(li[data-state="current"]) button {
   color: var(--ink);
   font-weight: 500;
 }
@@ -255,17 +265,18 @@
     flex: 1 1 auto;
     min-height: 0;
   }
+  /* a width remembered on another screen still respects the limits (Divider.tsx) */
   .panes {
     height: 100%;
     padding: 0;
     gap: 0;
     grid-template-columns:
-      var(--explain-w, clamp(20rem, 27vw, 32rem))
+      clamp(17rem, var(--explain-w, clamp(20rem, 27vw, 32rem)), 62%)
       0.75rem minmax(0, 1fr);
   }
   .panes:not([data-has-code]) {
     grid-template-columns:
-      var(--explain-w, clamp(22rem, 32vw, 36rem))
+      clamp(17rem, var(--explain-w, clamp(22rem, 32vw, 36rem)), 62%)
       0.75rem minmax(0, 1fr);
   }
   .text-pane,
@@ -350,12 +361,16 @@
   outline: none;
 }
 
+/* a big step: the divider moves alone while dragged, the panes follow on release */
+.divider[data-dragging="guide"] {
+  z-index: 6;
+}
+
 .pane-head {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--s-1) var(--s-4);
+  gap: var(--s-4);
   padding: var(--s-2) 0;
   background: var(--paper);
   font-family: var(--font-sans);
@@ -364,13 +379,17 @@
 }
 
 .pane-count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .view-switch {
   display: inline-flex;
+  flex: none;
   gap: var(--s-3);
-  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -496,7 +515,7 @@
   color: var(--ink);
 }
 
-.note-list li[data-active] button {
+.note-list :where(li[data-active]) button {
   color: var(--ink);
 }
 
@@ -505,12 +524,12 @@
   background: var(--paper-2);
 }
 
-.note-list li[data-active] .note-file,
-.note-list li[data-active] button {
+.note-list :where(li[data-active]) .note-file,
+.note-list :where(li[data-active]) button {
   padding-left: var(--s-2);
 }
 
-.note-list li[data-active] button {
+.note-list :where(li[data-active]) button {
   grid-template-columns: calc(1.6rem - var(--s-2)) minmax(0, 1fr);
 }
 

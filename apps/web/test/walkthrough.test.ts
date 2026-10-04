@@ -44,6 +44,21 @@ describe("splitRows", () => {
   });
 });
 
+describe("displayOrder", () => {
+  it("reads a shared row left to right: the removed line before the one replacing it", () => {
+    const rows = splitRows([
+      line("F1.H1.L1", "context"),
+      line("F1.H1.L2", "del"),
+      line("F1.H1.L3", "add"),
+    ]);
+    const b = { key: "F1.H1", rows } as unknown as DiffBlock;
+    const at = displayOrder([b]);
+    const pos = (id: string) => at.get(id)!.pos;
+    expect(pos("F1.H1.L1")).toBeLessThan(pos("F1.H1.L2"));
+    expect(pos("F1.H1.L2")).toBeLessThan(pos("F1.H1.L3"));
+  });
+});
+
 describe("buildSteps", () => {
   const m: StoryModel = load("retry-idempotency");
   const steps = buildSteps(m);
@@ -206,6 +221,20 @@ describe("summaryNotes", () => {
     expect(notes.map((n) => [n.lineId, n.text])).toEqual([
       ["F4.H1.L1", "What U4 does"],
       ["F4.H1.L3", "What U5 does"],
+    ]);
+  });
+
+  it("never puts two notes on one line: changes anchored on the same line share it", () => {
+    const notes = summaryNotes(
+      model([
+        { id: "U6", hunk: "F5.H1", lines: [] },
+        { id: "U7", hunk: "F5.H1", lines: [] },
+      ]),
+      [block("F5.H1", "da")],
+      [],
+    );
+    expect(notes.map((n) => [n.lineId, n.text])).toEqual([
+      ["F5.H1.L2", "What U6 does\n\nWhat U7 does"],
     ]);
   });
 });

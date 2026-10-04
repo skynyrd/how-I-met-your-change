@@ -12,7 +12,7 @@ import { StoryContext } from "./context";
 import { Divider } from "./Divider";
 import { EVIDENCE, fmtDate, OtherChanges, PERSPECTIVE, Provenance, SevenAnswers } from "./parts";
 import { usePref } from "./prefs";
-import { type DiffView, SplitDiff } from "./SplitDiff";
+import { type DiffView, reveal, SplitDiff } from "./SplitDiff";
 import styles from "./StoryStepper.module.css";
 import { buildSteps, type DiffBlock, type Note, type Step } from "./walkthrough";
 
@@ -338,13 +338,23 @@ function StepBody({
   const listRef = useRef<HTMLOListElement>(null);
   const [split, setSplit] = usePref("himyc-explain-width", parseFraction);
   const [viewPref, setViewPref] = usePref<DiffView>("himyc-diff-view", parseView);
-  const codeWidth = useWidth(codeRef);
-  const view: DiffView = viewPref ?? (codeWidth >= SPLIT_MIN_PX ? "split" : "unified");
+  const roomy = useWiderThan(codeRef, SPLIT_MIN_PX, () => codePaneGuess(wide, split));
+  const view: DiffView = viewPref ?? (roomy ? "split" : "unified");
   const live = !!storyId && api.connected;
-  const askAbout = (n: Note) => {
+  // stable, so the (memoized) blocks a move does not touch skip re-rendering
+  const askAbout = useCallback((n: Note) => {
     setAskNote({ n: n.n, text: n.text });
     askRef.current?.focus();
-  };
+  }, []);
+  const openDiff = useCallback(
+    (fileId: string) => navigate(`${basePath}/diff#file-${fileId}`),
+    [navigate, basePath],
+  );
+  const notesOf = useMemo(() => {
+    const m = new Map<string, Note[]>();
+    for (const n of step.notes) m.set(n.blockKey, [...(m.get(n.blockKey) ?? []), n]);
+    return m;
+  }, [step]);
   const c = step.concept;
 
   // the note list follows the walkthrough (inside its own pane only)
@@ -355,6 +365,25 @@ function StepBody({
       ?.querySelector("[data-active]")
       ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [focusToken]);
+
+  const diagrams = [
+    ...(step.kind === "problem" ? (s.problem?.body ?? []) : []),
+    ...(step.kind === "solution" ? (s.solution?.body ?? []) : []),
+    ...(c?.body ?? []),
+  ].flatMap((b) => (b.type === "diagram" ? [b.diagram] : []));
+  const hasMorph = step.kind === "solution" && !!s.solution?.beforeAfter;
+  const hasSynthesis = step.kind === "synthesis" && !!s.synthesis;
+  const figuresFirst = hasMorph || hasSynthesis || diagrams.length > 0;
+
+  // entering a code step with a note open: its line is in view in the code
+  // pane (a figure above the code is seen first; the explanation starts at
+  // its top; a narrow page is not moved)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the step opens
+  useEffect(() => {
+    if (!wide || figuresFirst) return;
+    const el = codeRef.current?.querySelector<HTMLElement>("[data-active-line]");
+    if (el) reveal(el, { ifNeeded: true, smooth: false });
+  }, []);
 
   const ask = (
     <AskBox
@@ -433,13 +462,6 @@ function StepBody({
     </>
   );
 
-  const diagrams = [
-    ...(step.kind === "problem" ? (s.problem?.body ?? []) : []),
-    ...(step.kind === "solution" ? (s.solution?.body ?? []) : []),
-    ...(c?.body ?? []),
-  ].flatMap((b) => (b.type === "diagram" ? [b.diagram] : []));
-  const hasMorph = step.kind === "solution" && !!s.solution?.beforeAfter;
-  const hasSynthesis = step.kind === "synthesis" && !!s.synthesis;
   const hasVisual = hasMorph || hasSynthesis || diagrams.length > 0 || step.blocks.length > 0;
   const changed = step.blocks.filter((b) => !b.context);
   const files = new Set(step.blocks.map((b) => b.path)).size;
@@ -486,7 +508,7 @@ function StepBody({
           label={step.blocks.length ? "The change" : "Figures"}
         >
           {step.blocks.length ? (
-            <div className={styles.paneHead}>
+            <div className={styles.paneHead} data-pane-head>
               <span className={styles.paneCount}>
                 {[
                   count(changed.length, "changed block"),
@@ -527,28 +549,34 @@ function StepBody({
             {diagrams.map((d) => (
               <Diagram key={d.id} spec={d} />
             ))}
-            {step.blocks.map((b) => (
-              <SplitDiff
-                key={b.key}
-                block={b}
-                notes={step.notes.filter((n) => n.blockKey === b.key)}
-                active={note}
-                total={step.notes.length}
-                view={view}
-                onSelect={setNote}
-                focusToken={focusToken}
-                highlight={
-                  highlight.lineIds.size
-                    ? {
-                        lineIds: highlight.lineIds,
-                        reveal: b.key === revealIn ? highlight.reveal : 0,
-                      }
-                    : null
-                }
-                {...(live ? { onAsk: askAbout } : {})}
-                onOpenDiff={() => navigate(`${basePath}/diff#file-${b.fileId}`)}
-              />
-            ))}
+            {step.blocks.map((b) => {
+              const notes = notesOf.get(b.key) ?? NO_NOTES;
+              const here = note !== null && notes.some((n) => n.n === note);
+              const lit =
+                highlight.lineIds.size && b.lines.some((l) => highlight.lineIds.has(l.id));
+              return (
+                <SplitDiff
+                  key={b.key}
+                  block={b}
+                  notes={notes}
+                  active={here ? note : null}
+                  total={step.notes.length}
+                  view={view}
+                  onSelect={setNote}
+                  focusToken={here ? focusToken : 0}
+                  highlight={
+                    lit
+                      ? {
+                          lineIds: highlight.lineIds,
+                          reveal: b.key === revealIn ? highlight.reveal : 0,
+                        }
+                      : null
+                  }
+                  {...(live ? { onAsk: askAbout } : {})}
+                  onOpenDiff={openDiff}
+                />
+              );
+            })}
           </div>
         </Pane>
       </div>
@@ -637,17 +665,41 @@ function NoteList({
   );
 }
 
-/** The width of an element, kept up to date. */
-function useWidth(ref: React.RefObject<HTMLElement | null>): number {
-  const [w, setW] = useState(() => (typeof innerWidth === "number" ? innerWidth * 0.6 : 1000));
+const NO_NOTES: Note[] = [];
+
+/**
+ * The code pane's width before it is measured, from the layout in
+ * StoryStepper.module.css — a good first guess spares a big step a second
+ * render in the other diff layout.
+ */
+function codePaneGuess(wide: boolean, split: number | null): number {
+  if (typeof innerWidth !== "number") return 1000;
+  const rem = 16;
+  if (!wide) return innerWidth - 4 * rem;
+  const text = split
+    ? Math.min(Math.max(17 * rem, split * innerWidth), 0.62 * innerWidth)
+    : Math.min(Math.max(20 * rem, 0.27 * innerWidth), 32 * rem);
+  return innerWidth - text - 0.75 * rem - (innerWidth >= 1800 ? 4 : 3) * rem;
+}
+
+/**
+ * Whether an element is at least `px` wide, kept up to date. Only crossing
+ * the threshold re-renders (not every pixel of a divider drag).
+ */
+function useWiderThan(
+  ref: React.RefObject<HTMLElement | null>,
+  px: number,
+  guess: () => number,
+): boolean {
+  const [wide, setWide] = useState(() => guess() >= px);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(e!.contentRect.width));
+    const ro = new ResizeObserver(([e]) => setWide(e!.contentRect.width >= px));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ref]);
-  return w;
+  }, [ref, px]);
+  return wide;
 }
 
 /** The diff lines a reference covers. */

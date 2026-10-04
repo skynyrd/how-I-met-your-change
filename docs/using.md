@@ -79,7 +79,9 @@ finished stages stay cached.
   the code on the right. Drag the divider between them — or focus it and use
   ← / → (Shift for bigger steps, Home / End for the limits) — to give either
   side more room; double-click resets it. The width is remembered in this
-  browser. Narrower screens show one scrolling column.
+  browser. On a very large step the divider moves alone while you drag and
+  the panes follow when you let go. Narrower screens show one scrolling
+  column.
 - Code steps show **diff blocks**: before on the left, after on the right, or
   **Unified** (one column, deletions above additions) — switch at the top of
   the code pane; the choice is remembered. Without a choice, narrow code panes
@@ -87,8 +89,9 @@ finished stages stay cached.
 - Indentation every line of a block shares is hidden ("indent −12" in the
   block's header), and long lines wrap at a dot, bracket or comma where they
   can, with continuation lines indented under their line.
-- Numbered markers sit on the lines the notes explain, numbered top to bottom,
-  so **Next note** walks down the page. The open note appears as a row right
+- Numbered markers sit on the lines the notes explain, numbered top to bottom
+  (a removed line before the line replacing it), so **Next note** walks down
+  the page. Opening a step brings its first note into view in the code pane. The open note appears as a row right
   under its line (the code below moves down, nothing is covered), with
   ↑ Previous / Next ↓ and **Ask about this note**. Every changed block has at
   least one note: where the model wrote none, the block shows its change's

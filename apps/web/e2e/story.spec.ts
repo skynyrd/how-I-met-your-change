@@ -216,6 +216,46 @@ test.describe("two panes", () => {
     await sep.dblclick(); // back to the default
     await expect.poll(async () => Math.abs((await width()) - before)).toBeLessThan(2);
   });
+
+  test("a width remembered on another screen still leaves both panes room", async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 700 });
+    const width = async () => (await pane(page, "Explanation").boundingBox())!.width;
+    await page.addInitScript(() => localStorage.setItem("himyc-explain-width", "0.9"));
+    await page.goto(`${STORY}#c-C3`);
+    await expect.poll(width).toBeLessThanOrEqual(1100 * 0.62 + 1);
+    await page.addInitScript(() => localStorage.setItem("himyc-explain-width", "0.05")); // runs after the first
+    await page.reload();
+    await expect.poll(width).toBeGreaterThanOrEqual(272 - 1);
+  });
+
+  test("walking the notes never leaves the active line under the stuck headers", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1100, height: 600 });
+    await serveStory(page, engineLikeStory());
+    await page.goto(MOCK_STORY);
+    await stepper(page)
+      .getByRole("button", { name: /Charging at most once/ })
+      .click();
+    for (const n of [1, 2, 3]) {
+      if (n > 1) await page.keyboard.press("ArrowRight");
+      await expect(tooltip(page)).toHaveAccessibleName(`Note ${n} of 3`);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const line = document.querySelector("[data-active-line]")!.getBoundingClientRect();
+            const head = document
+              .querySelector("[data-active-line]")!
+              .closest("figure")!
+              .firstElementChild!.getBoundingClientRect();
+            const top = document.querySelector("[data-pane-head]")!.getBoundingClientRect();
+            return line.top >= Math.max(head.bottom, top.bottom) - 1;
+          }),
+        )
+        .toBe(true);
+      await expect(tooltip(page)).toBeInViewport();
+    }
+  });
 });
 
 test("the open note is a row under its line, pushing the code down", async ({ page }) => {

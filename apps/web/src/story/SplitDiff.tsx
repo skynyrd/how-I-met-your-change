@@ -1,4 +1,12 @@
-import { type CSSProperties, Fragment, type ReactNode, useEffect, useMemo, useRef } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  memo,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { type Tok, useTokens } from "../code/highlight";
 import { TokSpan } from "../code/Tok";
 import { RichText } from "../richtext/RichText";
@@ -13,8 +21,13 @@ export type DiffView = "split" | "unified";
  * shared indentation is stripped, wrapped lines hang under their own indent,
  * and notes sit on their lines as numbered markers; the active one opens as
  * a callout row right under its line, pushing the code below it down.
+ *
+ * Memoized: a step can hold hundreds of blocks, and moving between notes
+ * should only re-render the blocks it touches. The parent passes `active`
+ * and `focusToken` only to the block holding the active note, and stable
+ * callbacks.
  */
-export function SplitDiff({
+export const SplitDiff = memo(function SplitDiff({
   block,
   notes,
   active,
@@ -36,7 +49,8 @@ export function SplitDiff({
   /** Ask a question about this note (only when questions are available). */
   onAsk?: (note: Note) => void;
   onSelect: (n: number | null) => void;
-  onOpenDiff?: () => void;
+  /** Open the Diff view at this block's file. */
+  onOpenDiff?: (fileId: string) => void;
   /** Lines a reference in the text points at (hovered or followed). */
   highlight?: { lineIds: Set<string>; reveal: number } | null;
 }) {
@@ -126,7 +140,11 @@ export function SplitDiff({
             </span>
           ) : null}
           {onOpenDiff && !block.context ? (
-            <button type="button" className={styles.diffLink} onClick={onOpenDiff}>
+            <button
+              type="button"
+              className={styles.diffLink}
+              onClick={() => onOpenDiff(block.fileId)}
+            >
               diff ↗
             </button>
           ) : null}
@@ -157,7 +175,7 @@ export function SplitDiff({
                     onSelect={onSelect}
                   />
                   {isActive && note ? (
-                    <div className={styles.calloutRow} data-span="all">
+                    <div className={styles.calloutRow} data-callout-row data-span="all">
                       {callout(note)}
                     </div>
                   ) : null}
@@ -170,7 +188,7 @@ export function SplitDiff({
               const open = [noteR, noteL].find((n) => n && n.n === active);
               return (
                 <Fragment key={(row.left?.id ?? "") + (row.right?.id ?? "") + i}>
-                  <div className={styles.row}>
+                  <div className={styles.row} data-row>
                     {(["old", "new"] as const).map((side) => {
                       const cell = side === "old" ? row.left : row.right;
                       // an unchanged line is on both sides: its marker sits on the after side
@@ -196,6 +214,7 @@ export function SplitDiff({
                   {open ? (
                     <div
                       className={styles.calloutRow}
+                      data-callout-row
                       data-span={open === noteR ? "after" : "before"}
                     >
                       {callout(open)}
@@ -207,23 +226,41 @@ export function SplitDiff({
       </div>
     </figure>
   );
-}
+});
 
-/** Scrolls the pane holding `el` (or the page, when the page scrolls) to show it. */
-function reveal(el: HTMLElement) {
-  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+/**
+ * Scrolls the pane holding `el` (or the page, when the page scrolls) to show
+ * it: about a quarter down, clear of the headers that stay stuck at the top
+ * of the pane (its own head and the block's file header), with the open note
+ * under the line in view too when it fits. `ifNeeded`: only when the line or
+ * its note is not fully in view (and never the page).
+ */
+export function reveal(el: HTMLElement, { ifNeeded = false, smooth: animate = true } = {}) {
+  const smooth = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pane = el.closest<HTMLElement>("[data-pane]");
   if (
     pane &&
     pane.scrollHeight > pane.clientHeight + 1 &&
     getComputedStyle(pane).overflowY !== "visible"
   ) {
-    const top = el.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
-    pane.scrollTo({
-      top: Math.max(0, top - pane.clientHeight * 0.28),
-      behavior: smooth ? "smooth" : "auto",
-    });
-  } else el.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+    const origin = pane.getBoundingClientRect().top - pane.scrollTop;
+    const y = (n: Element) => n.getBoundingClientRect().top - origin;
+    const stuck =
+      (pane.querySelector<HTMLElement>("[data-pane-head]")?.offsetHeight ?? 0) +
+      ((el.closest("figure")?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0);
+    const row = el.closest("[data-row]") ?? el;
+    const next = row.nextElementSibling;
+    const last = next?.hasAttribute("data-callout-row") ? next : el;
+    const top = y(el);
+    const bottom = y(last) + last.getBoundingClientRect().height;
+    const seen = top >= pane.scrollTop + stuck && bottom <= pane.scrollTop + pane.clientHeight;
+    if (ifNeeded && seen) return;
+    let target = top - Math.max(stuck + 32, pane.clientHeight * 0.28);
+    target = Math.max(target, bottom - pane.clientHeight + 16); // the open note fits
+    target = Math.min(target, top - stuck - 8); // the line itself is never under the headers
+    pane.scrollTo({ top: Math.max(0, target), behavior: smooth ? "smooth" : "auto" });
+  } else if (!ifNeeded)
+    el.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
 }
 
 /** Which callout button moved the walkthrough: the next callout focuses it. */
@@ -393,7 +430,7 @@ function Marker({
  * continuation lines, and member accesses, brackets and commas are offered
  * as break points before a name would be split.
  */
-function Code({ text, tokens }: { text: string; tokens: Tok[] | undefined }) {
+const Code = memo(function Code({ text, tokens }: { text: string; tokens: Tok[] | undefined }) {
   const indent = indentWidth(text);
   const style = { "--indent": `${indent}ch` } as CSSProperties;
   if (text === "") return <span className={styles.code}> </span>;
@@ -402,7 +439,7 @@ function Code({ text, tokens }: { text: string; tokens: Tok[] | undefined }) {
       {withBreaks(text, tokens)}
     </span>
   );
-}
+});
 
 function withBreaks(text: string, tokens: Tok[] | undefined): ReactNode[] {
   const breaks = new Set(breakOffsets(text));

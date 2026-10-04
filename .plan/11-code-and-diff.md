@@ -110,6 +110,7 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
 - [x] Story diff blocks: split or unified, chosen at the top of the code pane and remembered; unified by default when the pane is narrower than ~800 px (phones included)
 - [x] Not cramped: the indentation a block's lines share is stripped (both sides, tabs at tab-size, "indent −N" in the header); wrapped lines hang under their own indent; `<wbr>` at member accesses, brackets, commas and slashes so wrapping prefers token boundaries (`overflow-wrap: anywhere` only as the last resort); a slightly smaller code size and tighter gutters
 - [x] The active note's line keeps its add/del tint (accent bar + hairline frame instead of the mark wash)
+- [x] Notes on a shared split row read left to right (the removed line before its replacement), so the numbering matches the unified view; two summaries anchored on one line share one note
 - [x] Every Shiki-bundled language highlights (dart, proto, scala…), not only a fixed list
 - [ ] `<BeforeAfterCode>`: aligned old/new with ghosted removed lines and
       marked added lines. Stacked fallback

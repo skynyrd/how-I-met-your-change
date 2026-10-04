@@ -1,7 +1,7 @@
 /* One diff block (Epic 11): split or unified, notes as callout rows. */
 .block {
   --no-w: calc(var(--digits, 3ch) + 0.85rem);
-  --mark-w: 1.35rem;
+  --mark-w: 1.45rem;
   margin: 0 0 var(--s-6);
   border-top: 2px solid var(--ink);
   background: var(--paper);
@@ -246,9 +246,10 @@
   transform: scale(1.12);
 }
 
+/* the ring stays inside the marker column: it never touches the code */
 .dot[aria-pressed="true"] {
-  outline: 2px solid var(--mark);
-  outline-offset: 2px;
+  outline: 1.5px solid var(--mark);
+  outline-offset: 1px;
 }
 
 /* ── the open note: a row under its line that pushes the code down ── */
@@ -294,6 +295,11 @@
   color: var(--ink-2);
 }
 
+/* unified: the note's number sits under the line's marker, its text under the code */
+.block[data-view="unified"]:not([data-context]) .callout {
+  padding-left: calc(2 * var(--no-w) + var(--mark-w) - 3px);
+}
+
 @keyframes callout-in {
   from {
     opacity: 0;
@@ -314,6 +320,8 @@
 }
 
 .callout-num {
+  /* centred in the marker column, like the line's own marker */
+  margin-left: calc((var(--mark-w) - 1.1rem) / 2);
   display: inline-grid;
   place-items: center;
   min-width: 1.1rem;

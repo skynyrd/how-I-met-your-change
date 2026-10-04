@@ -9,6 +9,12 @@ import styles from "./StoryStepper.module.css";
 
 const MIN_PX = 272;
 const MAX = 0.62;
+/**
+ * Above this many code lines a live resize re-wraps too much text per frame
+ * (hundreds of ms on a big step): the divider then moves alone while dragged
+ * and the panes follow on release.
+ */
+const LIVE_MAX_LINES = 1200;
 
 /**
  * The divider between the explanation and the code: drag it, or focus it and
@@ -36,10 +42,10 @@ export function Divider({
     panes.current?.style.setProperty("--explain-w", `${(f * 100).toFixed(2)}%`);
     setNow(f);
   };
-  // the default width comes from CSS: measure it
+  // the width comes from CSS (which also clamps a remembered one): measure it
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the stored value changes
   useLayoutEffect(() => {
-    setNow(value ?? textWidth() / total());
+    setNow(textWidth() / total());
     setMin(Math.min(MAX, MIN_PX / total()));
   }, [value]);
 
@@ -49,18 +55,25 @@ export function Divider({
     const el = e.currentTarget;
     const x0 = e.clientX;
     const w0 = textWidth();
+    const live = (panes.current?.querySelectorAll("[data-line]").length ?? 0) <= LIVE_MAX_LINES;
     let f = w0 / total();
     el.setPointerCapture(e.pointerId);
-    el.dataset.dragging = "";
+    el.dataset.dragging = live ? "" : "guide";
     const move = (ev: globalThis.PointerEvent) => {
       f = clamp((w0 + ev.clientX - x0) / total());
-      show(f);
+      if (live) show(f);
+      else {
+        el.style.transform = `translateX(${(f * total() - w0).toFixed(1)}px)`;
+        setNow(f);
+      }
     };
     const up = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
       delete el.dataset.dragging;
+      el.style.removeProperty("transform");
+      if (!live) show(f);
       onChange(f);
     };
     el.addEventListener("pointermove", move);

@@ -188,6 +188,7 @@ After reading a large real commit (Kotlin, Dart, proto) the owner asked for the 
 - [x] Steps without code read at a capped measure; Big picture keeps the diagram wide and the answers at a reading width
 - [x] The provenance line names the models with versions and effort ("Written by Opus 5.5 (xhigh) · sorted by Haiku 4.5")
 - [x] References in the text: hover marks their lines, click opens their note or scrolls the code to them
+- [x] Review fixes: moving between notes re-renders only the blocks it touches (memoized blocks and lines; ~100 ms → under a frame on an 80-block step); the diff layout is guessed right before the first measure (no split → unified re-render); on a step with > 1200 code lines the divider drags as a guide and the panes follow on release; a remembered width is clamped to 17rem…62% on any window; entering a code step brings the open note into view (code pane only, figures first); the active line is never left under the stuck pane/file headers; the headline is smaller in the two-pane layout so it usually fits one line
 - [ ] Visual snapshots of the two-pane layout in a few themes (Epic 14)
 - [ ] Collapse long runs of unchanged lines inside a block ("⋯ 40 unchanged lines")
 

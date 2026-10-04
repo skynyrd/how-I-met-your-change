@@ -267,16 +267,17 @@ class StepBuilder {
 
 /**
  * Where each line is displayed: its block and a sortable position (block,
- * then row of the split view; on a shared row the after side comes first).
+ * then row of the split view; on a shared row the before side comes first,
+ * left to right — as in the unified view, where a removed line sits above
+ * the line that replaces it).
  */
 export function displayOrder(blocks: DiffBlock[]): Map<string, { block: string; pos: number }> {
   const at = new Map<string, { block: string; pos: number }>();
   let pos = 0;
   for (const b of blocks)
     for (const row of b.rows) {
-      for (const c of [row.right, row.left])
-        if (c && !at.has(c.id)) at.set(c.id, { block: b.key, pos });
-      pos++;
+      for (const c of [row.left, row.right])
+        if (c && !at.has(c.id)) at.set(c.id, { block: b.key, pos: pos++ });
     }
   return at;
 }
@@ -293,9 +294,12 @@ export function summaryNotes(
   existing: Omit<Note, "n">[],
 ): Omit<Note, "n">[] {
   const out: Omit<Note, "n">[] = [];
+  const explained = new Set(existing.map((n) => n.blockKey));
   for (const b of blocks) {
-    if (b.context || existing.some((n) => n.blockKey === b.key)) continue;
+    if (b.context || explained.has(b.key)) continue;
     const said = new Set<string>();
+    // one note per line: two changes anchored on the same line share it
+    const onLine = new Map<string, Omit<Note, "n">>();
     for (const u of m.bundle.inventory.units) {
       if (!u.hunkIds.includes(b.key)) continue;
       const summary = m.story.classification[u.id]?.summary.trim();
@@ -305,13 +309,20 @@ export function summaryNotes(
       const anchor = changed.find((l) => l.kind === "add") ?? changed[0];
       if (!anchor) continue;
       said.add(summary);
-      out.push({
+      const shared = onLine.get(anchor.id);
+      if (shared) {
+        shared.text = `${shared.text}\n\n${summary}`;
+        continue;
+      }
+      const note: Omit<Note, "n"> = {
         lineId: anchor.id,
         side: anchor.kind === "del" ? "old" : "new",
         text: summary,
         source: "summary",
         blockKey: b.key,
-      });
+      };
+      onLine.set(anchor.id, note);
+      out.push(note);
     }
   }
   return out;
