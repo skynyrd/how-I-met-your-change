@@ -454,6 +454,16 @@
   font-weight: 500;
 }
 
+/* it takes the focus when the step opens from the keyboard */
+.appendix-title:focus {
+  outline: none;
+}
+
+.appendix-title:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
 .appendix-lede {
   margin-top: var(--s-3);
   max-width: 44rem;

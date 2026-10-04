@@ -1,0 +1,300 @@
+/* The story reader's smaller pieces: the notes list and the Files overview. */
+
+/* ── the walkthrough, as a list beside the code ─────────── */
+.note-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--rule-w) solid var(--rule);
+}
+
+.note-list li {
+  border-bottom: var(--rule-w) solid var(--rule);
+}
+
+/* a list of hundreds of notes: rows out of view are not laid out */
+.note-scroll .note-list li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3.2rem;
+}
+
+.note-file {
+  display: block;
+  padding: var(--s-2) 0 0 calc(1.6rem + var(--s-2));
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.note-list button {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: var(--s-2);
+  width: 100%;
+  padding: 0.45rem 0;
+  text-align: left;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.note-list button:hover {
+  color: var(--ink);
+}
+
+.note-list button:focus-visible {
+  outline-offset: -2px;
+}
+
+.note-list :where(li[data-active]) button {
+  color: var(--ink);
+}
+
+.note-list li[data-active] {
+  box-shadow: inset 2px 0 0 var(--mark);
+  background: var(--paper-2);
+}
+
+.note-list :where(li[data-active]) .note-file,
+.note-list :where(li[data-active]) button {
+  padding-left: var(--s-2);
+}
+
+.note-list :where(li[data-active]) button {
+  grid-template-columns: calc(1.6rem - var(--s-2)) minmax(0, 1fr);
+}
+
+.note-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.note-list li[data-source="summary"] .note-text {
+  font-style: italic;
+}
+
+.note-answers {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-style: normal;
+  color: var(--mark-ink);
+}
+
+/* like the markers on the code: filled for the walkthrough, hollow for a summary */
+.note-num {
+  display: inline-grid;
+  place-items: center;
+  justify-self: start;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.12rem;
+  border-radius: 50%;
+  font-family: var(--font-sans);
+  font-size: 0.64rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-mark-ui, var(--on-mark));
+  background: var(--mark-ui, var(--mark));
+}
+
+.note-num[data-digits="3"],
+.note-num[data-digits="4"] {
+  padding: 0 0.16rem;
+  border-radius: 0.6rem;
+  font-size: 0.56rem;
+  letter-spacing: -0.02em;
+}
+
+.note-num[data-source="summary"] {
+  color: var(--mark-ink);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--mark-ui, var(--mark));
+}
+
+/* wide: the list scrolls on its own, under a caption that stays */
+.note-scroll {
+  position: relative;
+  margin-top: var(--s-5);
+  max-height: min(45vh, 60%);
+  min-height: 8rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+  border-bottom: var(--rule-w) solid var(--rule);
+}
+
+.note-caption {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--s-1) 0;
+  background: var(--paper);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.note-scroll .note-list li:last-child {
+  border-bottom: 0;
+}
+
+/* narrow: folded, so the code comes right after the explanation */
+.note-fold {
+  margin-top: var(--s-5);
+  border-top: var(--rule-w) solid var(--rule);
+  border-bottom: var(--rule-w) solid var(--rule);
+}
+
+.note-fold summary {
+  padding: var(--s-2) 0;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.note-fold summary:hover {
+  color: var(--ink);
+}
+
+.note-fold[open] summary {
+  border-bottom: var(--rule-w) solid var(--rule);
+}
+
+.note-fold .note-list {
+  border-top: 0;
+}
+
+.note-fold .note-list li:last-child {
+  border-bottom: 0;
+}
+
+/* ── Files (14) ─────────────────────────────────────────── */
+.files {
+  position: relative;
+  flex: none;
+}
+
+.files-button {
+  padding: 1px 0;
+  color: var(--ink-2);
+  text-decoration: underline dotted;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 0.3em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.files-button:hover,
+.files-button[aria-expanded="true"] {
+  color: var(--ink);
+  text-decoration-color: var(--mark);
+}
+
+/* a floating panel over the code: rules, not a card */
+.files-panel {
+  position: absolute;
+  top: calc(100% + var(--s-2));
+  left: 0;
+  z-index: 8;
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: min(60vh, 32rem);
+  overflow-y: auto;
+  background: var(--paper);
+  border-top: 2px solid var(--ink);
+  border-bottom: var(--rule-w) solid var(--rule);
+  box-shadow:
+    0 1px 0 var(--rule),
+    0 12px 24px -18px rgb(0 0 0 / 0.4);
+}
+
+.files-panel ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files-panel li:not(:first-child) {
+  border-top: var(--rule-w) solid var(--rule);
+}
+
+.files-panel button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name stats"
+    "name notes";
+  gap: 0 var(--s-4);
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.files-panel button:hover,
+.files-panel button:focus-visible {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.files-panel button:focus-visible {
+  outline-offset: -2px;
+}
+
+.file-name {
+  grid-area: name;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.file-dir {
+  color: var(--ink-2);
+}
+
+.file-stats {
+  grid-area: stats;
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.file-notes {
+  grid-area: notes;
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.plus {
+  color: var(--diff-add-ink);
+}
+
+.minus {
+  color: var(--diff-del-ink);
+}
+
+@media (forced-colors: active) {
+  .note-num {
+    forced-color-adjust: none;
+    color: Canvas;
+    background: CanvasText;
+  }
+  .note-num[data-source="summary"] {
+    color: CanvasText;
+    background: Canvas;
+    box-shadow: inset 0 0 0 1.5px CanvasText;
+  }
+  .note-list li[data-active] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
