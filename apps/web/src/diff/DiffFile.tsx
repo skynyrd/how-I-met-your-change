@@ -1,9 +1,20 @@
 import type { ChangeUnit, Hunk } from "@himyc/schema";
-import { useMemo, useState } from "react";
-import { useTokens } from "../code/highlight";
+import {
+  type CSSProperties,
+  Fragment,
+  memo,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { type Tok, useTokens } from "../code/highlight";
 import { TokSpan } from "../code/Tok";
 import type { StoryModel } from "../data/model";
+import { breakOffsets, dedent, indentWidth } from "../story/codeLayout";
 import styles from "./DiffFile.module.css";
+import { whenNear } from "./near";
 
 export interface DiffFileProps {
   model: StoryModel;
@@ -14,7 +25,18 @@ export interface DiffFileProps {
   compact?: boolean;
   highlightLines?: Set<string>;
   onConcept?: (conceptId: string) => void;
+  /** Long lines wrap under their own indent instead of scrolling sideways. */
+  wrap?: boolean;
+  /** The file a link points at: open, rendered and highlighted in full at once. */
+  targeted?: boolean;
+  /** A phone-sized window: wrapped lines offer break points sooner. */
+  narrow?: boolean;
 }
+
+/** Rough heights (px) for a file not rendered yet (`contain-intrinsic-size`). */
+const LINE_PX = 21;
+const HUNK_HEAD_PX = 22;
+const HEAD_PX = 40;
 
 /** Familiar, GitHub-like unified diff for one file — connected to the story (Epic 11). */
 export function DiffFile({
@@ -25,17 +47,28 @@ export function DiffFile({
   compact,
   highlightLines,
   onConcept,
+  wrap,
+  targeted,
+  narrow,
 }: DiffFileProps) {
   const file = model.bundle.inventory.files.find((f) => f.id === fileId)!;
   const role = model.fileRole(fileId);
-  const units = model.bundle.inventory.units.filter(
-    (u) => u.fileId === fileId && (!unitIds || unitIds.includes(u.id)),
+  const units = useMemo(
+    () =>
+      model.bundle.inventory.units.filter(
+        (u) => u.fileId === fileId && (!unitIds || unitIds.includes(u.id)),
+      ),
+    [model, fileId, unitIds],
   );
-  const hunkIds = new Set(units.flatMap((u) => u.hunkIds));
-  const hunks = model.bundle.inventory.hunks.filter(
-    (h) => h.fileId === fileId && hunkIds.has(h.id),
-  );
+  const hunks = useMemo(() => {
+    const ids = new Set(units.flatMap((u) => u.hunkIds));
+    return model.bundle.inventory.hunks.filter((h) => h.fileId === fileId && ids.has(h.id));
+  }, [model, fileId, units]);
   const [open, setOpen] = useState(!collapsedByDefault);
+  // a link to this file opens it, even when it starts collapsed
+  useEffect(() => {
+    if (targeted) setOpen(true);
+  }, [targeted]);
   const reason = units
     .flatMap((u) => u.signals)
     .find((s) =>
@@ -44,6 +77,8 @@ export function DiffFile({
   const group = role.groupIds[0]
     ? model.story.otherChanges.find((g) => g.id === role.groupIds[0])
     : undefined;
+  const lines = hunks.reduce((n, h) => n + h.lines.length, 0);
+  const estimate = HEAD_PX + (open ? hunks.length * HUNK_HEAD_PX + lines * LINE_PX : 24);
 
   return (
     <section
@@ -51,6 +86,9 @@ export function DiffFile({
       id={`file-${fileId}`}
       data-tier={role.tier}
       data-compact={compact || undefined}
+      data-wrap={wrap || undefined}
+      data-target={targeted || undefined}
+      style={compact ? undefined : { containIntrinsicSize: `auto ${estimate}px` }}
     >
       <header className={styles.head}>
         <button
@@ -63,8 +101,15 @@ export function DiffFile({
             {open ? "▾" : "▸"}
           </span>
           <span className={styles.path}>
-            {file.oldPath ? <span className={styles.old}>{file.oldPath} → </span> : null}
-            {file.path}
+            {file.oldPath ? (
+              <span className={styles.old}>
+                <PathText path={file.oldPath} /> →{" "}
+              </span>
+            ) : null}
+            <span className={styles.dir}>
+              <PathText path={file.path.slice(0, file.path.lastIndexOf("/") + 1)} />
+            </span>
+            {file.path.slice(file.path.lastIndexOf("/") + 1)}
           </span>
         </button>
         <span className={styles.meta}>
@@ -101,6 +146,9 @@ export function DiffFile({
                 hunk={h}
                 language={file.language ?? "text"}
                 units={units}
+                wrap={!!wrap}
+                narrow={!!narrow}
+                eager={!!targeted || !!compact}
                 {...(highlightLines ? { highlightLines } : {})}
                 {...(onConcept ? { onConcept } : {})}
               />
@@ -112,11 +160,34 @@ export function DiffFile({
   );
 }
 
-function HunkView({
+/** A path that wraps after its slashes rather than inside a name. */
+function PathText({ path }: { path: string }) {
+  const parts = path.split("/");
+  return parts.map((part, i) =>
+    i < parts.length - 1 ? (
+      <Fragment key={i}>
+        {part}/<wbr />
+      </Fragment>
+    ) : (
+      part
+    ),
+  );
+}
+
+const PLAIN: string[] = [];
+
+/**
+ * One hunk. Its code is highlighted once it comes near the viewport (plain
+ * text until then), or at once when `eager`.
+ */
+const HunkView = memo(function HunkView({
   model,
   hunk,
   language,
   units,
+  wrap,
+  narrow,
+  eager,
   highlightLines,
   onConcept,
 }: {
@@ -124,13 +195,26 @@ function HunkView({
   hunk: Hunk;
   language: string;
   units: ChangeUnit[];
+  wrap: boolean;
+  narrow: boolean;
+  eager: boolean;
   highlightLines?: Set<string>;
   onConcept?: (c: string) => void;
 }) {
-  const tokens = useTokens(
-    hunk.lines.map((l) => l.text),
-    language,
-  );
+  const head = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(eager);
+  useEffect(() => {
+    if (eager) setNear(true);
+    if (eager || near || !head.current) return;
+    return whenNear(head.current, () => setNear(true));
+  }, [eager, near]);
+  // wrapped, the indentation every line of the hunk shares goes (Kotlin
+  // services nest 12–16 columns deep): the code gets the width
+  const shown = useMemo(() => {
+    const texts = hunk.lines.map((l) => l.text);
+    return wrap ? dedent(texts) : { lines: texts, removed: 0 };
+  }, [hunk, wrap]);
+  const tokens = useTokens(near ? shown.lines : PLAIN, near ? language : "text");
   // first changed line of each unit carries the "part of …" label
   const unitStart = useMemo(() => {
     const m = new Map<string, ChangeUnit>();
@@ -145,11 +229,20 @@ function HunkView({
 
   return (
     <>
-      <div className={styles.hunkHead}>
+      <div className={styles.hunkHead} ref={head}>
         <span className={styles.hunkRange}>
           @@ −{hunk.oldStart},{hunk.oldLines} +{hunk.newStart},{hunk.newLines} @@
         </span>
         <span className={styles.hunkSection}>{hunk.header.replace(/^@@[^@]*@@\s?/, "")}</span>
+        {shown.removed > 0 ? (
+          <span
+            className={styles.dedent}
+            title={`The ${shown.removed} columns of indentation every line here shares are hidden while lines wrap`}
+          >
+            indent −{shown.removed}
+          </span>
+        ) : null}
+        <span className={styles.partCol} aria-hidden />
       </div>
       {hunk.lines.map((l, i) => {
         const uid = lineUnit.get(l.id);
@@ -180,26 +273,120 @@ function HunkView({
             <span className={styles.sign}>
               {l.kind === "add" ? "+" : l.kind === "del" ? "−" : " "}
             </span>
-            <span className={styles.text}>
-              {tokens?.[i] ? tokens[i]!.map((t, j) => <TokSpan key={j} t={t} />) : l.text || " "}
+            <Code text={shown.lines[i]!} tokens={tokens?.[i]} wrap={wrap} narrow={narrow} />
+            <span className={styles.partCol}>
+              {starts && startInfo ? (
+                startInfo.conceptId ? (
+                  <button
+                    type="button"
+                    className={styles.partOf}
+                    title={`Read it in the story: ${model.conceptLabel(startInfo.conceptId)}`}
+                    onClick={() => onConcept?.(startInfo.conceptId!)}
+                  >
+                    {startInfo.tier === "supporting" ? "supports " : ""}
+                    {model.conceptLabel(startInfo.conceptId)} ↗
+                  </button>
+                ) : (
+                  <span className={styles.partOfOther}>not in the story</span>
+                )
+              ) : null}
             </span>
-            {starts && startInfo ? (
-              startInfo.conceptId ? (
-                <button
-                  type="button"
-                  className={styles.partOf}
-                  onClick={() => onConcept?.(startInfo.conceptId!)}
-                >
-                  {startInfo.tier === "supporting" ? "supports " : ""}
-                  {model.conceptLabel(startInfo.conceptId)} ↗
-                </button>
-              ) : (
-                <span className={styles.partOfOther}>not in the story</span>
-              )
-            ) : null}
           </div>
         );
       })}
     </>
   );
+});
+
+/** Lines longer than this offer break points (`<wbr>`) when they wrap (narrow screens: 32). */
+const WRAP_HINT_COLS = 60;
+const WRAP_HINT_COLS_NARROW = 32;
+
+/**
+ * One line of code. Wrapped, it hangs under its own indentation (shown at
+ * half width on narrow screens, see the CSS) and long lines prefer to
+ * break at member accesses, brackets and commas.
+ */
+function Code({
+  text,
+  tokens,
+  wrap,
+  narrow,
+}: {
+  text: string;
+  tokens: Tok[] | undefined;
+  wrap: boolean;
+  narrow: boolean;
+}) {
+  if (text === "") return <span className={styles.text}> </span>;
+  const toks = tokens && tokens.map((t) => t.content).join("") === text ? tokens : undefined;
+  if (!wrap)
+    return (
+      <span className={styles.text}>
+        {toks ? toks.map((t, j) => <TokSpan key={j} t={t} />) : text}
+      </span>
+    );
+  const lead = /^[ \t]*/.exec(text)![0];
+  const body = text.slice(lead.length);
+  const bodyToks = toks && lead ? dropLead(toks, lead.length) : toks;
+  const style = { "--cols": String(indentWidth(text)) } as CSSProperties;
+  const hint = narrow ? WRAP_HINT_COLS_NARROW : WRAP_HINT_COLS;
+  return (
+    <span className={styles.text} style={style}>
+      {lead ? <span className={styles.lead}>{lead}</span> : null}
+      {text.length > hint
+        ? withBreaks(
+            body,
+            bodyToks,
+            breakOffsets(text).map((o) => o - lead.length),
+          )
+        : bodyToks
+          ? bodyToks.map((t, j) => <TokSpan key={j} t={t} />)
+          : body}
+    </span>
+  );
+}
+
+/** The tokens without their first `n` characters (the line's indentation). */
+function dropLead(tokens: Tok[], n: number): Tok[] {
+  const out: Tok[] = [];
+  let skip = n;
+  for (const t of tokens) {
+    if (skip >= t.content.length) {
+      skip -= t.content.length;
+      continue;
+    }
+    out.push(skip ? { ...t, content: t.content.slice(skip) } : t);
+    skip = 0;
+  }
+  return out;
+}
+
+/** The line's tokens (or its text) with `<wbr>` at the given offsets. */
+function withBreaks(text: string, tokens: Tok[] | undefined, breaks: number[]): ReactNode[] {
+  const pieces: Tok[] = tokens ?? [{ content: text, cls: "fg" }];
+  const out: ReactNode[] = [];
+  let start = 0;
+  let b = 0;
+  for (const t of pieces) {
+    const end = start + t.content.length;
+    let from = start;
+    while (b < breaks.length && breaks[b]! < end) {
+      const at = breaks[b++]!;
+      if (at <= 0) continue;
+      if (at > from)
+        out.push(<TokSpan key={`t${from}`} t={{ ...t, content: text.slice(from, at) }} />);
+      out.push(<wbr key={`w${at}`} />);
+      from = Math.max(from, at);
+    }
+    if (from < end)
+      out.push(
+        <TokSpan
+          key={`t${from}`}
+          t={from === start ? t : { ...t, content: text.slice(from, end) }}
+        />,
+      );
+    start = end;
+  }
+  return out;
 }

@@ -138,15 +138,19 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
 - [ ] Split view (wide screens), with a toggle and a persisted preference
 - [x] Concept gutter bars + hover cards ("Part of 03 · …", "Read in
       story")
-      _Gutter bars + a "05 · Concept ↗" label at each unit's first line_
+      _Gutter bars + a "05 · Concept ↗" label at each unit's first line. 2026-10-04: the label has its own right-hand column on every line (frozen at the right edge while unwrapped lines scroll), so it never covers code; on phones it takes a row under its line_
 - [x] Collapsed mechanical files with reasons. Expand on click
 - [ ] Renamed/moved/binary/mode-change file rows
-- [ ] Virtualized rendering for large diffs
+- [x] Virtualized rendering for large diffs
+      _2026-10-04: no line virtualization — files far from the viewport are skipped with `content-visibility: auto` (height estimated from the line count) and a hunk is highlighted only once it comes near the viewport (one shared IntersectionObserver). bovi's Diff page: ~80 ms of long tasks (was ~330); a 117-file diff: ~110–170 ms (was ~580–700)_
 - [x] Deep links (`#F3:new:41`, `#R5`), plus highlight flash on arrival
-      _`#ref=R7` with a highlight flash; `#F3:new:41` not yet_
+      _`#ref=R7` with a highlight flash, centered; `#file-F3` (the story's `diff ↗`, the file tree) opens the file even when collapsed and lands it just below the top bar, re-checked each frame while the files around it render; `#F3:new:41` not yet_
 - [ ] Keyboard: `n`/`p` next or previous file, `]`/`[` next or previous
       story region, `d` back to Story (to the concept of the focused
       region)
+      _2026-10-04: `d` and "← Back to the story" go back in history when the story opened the Diff page (`state.from === "story"`; the story restores its place), else to the story's start; `n`/`p`/`]`/`[` not yet_
+- [x] Long lines: a "Wrap lines" toggle (on below a 1600 px window, remembered in `himyc-diff-wrap`); wrapped, a hunk's shared indentation is hidden ("indent −N"), lines hang under their own indent (half width on phones) and lines over 60 columns (32 on phones) offer `<wbr>` at member accesses, brackets and commas
+- [x] A visually hidden h1 ("Diff of …"); on phones the file list folds away behind "N changed files"
 
 ### Other Changes integration
 - [x] `<DiffView files=[…] compact>`: an embeddable compact diff for the
@@ -161,6 +165,8 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
       → "Read in story" → correct concept step
       _`apps/web/e2e/story.spec.ts`_
 - [ ] Performance: 20k-line diff scroll test (frame timing budget)
+      _2026-10-04: `apps/web/e2e/diff.spec.ts` checks a 117-file synthetic diff (`diff-fixtures.ts`) skips far files and highlights lazily; long-task budgets are measured by hand on the built reader (numbers above)_
+- [x] Playwright: the Diff page's deep links, back to the story, wrapping and its h1 (`apps/web/e2e/diff.spec.ts`, `diff.mobile.spec.ts`)
 - [ ] Visual snapshots of the excerpt states, before/after, unified,
       split, and collapsed files
 
