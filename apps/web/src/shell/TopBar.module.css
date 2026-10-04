@@ -99,3 +99,35 @@
     display: none;
   }
 }
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: var(--text-xs);
+}
+
+.status:hover {
+  color: var(--ink);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.status[data-ok="true"] .dot {
+  background: var(--diff-add-ink);
+}
+
+.status[data-ok="false"] .dot {
+  background: var(--diff-del-ink);
+}
+
+.status[data-ok="false"] {
+  color: var(--diff-del-ink);
+}

@@ -201,6 +201,14 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
     expect(types.at(-1)).toBe("done");
     expect(pendingWhileRunning).toBe(202);
 
+    // live progress: triage is counted, and the summary names the file being sorted
+    const progress = events.filter(
+      (e): e is Extract<JobEvent, { type: "progress" }> => e.type === "progress",
+    );
+    const triage = progress.filter((e) => e.stage === "triage");
+    expect(triage.some((e) => e.fraction === 1)).toBe(true);
+    expect(progress.some((e) => e.activity === "thinking")).toBe(true);
+
     const done = events.at(-1) as Extract<JobEvent, { type: "done" }>;
     const got = await call(`/api/stories/${done.storyId}`);
     expect(got.status).toBe(200);
@@ -251,5 +259,92 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
     } finally {
       await fresh.close();
     }
+  });
+
+  it("notices when Claude Code goes quiet", async () => {
+    const runner = new ClaudeCodeRunner({ command: [SMART_FAKE_CLAUDE], silenceMs: 300 });
+    process.env.HIMYC_FAKE_DELAY_MS = "1600";
+    const phases: string[] = [];
+    try {
+      await runner.generateText({
+        model: "haiku",
+        system: "x",
+        messages: [{ role: "user", content: "hello" }],
+        onEvent: (e) => {
+          if (e.type === "activity") phases.push(e.phase);
+        },
+      });
+    } finally {
+      delete process.env.HIMYC_FAKE_DELAY_MS;
+    }
+    expect(phases[0]).toBe("launching");
+    expect(phases).toContain("started");
+    expect(phases).toContain("silent");
+  });
+});
+
+describe.skipIf(process.platform === "win32")("repository browser", () => {
+  let repo: FixtureRepo;
+  const a = app();
+  beforeAll(() => {
+    repo = new FixtureRepo();
+    repo.commit("first", { "a.txt": "1\n" });
+    repo.commit("second", { "a.txt": "2\n" });
+  });
+  afterAll(() => repo?.dispose());
+
+  it("lists folders and marks repositories", async () => {
+    const parent = join(repo.dir, "..");
+    const r = await a.request(req(`/api/browse?path=${encodeURIComponent(parent)}`));
+    const listing = (await r.json()) as { entries: { path: string; isRepo: boolean }[] };
+    expect(listing.entries.find((e) => e.path === repo.dir)?.isRepo).toBe(true);
+  });
+
+  it("summarizes a repository and its history", async () => {
+    const q = encodeURIComponent(repo.dir);
+    const summary = (await (await a.request(req(`/api/repo?path=${q}`))).json()) as {
+      branches: unknown[];
+      headSha: string;
+    };
+    expect(summary.branches.length).toBe(1);
+    const log = (await (await a.request(req(`/api/repo/log?path=${q}`))).json()) as {
+      subject: string;
+    }[];
+    expect(log.map((c) => c.subject)).toEqual(["second", "first"]);
+  });
+
+  it("refuses revisions that look like git options", async () => {
+    const q = encodeURIComponent(repo.dir);
+    const r = await a.request(req(`/api/repo/log?path=${q}&ref=--output%3D%2Ftmp%2Fx`));
+    expect(r.status).toBe(400);
+    const post = await a.request(
+      req(
+        "/api/stories",
+        {},
+        {
+          method: "POST",
+          body: JSON.stringify({
+            input: "x",
+            source: { kind: "local-commit", repoPath: repo.dir, rev: "--output=/tmp/x" },
+          }),
+        },
+      ),
+    );
+    expect(post.status).toBe(202); // accepted, then refused inside the job
+  });
+
+  it("maps model and effort choices onto roles", () => {
+    const engine = new Engine({
+      store: new Store(mkdtempSync(join(tmpdir(), "himyc-prof-"))),
+      runner: new ClaudeCodeRunner({ command: [SMART_FAKE_CLAUDE] }),
+    });
+    const p = engine.profile({ main: { model: "claude-opus-5-5", effort: "xhigh" } });
+    expect(p.roles).toMatchObject({
+      analysis: "claude-opus-5-5",
+      writing: "claude-opus-5-5",
+      light: "haiku",
+    });
+    expect(p.effort).toEqual({ analysis: "xhigh", writing: "xhigh", questions: "xhigh" });
+    expect(engine.profile().effort).toBeUndefined();
   });
 });

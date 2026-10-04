@@ -1,5 +1,6 @@
 // Engine API DTOs (Epic 02 routes). Shared by packages/server and apps/web.
 import { z } from "zod";
+import { SourceRef } from "./source";
 import { ChangeStory } from "./story";
 
 /** What would leave the machine, shown before any model call (Epic 13 D13.1). */
@@ -17,11 +18,42 @@ export const EgressPreview = z.object({
 });
 export type EgressPreview = z.infer<typeof EgressPreview>;
 
+export const EffortLevel = z.enum(["low", "medium", "high", "xhigh", "max"]);
+export type EffortLevel = z.infer<typeof EffortLevel>;
+
+const ModelSetting = z.object({
+  /** A Claude Code model alias (`opus`) or full name (`claude-opus-5-5`). */
+  model: z
+    .string()
+    .max(100)
+    .regex(/^[\w.:\-[\]]+$/)
+    .optional(),
+  effort: EffortLevel.optional(),
+});
+
+/** Model + effort for the two groups of stages; unset fields keep the defaults. */
+export const ModelChoice = z.object({
+  /** Investigation, structure and all the writing. */
+  main: ModelSetting.optional(),
+  /** Sorting every change (triage), which defaults to a fast model. */
+  light: ModelSetting.optional(),
+});
+export type ModelChoice = z.infer<typeof ModelChoice>;
+
+export const ModelOption = z.object({
+  id: z.string(),
+  label: z.string(),
+  note: z.string().optional(),
+});
+export type ModelOption = z.infer<typeof ModelOption>;
+
 export const CreateStoryRequest = z.object({
   input: z.string().min(1).max(2000),
   /** The user accepted the egress preview for this repository + runner. */
   consent: z.boolean().optional(),
-  model: z.string().max(100).optional(),
+  /** A structured source (from the repository browser); `input` is then just its label. */
+  source: SourceRef.optional(),
+  models: ModelChoice.optional(),
   investigation: z.boolean().optional(),
   allowLarge: z.boolean().optional(),
 });
@@ -49,6 +81,18 @@ export const JobEvent = z.discriminatedUnion("type", [
     detail: z.string().optional(),
   }),
   z.object({ type: z.literal("tool"), stage: z.string(), summary: z.string() }),
+  z.object({
+    type: z.literal("progress"),
+    stage: z.string(),
+    /** 0…1 for the whole stage; absent when it can't be counted. */
+    fraction: z.number().min(0).max(1).optional(),
+    summary: z.string(),
+    activity: z
+      .enum(["queued", "launching", "started", "thinking", "writing", "using-tool", "silent"])
+      .optional(),
+    elapsedMs: z.number(),
+    outputChars: z.number(),
+  }),
   z.object({ type: z.literal("partial"), headline: z.string(), chapters: z.array(z.string()) }),
   z.object({ type: z.literal("warning"), code: z.string(), message: z.string() }),
   z.object({ type: z.literal("done"), storyId: z.string(), status: ChangeStory.shape.status }),
@@ -77,3 +121,86 @@ export type LibraryItem = z.infer<typeof LibraryItem>;
 /** `GET /api/stories/:id` while the story is still being generated. */
 export const StoryPending = z.object({ status: z.literal("running"), jobId: z.string() });
 export type StoryPending = z.infer<typeof StoryPending>;
+
+/** `GET /api/doctor`: local checks only — none of them uses model quota. */
+export const DoctorCheck = z.object({
+  id: z.string(),
+  label: z.string(),
+  ok: z.boolean(),
+  detail: z.string(),
+  fix: z.string().optional(),
+});
+export type DoctorCheck = z.infer<typeof DoctorCheck>;
+
+export const RecentCall = z.object({
+  file: z.string(),
+  stage: z.string(),
+  model: z.string().optional(),
+  effort: z.string().optional(),
+  startedAt: z.string(),
+  /** ms until Claude Code reported its session had started */
+  startedAfterMs: z.number().optional(),
+  durationMs: z.number().optional(),
+  outcome: z.enum(["ok", "error", "unfinished"]),
+  detail: z.string().optional(),
+});
+export type RecentCall = z.infer<typeof RecentCall>;
+
+export const DoctorReport = z.object({
+  checks: z.array(DoctorCheck),
+  claude: z.object({
+    available: z.boolean(),
+    authenticated: z.union([z.boolean(), z.literal("unknown")]),
+    detail: z.string(),
+    billingNote: z.string().optional(),
+  }),
+  dataDir: z.string(),
+  logDir: z.string(),
+  recentCalls: z.array(RecentCall),
+});
+export type DoctorReport = z.infer<typeof DoctorReport>;
+
+// ── repository browser (local, read-only) ───────────────────────
+
+export const DirEntry = z.object({ name: z.string(), path: z.string(), isRepo: z.boolean() });
+export type DirEntry = z.infer<typeof DirEntry>;
+
+export const DirListing = z.object({
+  path: z.string(),
+  parent: z.string().nullable(),
+  home: z.string(),
+  isRepo: z.boolean(),
+  entries: z.array(DirEntry),
+  recent: z.array(z.string()),
+});
+export type DirListing = z.infer<typeof DirListing>;
+
+export const BranchSummary = z.object({
+  name: z.string(),
+  current: z.boolean(),
+  sha: z.string(),
+  subject: z.string(),
+  date: z.string(),
+});
+export type BranchSummary = z.infer<typeof BranchSummary>;
+
+export const RepoSummary = z.object({
+  root: z.string(),
+  name: z.string(),
+  branch: z.string().nullable(),
+  headSha: z.string(),
+  defaultBranch: z.string().nullable(),
+  branches: z.array(BranchSummary),
+});
+export type RepoSummary = z.infer<typeof RepoSummary>;
+
+export const CommitSummary = z.object({
+  sha: z.string(),
+  short: z.string(),
+  subject: z.string(),
+  author: z.string(),
+  date: z.string(),
+  refs: z.array(z.string()),
+  parents: z.number().int(),
+});
+export type CommitSummary = z.infer<typeof CommitSummary>;

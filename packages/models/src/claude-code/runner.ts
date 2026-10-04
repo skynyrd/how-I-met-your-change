@@ -1,5 +1,12 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EngineError, toJsonSchema } from "@himyc/schema";
@@ -7,6 +14,7 @@ import { McpToolServer } from "../mcp-http";
 import { generateValidated, type RawAttempt } from "../structured";
 import { ToolExecutor } from "../tools";
 import type {
+  ActivityPhase,
   GenerateBase,
   GenerateObjectRequest,
   Message,
@@ -56,6 +64,14 @@ export interface ClaudeCodeRunnerOptions {
   /** Extra env (tests). */
   env?: NodeJS.ProcessEnv;
   defaultTimeoutMs?: number;
+  /**
+   * Where to write one diagnostics log per CLI call: timings and event types,
+   * the arguments (without the prompt), stderr and the exit code. Never the
+   * prompt or the answer.
+   */
+  logDir?: string;
+  /** Report "silent" when the CLI has printed nothing for this long. */
+  silenceMs?: number;
 }
 
 interface StreamResult {
@@ -202,6 +218,7 @@ export class ClaudeCodeRunner implements ModelRunner {
         "--max-turns",
         String(tools ? req.tools!.budget.maxCalls + 4 : 4),
       ];
+      if (req.effort) args.push("--effort", req.effort);
       if (req.onEvent) args.push("--include-partial-messages");
       if (schema) args.push("--json-schema", JSON.stringify(schema));
       if (mcp) {
@@ -245,6 +262,7 @@ export class ClaudeCodeRunner implements ModelRunner {
     req: GenerateBase,
     expectTools: boolean,
   ): Promise<StreamResult> {
+    const schema = args.includes("--json-schema");
     const [cmd, ...prefix] = this.command;
     return new Promise((resolve, reject) => {
       const child = spawn(cmd!, [...prefix, ...args], {
@@ -257,10 +275,59 @@ export class ClaudeCodeRunner implements ModelRunner {
       let buffer = "";
       let stderr = "";
       let result: StreamResult | undefined;
+      const started = Date.now();
+      const log = this.openLog(req, args);
+      let lastOutput = Date.now();
+      let phase: ActivityPhase = "launching";
+      let outputChars = 0;
+      let blockKind: "thinking" | "text" | "structured" | "tool" | null = null;
+      let partialJson = "";
+      let silentReported = false;
+      const activity = (next: ActivityPhase, detail?: string) => {
+        phase = next;
+        req.onEvent?.({
+          type: "activity",
+          phase,
+          elapsedMs: Date.now() - started,
+          outputChars,
+          ...(detail ? { detail } : {}),
+        });
+      };
+      activity(
+        "launching",
+        `claude --model ${req.model}${req.effort ? ` --effort ${req.effort}` : ""}`,
+      );
+      const watchdog = setInterval(
+        () => {
+          const quiet = Date.now() - lastOutput;
+          if (quiet >= (this.opts.silenceMs ?? 45_000) && !silentReported) {
+            silentReported = true;
+            const tail = stderr.trim().split("\n").slice(-3).join(" · ").slice(0, 300);
+            log?.({ t: Date.now() - started, silentForMs: quiet, stderrTail: tail });
+            activity(
+              "silent",
+              phase === "launching"
+                ? `Claude Code has not started answering after ${Math.round(quiet / 1000)}s${tail ? ` — ${tail}` : ""}`
+                : `No output from Claude Code for ${Math.round(quiet / 1000)}s${tail ? ` — ${tail}` : ""}`,
+            );
+          } else if (phase !== "silent") {
+            // a heartbeat, so elapsed time keeps moving in the UI
+            activity(phase);
+          }
+        },
+        Math.min(2000, Math.max(100, (this.opts.silenceMs ?? 45_000) / 3)),
+      );
       const finish = (err: Error | null, value?: StreamResult) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        clearInterval(watchdog);
+        log?.({
+          t: Date.now() - started,
+          end: err ? `error: ${err.message}` : "ok",
+          exitCode: child.exitCode,
+          stderrTail: stderr.slice(-2000),
+        });
         req.signal?.removeEventListener("abort", onAbort);
         if (err) {
           // Wait for the process to exit before rejecting: on Windows its cwd
@@ -298,7 +365,12 @@ export class ClaudeCodeRunner implements ModelRunner {
         } catch {
           return;
         }
+        lastOutput = Date.now();
+        if (silentReported) silentReported = false;
+        if (ev.type !== "stream_event" || phase === "launching")
+          log?.({ t: Date.now() - started, type: ev.type, subtype: ev.subtype });
         if (ev.type === "system" && ev.subtype === "init") {
+          activity("started", `Claude Code started · ${String(ev.model ?? req.model)}`);
           const problem = this.checkIsolation(ev, expectTools);
           if (problem === FALLBACK) finish(new IsolationFallback("our MCP server was not loaded"));
           else if (problem)
@@ -314,10 +386,51 @@ export class ClaudeCodeRunner implements ModelRunner {
             reason: String(ev.error ?? "retry"),
           });
         } else if (ev.type === "stream_event") {
-          const delta = (ev.event as { delta?: { type?: string; text?: string } } | undefined)
-            ?.delta;
-          if (delta?.type === "text_delta" && delta.text)
+          const se = ev.event as
+            | {
+                type?: string;
+                content_block?: { type?: string; name?: string };
+                delta?: { type?: string; text?: string; partial_json?: string; thinking?: string };
+              }
+            | undefined;
+          if (se?.type === "content_block_start") {
+            const b = se.content_block;
+            blockKind =
+              b?.type === "thinking" || b?.type === "redacted_thinking"
+                ? "thinking"
+                : b?.type === "tool_use"
+                  ? b.name === "StructuredOutput"
+                    ? "structured"
+                    : "tool"
+                  : "text";
+            activity(
+              blockKind === "thinking"
+                ? "thinking"
+                : blockKind === "tool"
+                  ? "using-tool"
+                  : "writing",
+              blockKind === "tool" ? b?.name?.replace(`mcp__${MCP_SERVER}__`, "") : undefined,
+            );
+          }
+          const delta = se?.delta;
+          if (delta?.type === "text_delta" && delta.text) {
+            outputChars += delta.text.length;
             req.onEvent?.({ type: "text", delta: delta.text });
+            if (schema && blockKind === "text") {
+              partialJson += delta.text;
+              req.onEvent?.({ type: "partial", json: partialJson });
+            }
+          } else if (delta?.type === "input_json_delta" && delta.partial_json) {
+            if (blockKind === "structured") {
+              outputChars += delta.partial_json.length;
+              partialJson += delta.partial_json;
+              req.onEvent?.({ type: "partial", json: partialJson });
+            }
+          } else if (delta?.type === "thinking_delta" && delta.thinking) {
+            outputChars += delta.thinking.length;
+          }
+        } else if (ev.type === "assistant" && phase !== "writing" && phase !== "using-tool") {
+          activity("writing");
         } else if (ev.type === "result") {
           result = ev as StreamResult;
         }
@@ -360,6 +473,38 @@ export class ClaudeCodeRunner implements ModelRunner {
       child.stdin.on("error", () => {}); // EPIPE if the CLI exits early
       child.stdin.end(prompt);
     });
+  }
+
+  /** One JSON-lines diagnostics file per call; keeps the newest 60. */
+  private openLog(req: GenerateBase, args: string[]): ((entry: object) => void) | undefined {
+    const dir = this.opts.logDir;
+    if (!dir) return undefined;
+    try {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const old = readdirSync(dir)
+        .filter((f) => f.endsWith(".jsonl"))
+        .sort();
+      for (const f of old.slice(0, Math.max(0, old.length - 59))) removeQuietly(join(dir, f));
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const file = join(
+        dir,
+        `${stamp}-${(req.meta?.stage ?? "call").replace(/[^\w-]/g, "_")}.jsonl`,
+      );
+      const write = (entry: object) => {
+        try {
+          appendFileSync(file, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
+        } catch {}
+      };
+      // the prompt goes over stdin and the system prompt is a file: neither is logged
+      write({
+        t: 0,
+        command: this.command.join(" "),
+        args: args.map((a, i) => (args[i - 1] === "--json-schema" ? "<schema>" : a)),
+      });
+      return write;
+    } catch {
+      return undefined;
+    }
   }
 
   /** Fail closed if the session loaded anything beyond our tools (D6.5). */

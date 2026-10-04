@@ -130,6 +130,17 @@ export class Store {
     writeJson(join(this.root, "settings.json"), s);
   }
 
+  /** Local repositories stories were made from, newest first (for the repository browser). */
+  recentRepos(): string[] {
+    return this.settings().recentRepos ?? [];
+  }
+
+  addRecentRepo(path: string) {
+    const s = this.settings();
+    s.recentRepos = [path, ...(s.recentRepos ?? []).filter((p) => p !== path)].slice(0, 12);
+    this.saveSettings(s);
+  }
+
   hasConsent(repo: string, runner: string): boolean {
     return this.settings().consents.some((c) => c.repo === repo && c.runner === runner);
   }
@@ -144,6 +155,7 @@ export class Store {
 
 export interface Settings {
   consents: { repo: string; runner: string; at: string }[];
+  recentRepos?: string[];
   activeProfile?: string;
   investigation?: { enabled: boolean; maxCalls: number; maxBytes: number };
 }

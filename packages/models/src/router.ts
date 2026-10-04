@@ -1,5 +1,6 @@
 import { EngineError } from "@himyc/schema";
 import type {
+  Effort,
   GenerateBase,
   GenerateObjectRequest,
   ModelRunner,
@@ -13,6 +14,8 @@ export interface Profile {
   /** Model per role; missing roles fall back to `default`. */
   roles: Partial<Record<Role, string>>;
   default: string;
+  /** Reasoning effort per role; missing roles use the runner's default. */
+  effort?: Partial<Record<Role, Effort>>;
 }
 
 export const DEFAULT_PROFILES: Record<string, Profile> = {
@@ -39,6 +42,9 @@ class Semaphore {
   private queue: (() => void)[] = [];
   private active = 0;
   constructor(private readonly limit: number) {}
+  get busy(): boolean {
+    return this.active >= this.limit;
+  }
   async run<T>(fn: () => Promise<T>): Promise<T> {
     if (this.active >= this.limit) await new Promise<void>((r) => this.queue.push(r));
     this.active++;
@@ -54,6 +60,7 @@ class Semaphore {
 export interface Routed {
   runner: ModelRunner;
   model: string;
+  effort?: Effort;
   generateObject<T>(req: Omit<GenerateObjectRequest<T>, "model">): Promise<ObjectResult<T>>;
   generateText(req: Omit<GenerateBase, "model">): Promise<TextResult>;
 }
@@ -82,12 +89,31 @@ export class ModelRouter {
         },
       );
     const model = this.profile.roles[role] ?? this.profile.default;
+    const effort = this.profile.effort?.[role];
     const sem = this.limits.get(runner.info.id)!;
+    const queued = (req: Pick<GenerateBase, "onEvent">) => {
+      if (sem.busy)
+        req.onEvent?.({
+          type: "activity",
+          phase: "queued",
+          elapsedMs: 0,
+          outputChars: 0,
+          detail: "Waiting for another Claude Code call to finish",
+        });
+    };
+    const extra = effort ? { model, effort } : { model };
     return {
       runner,
       model,
-      generateObject: (req) => sem.run(() => runner.generateObject({ ...req, model })),
-      generateText: (req) => sem.run(() => runner.generateText({ ...req, model })),
+      ...(effort ? { effort } : {}),
+      generateObject: (req) => {
+        queued(req);
+        return sem.run(() => runner.generateObject({ ...req, ...extra }));
+      },
+      generateText: (req) => {
+        queued(req);
+        return sem.run(() => runner.generateText({ ...req, ...extra }));
+      },
     };
   }
 }

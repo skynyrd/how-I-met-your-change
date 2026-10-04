@@ -1,10 +1,15 @@
 import {
   type ApiError,
   ChangeStory,
+  type CommitSummary,
   type CreateStoryRequest,
   DiffBundle,
+  type DirListing,
+  type DoctorReport,
   JobEvent,
   type LibraryItem,
+  type ModelOption,
+  type RepoSummary,
 } from "@himyc/schema";
 
 export interface StoryPayload {
@@ -114,6 +119,43 @@ export class ApiDataSource implements DataSource {
     return { story: ChangeStory.parse(raw.story), bundle: DiffBundle.parse(raw.bundle) };
   }
 
+  /** Local checks only (`claude --version`, `claude auth status`, git): no model quota. */
+  async doctor(): Promise<DoctorReport> {
+    return (await (await this.request("/api/doctor")).json()) as DoctorReport;
+  }
+
+  async providerStatus(): Promise<{ ok: boolean; detail: string }> {
+    const [p] = (await (await this.request("/api/providers")).json()) as {
+      label: string;
+      status: { available: boolean; authenticated: boolean | "unknown"; detail: string };
+    }[];
+    if (!p) return { ok: false, detail: "No model runner configured" };
+    return {
+      ok: p.status.available && p.status.authenticated !== false,
+      detail: p.status.detail,
+    };
+  }
+
+  async models(): Promise<ModelOption[]> {
+    return (await (await this.request("/api/models")).json()) as ModelOption[];
+  }
+
+  async browse(path?: string): Promise<DirListing> {
+    const q = path ? `?path=${encodeURIComponent(path)}` : "";
+    return (await (await this.request(`/api/browse${q}`)).json()) as DirListing;
+  }
+
+  async repo(path: string): Promise<RepoSummary> {
+    return (await (
+      await this.request(`/api/repo?path=${encodeURIComponent(path)}`)
+    ).json()) as RepoSummary;
+  }
+
+  async log(path: string, ref = "HEAD", skip = 0): Promise<CommitSummary[]> {
+    const q = new URLSearchParams({ path, ref, skip: String(skip), limit: "40" });
+    return (await (await this.request(`/api/repo/log?${q}`)).json()) as CommitSummary[];
+  }
+
   async create(req: CreateStoryRequest): Promise<string> {
     const res = await this.request("/api/stories", { method: "POST", body: JSON.stringify(req) });
     return ((await res.json()) as { jobId: string }).jobId;
@@ -183,3 +225,6 @@ function readToken(): string | undefined {
     return m?.[1];
   }
 }
+
+/** The page's connection to the local engine (one per tab). */
+export const api = new ApiDataSource();

@@ -74,15 +74,40 @@ export interface GenerateBase {
   signal?: AbortSignal;
   timeoutMs?: number;
   tools?: { defs: ToolDef[]; budget: ToolBudget };
+  /** Reasoning effort, where the runner supports it (Claude Code `--effort`). */
+  effort?: Effort;
   /** Called with tool calls and text deltas as they happen (progress UI). */
   onEvent?: (e: RunnerEvent) => void;
   meta?: { storyId?: string; stage?: string };
 }
 
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+export const EFFORTS: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
+
+/** What the model process is doing right now (progress UI and diagnostics). */
+export type ActivityPhase =
+  | "queued"
+  | "launching"
+  | "started"
+  | "thinking"
+  | "writing"
+  | "using-tool"
+  | "silent";
+
 export type RunnerEvent =
   | { type: "text"; delta: string }
   | { type: "tool"; call: ToolCallRecord }
-  | { type: "retry"; attempt: number; reason: string };
+  | { type: "retry"; attempt: number; reason: string }
+  | {
+      type: "activity";
+      phase: ActivityPhase;
+      elapsedMs: number;
+      /** Characters of answer (or thinking) received so far. */
+      outputChars: number;
+      detail?: string;
+    }
+  /** The structured answer as streamed so far (incomplete JSON). */
+  | { type: "partial"; json: string };
 
 export interface GenerateObjectRequest<T> extends GenerateBase {
   schema: z.ZodType<T>;

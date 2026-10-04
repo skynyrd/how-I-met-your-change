@@ -3,21 +3,17 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react
 import { BrowserRouter, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
 import styles from "./App.module.css";
 import { StoryModel } from "./data/model";
-import {
-  ApiDataSource,
-  type DataSource,
-  FixtureDataSource,
-  type StoryPayload,
-} from "./data/source";
+import { api, type DataSource, FixtureDataSource, type StoryPayload } from "./data/source";
 import { DiffPage } from "./diff/DiffPage";
+import { DoctorPage } from "./doctor/DoctorPage";
 import { HomePage } from "./home/HomePage";
+import { NewStoryPage } from "./new/NewStoryPage";
 import { RunningStory } from "./run/RunningStory";
 import { TopBar } from "./shell/TopBar";
 import { SpecimenPage } from "./specimen/SpecimenPage";
 import { StoryPage } from "./story/StoryPage";
 
 const fixtures = new FixtureDataSource();
-const api = new ApiDataSource();
 
 export function App() {
   return (
@@ -25,6 +21,8 @@ export function App() {
       <Routes>
         <Route path="/" element={<HomePage sources={[api, fixtures]} api={api} />} />
         <Route path="/run/:jobId" element={<RunRoute />} />
+        <Route path="/doctor" element={<DoctorPage api={api} />} />
+        <Route path="/new" element={<NewStoryPage api={api} />} />
         <Route path="/specimen" element={<SpecimenPage />} />
         <Route
           path="/fixture/:id"

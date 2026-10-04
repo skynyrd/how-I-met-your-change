@@ -12,10 +12,15 @@ import { existsSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { ClaudeCodeRunner } from "@himyc/models";
-import { describeSource, EngineError, type ErrorCode, isEngineError } from "@himyc/schema";
-import { Engine, type RunningServer, startServer } from "@himyc/server";
-import { GitRunner, INPUT_EXAMPLES, parseInput, TokenChain } from "@himyc/sources";
+import {
+  describeSource,
+  EngineError,
+  type ErrorCode,
+  isEngineError,
+  ModelChoice,
+} from "@himyc/schema";
+import { Engine, type RunningServer, doctor as runDoctor, startServer } from "@himyc/server";
+import { INPUT_EXAMPLES, parseInput } from "@himyc/sources";
 import { Store } from "@himyc/store";
 import { renderPreview, renderSummary, StageNarrator } from "./output";
 
@@ -33,7 +38,10 @@ Input
 Options
   --json                  print the story JSON to stdout (no browser)
   --out <file>            also write {story, bundle} JSON to a file
-  --model <alias|id>      use one model for every stage (e.g. opus, sonnet)
+  --model <alias|name>    model for analysis and writing (opus, sonnet, claude-opus-5-5…)
+  --effort <level>        effort for analysis and writing: low, medium, high, xhigh, max
+  --light-model <name>    model for sorting the changes (default: haiku)
+  --light-effort <level>  effort for sorting the changes
   --no-investigation      don't let the model read the repository beyond the diff
   --yes                   don't ask before sending code to the model provider
   --allow-large           continue even when the change is very large
@@ -56,6 +64,9 @@ async function main(argv: string[]): Promise<number> {
       json: { type: "boolean" },
       out: { type: "string" },
       model: { type: "string" },
+      effort: { type: "string" },
+      "light-model": { type: "string" },
+      "light-effort": { type: "string" },
       "no-investigation": { type: "boolean" },
       yes: { type: "boolean", short: "y" },
       "allow-large": { type: "boolean" },
@@ -73,13 +84,13 @@ async function main(argv: string[]): Promise<number> {
   const port = values.port ? Number(values.port) : undefined;
   if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536))
     throw new EngineError("INPUT_INVALID", `Not a port number: ${values.port}`);
-  if (positionals[0] === "doctor") return doctor(store);
   if (positionals[0] === "ls") {
     for (const s of store.listStories())
       console.log(`${s.id}  ${s.generatedAt.slice(0, 16)}  ${s.status.padEnd(8)}  ${s.title}`);
     return 0;
   }
   const engine = new Engine({ store });
+  if (positionals[0] === "doctor") return doctor(engine);
   if (positionals[0] === "open") {
     const server = await serveReader(engine, { port, dev: !!values.dev });
     show(server, "/", !values["no-open"], !!values.dev);
@@ -87,6 +98,15 @@ async function main(argv: string[]): Promise<number> {
     await stopOnInterrupt(server);
     return 0;
   }
+
+  const models = ModelChoice.safeParse({
+    main: { model: values.model, effort: values.effort },
+    light: { model: values["light-model"], effort: values["light-effort"] },
+  });
+  if (!models.success)
+    throw new EngineError("INPUT_INVALID", "Unknown model or effort", {
+      hint: "Effort is one of low, medium, high, xhigh, max; models look like opus or claude-opus-5-5.",
+    });
 
   const input = positionals.join(" ");
   const narrator = new StageNarrator(process.stderr);
@@ -107,7 +127,7 @@ async function main(argv: string[]): Promise<number> {
   const opts = {
     investigation,
     allowLarge: !!values["allow-large"],
-    ...(values.model ? { model: values.model } : {}),
+    models: models.data,
     onEvent: narrator.event.bind(narrator),
   };
 
@@ -115,7 +135,7 @@ async function main(argv: string[]): Promise<number> {
   if (!values.json && process.stdout.isTTY) {
     const server = await serveReader(engine, { port, dev: !!values.dev });
     const job = server.jobs.startPrepared(prepared, opts, input);
-    const path = `/s/${engine.storyId(prepared, values.model)}`;
+    const path = `/s/${engine.storyId(prepared, models.data)}`;
     show(server, path, !values["no-open"], !!values.dev);
     let stopping = false;
     const stop = () => {
@@ -232,26 +252,26 @@ function stopOnInterrupt(server: RunningServer): Promise<void> {
   });
 }
 
-async function doctor(store: Store): Promise<number> {
-  const ok = (b: boolean) => (b ? "✓" : "✗");
-  const git = await new GitRunner()
-    .run(["--version"], { cwd: process.cwd(), allowFailure: true })
-    .catch(() => null);
-  console.log(
-    `${ok(Number(process.versions.node.split(".")[0]) >= 22)} node ${process.versions.node}`,
-  );
-  console.log(`${ok(!!git)} ${git?.trim() ?? "git not found — install git"}`);
-  const s = await new ClaudeCodeRunner().status();
-  console.log(
-    `${ok(s.available && s.authenticated !== false)} Claude Code: ${s.detail}${s.fix ? `\n    → ${s.fix}` : ""}`,
-  );
-  if (s.billingNote) console.log(`    ${s.billingNote}`);
-  const gh = await new TokenChain().getToken();
-  console.log(
-    `${ok(true)} GitHub: ${gh ? `token from ${gh.source}` : "no token (public repositories only, low rate limit)"}`,
-  );
-  console.log(`  data directory: ${store.root}`);
-  return s.available ? 0 : 1;
+async function doctor(engine: Engine): Promise<number> {
+  const r = await runDoctor(engine);
+  for (const c of r.checks)
+    console.log(`${c.ok ? "✓" : "✗"} ${c.label}: ${c.detail}${c.fix ? `\n    → ${c.fix}` : ""}`);
+  if (r.claude.billingNote) console.log(`    ${r.claude.billingNote}`);
+  console.log(`  data directory: ${r.dataDir}`);
+  if (r.recentCalls.length) {
+    console.log(`\nRecent Claude Code calls (logs in ${r.logDir}):`);
+    for (const c of r.recentCalls) {
+      const took = c.durationMs !== undefined ? `${Math.round(c.durationMs / 1000)}s` : "—";
+      const start =
+        c.startedAfterMs !== undefined
+          ? `started after ${(c.startedAfterMs / 1000).toFixed(1)}s`
+          : "never started";
+      console.log(
+        `  ${c.outcome === "ok" ? "✓" : c.outcome === "error" ? "✗" : "…"} ${c.stage.padEnd(16)} ${(c.model ?? "").padEnd(8)} ${start}, ${c.outcome} ${took}${c.detail ? `\n      ${c.detail}` : ""}`,
+      );
+    }
+  }
+  return r.checks.every((c) => c.ok) ? 0 : 1;
 }
 
 main(process.argv.slice(2)).then(

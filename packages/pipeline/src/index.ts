@@ -15,6 +15,7 @@ export {
   type StageId,
   storyIdFor,
 } from "./pipeline";
+export { countKey, lastString, type ProgressEvent, ProgressTracker } from "./progress";
 export * as prompts from "./prompts";
 export { ContextRegistry, type RepoReader, repoTools } from "./repo-tools";
 export * from "./schemas";

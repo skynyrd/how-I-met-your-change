@@ -42,11 +42,11 @@ export class JobRunner {
   /** A request from the UI: resolve, ask for consent if needed, then generate. */
   start(req: CreateStoryRequest): Job {
     return this.launch(req.input, async (job) => {
-      const prepared = await this.engine.prepare(req.input, (phase, detail) =>
+      const prepared = await this.engine.prepare(req.source ?? req.input, (phase, detail) =>
         this.emit(job, { type: "source", phase, ...(detail ? { detail } : {}) }),
       );
       const status = await this.engine.checkRunner();
-      this.identify(job, this.engine.storyId(prepared, req.model));
+      this.identify(job, this.engine.storyId(prepared, req.models));
       if (!this.engine.hasConsent(prepared)) {
         if (!req.consent) {
           job.status = "needs-consent";
@@ -64,7 +64,7 @@ export class JobRunner {
         this.engine.recordConsent(prepared);
       }
       await this.generate(job, prepared, {
-        ...(req.model ? { model: req.model } : {}),
+        ...(req.models ? { models: req.models } : {}),
         ...(req.investigation !== undefined ? { investigation: req.investigation } : {}),
         ...(req.allowLarge ? { allowLarge: true } : {}),
       });
@@ -78,7 +78,7 @@ export class JobRunner {
     input = prepared.repoKey,
   ): Job {
     return this.launch(input, async (job) => {
-      this.identify(job, this.engine.storyId(prepared, opts.model));
+      this.identify(job, this.engine.storyId(prepared, opts.models));
       await this.generate(job, prepared, opts);
     });
   }
@@ -172,6 +172,11 @@ export class JobRunner {
   }
 
   private emit(job: JobState, e: JobEvent) {
+    // progress is frequent: late subscribers only need the latest per stage
+    if (e.type === "progress") {
+      const i = job.events.findIndex((x) => x.type === "progress" && x.stage === e.stage);
+      if (i !== -1) job.events.splice(i, 1);
+    }
     job.events.push(e);
     for (const fn of job.listeners) fn(e);
   }
@@ -211,6 +216,16 @@ function convert(e: PipelineEvent): JobEvent | null {
         chapters: e.story.teachingOrder
           .map((id) => e.story.concepts.find((c) => c.id === id)?.title)
           .filter((t): t is string => !!t),
+      };
+    case "progress":
+      return {
+        type: "progress",
+        stage: e.stage,
+        ...(e.fraction !== undefined ? { fraction: e.fraction } : {}),
+        summary: e.summary,
+        ...(e.activity ? { activity: e.activity } : {}),
+        elapsedMs: e.elapsedMs,
+        outputChars: e.outputChars,
       };
     case "warning":
       return { type: "warning", code: e.code, message: e.message };

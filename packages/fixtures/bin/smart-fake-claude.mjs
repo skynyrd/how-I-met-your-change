@@ -16,9 +16,10 @@ if (args[0] === "auth") {
 }
 let prompt = "";
 for await (const c of process.stdin) prompt += c;
-// slow down on purpose to observe progress UIs
-if (process.env.HIMYC_FAKE_DELAY_MS)
-  await new Promise((r) => setTimeout(r, Number(process.env.HIMYC_FAKE_DELAY_MS)));
+// HIMYC_FAKE_DELAY_MS slows the answer down on purpose (progress UIs): half of
+// it "thinking", half streaming the structured answer in chunks
+const delay = Number(process.env.HIMYC_FAKE_DELAY_MS ?? 0);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const flag = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
 if (process.env.HIMYC_FAKE_LOG)
   appendFileSync(process.env.HIMYC_FAKE_LOG, `${prompt.split("\n")[0]}\n`);
@@ -241,6 +242,31 @@ if (task === "triage") {
 } else {
   value = {};
 }
+if (args.includes("--include-partial-messages")) {
+  const ev = (event) => out({ type: "stream_event", event });
+  ev({ type: "content_block_start", index: 0, content_block: { type: "thinking" } });
+  ev({
+    type: "content_block_delta",
+    index: 0,
+    delta: { type: "thinking_delta", thinking: "Hmm." },
+  });
+  await sleep(delay / 2);
+  ev({
+    type: "content_block_start",
+    index: 1,
+    content_block: { type: "tool_use", name: "StructuredOutput" },
+  });
+  const json = JSON.stringify(value);
+  const step = Math.max(1, Math.ceil(json.length / 8));
+  for (let i = 0; i < json.length; i += step) {
+    ev({
+      type: "content_block_delta",
+      index: 1,
+      delta: { type: "input_json_delta", partial_json: json.slice(i, i + step) },
+    });
+    await sleep(delay / 16);
+  }
+} else await sleep(delay);
 out({
   type: "result",
   subtype: "success",

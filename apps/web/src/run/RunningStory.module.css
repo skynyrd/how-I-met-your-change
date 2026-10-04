@@ -32,30 +32,45 @@
   font-variant-ligatures: none;
 }
 
-/* ── progress as sentences ─────────────────────────────── */
+/* ── overall progress ─────────────────────────────────── */
+.overall {
+  margin-top: var(--s-6);
+}
+
+.overall-bar {
+  height: 4px;
+  background: var(--rule);
+  overflow: hidden;
+}
+
+.overall-bar span {
+  display: block;
+  height: 100%;
+  background: var(--mark);
+  transition: width var(--dur-3) var(--ease-out);
+}
+
+.overall-text {
+  margin-top: var(--s-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+/* ── steps ─────────────────────────────────────────────── */
 .stages {
-  margin: var(--s-7) 0 0;
+  margin: var(--s-6) 0 0;
   padding: 0;
   list-style: none;
   border-top: var(--rule-w) solid var(--rule);
 }
 
 .stages > li {
-  padding: var(--s-3) 0 var(--s-3) var(--s-5);
+  padding: var(--s-3) 0;
   border-bottom: var(--rule-w) solid var(--rule);
-  position: relative;
   color: var(--ink-3);
   transition: color var(--dur-2) var(--ease-out);
-}
-
-.stages > li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 1.3em;
-  width: 0.5rem;
-  height: 1px;
-  background: var(--rule);
 }
 
 .stages > li[data-state="done"],
@@ -67,38 +82,82 @@
   color: var(--ink);
 }
 
-.stages > li[data-state="current"]::before {
-  background: var(--mark);
-  height: 2px;
-  animation: breathe 1.8s var(--ease-in-out) infinite;
-}
-
 .stages > li[data-state="failed"] {
   color: var(--diff-del-ink);
 }
 
-@keyframes breathe {
-  50% {
-    width: 0.9rem;
+.step-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-4);
+}
+
+.stage-text {
+  min-width: 0;
+}
+
+.step-meta {
+  flex: none;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.bar {
+  position: relative;
+  height: 2px;
+  margin-top: var(--s-2);
+  background: var(--rule);
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--mark);
+  transition: width var(--dur-3) var(--ease-out);
+}
+
+/* not countable: a slow sliding segment, never a fake percentage */
+.bar[data-indeterminate] span {
+  width: 30% !important;
+  animation: slide 1.6s var(--ease-in-out) infinite;
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stages > li[data-state="current"]::before {
+  .bar[data-indeterminate] span {
     animation: none;
+    width: 100% !important;
+    opacity: 0.35;
   }
 }
 
-.stage-text {
-  display: block;
+.stages > li[data-activity="silent"] .bar span {
+  background: var(--diff-del-ink);
 }
 
+.summary,
 .detail {
-  display: block;
-  margin-top: 0.1em;
+  margin-top: var(--s-2);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  color: var(--ink);
 }
 
 .reads {
@@ -110,6 +169,24 @@
   line-height: 1.7;
   color: var(--ink-2);
   font-variant-ligatures: none;
+}
+
+/* ── Claude went quiet ─────────────────────────────────── */
+.silent {
+  margin-top: var(--s-5);
+  padding-left: var(--s-5);
+  border-left: 2px solid var(--diff-del-ink);
+}
+
+.silent h2 {
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.silent p {
+  margin-top: var(--s-2);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 
 /* ── consent ───────────────────────────────────────────── */

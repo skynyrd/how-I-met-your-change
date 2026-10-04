@@ -1,5 +1,6 @@
 // The engine: input → raw change → inventory → (consent) → story. Used by the
 // HTTP job runner and, through it, by the CLI (Epic 02).
+import { join } from "node:path";
 import { buildInventory, isHardMechanical } from "@himyc/inventory";
 import {
   ClaudeCodeRunner,
@@ -21,9 +22,12 @@ import {
   type DiffBundle,
   type EgressPreview,
   EngineError,
+  type ModelChoice,
+  type ModelOption,
   type SourceRef,
 } from "@himyc/schema";
 import {
+  assertSafeRevs,
   GitHubSource,
   LocalGitSource,
   parseInput,
@@ -39,7 +43,7 @@ export interface EngineOptions {
 }
 
 export interface GenerateOptions {
-  model?: string;
+  models?: ModelChoice;
   investigation?: boolean;
   allowLarge?: boolean;
   signal?: AbortSignal;
@@ -58,17 +62,23 @@ export class Engine {
   readonly store: Store;
   readonly runner: ModelRunner;
 
+  /** One diagnostics file per Claude Code call (no prompts, no answers). */
+  get logDir(): string {
+    return join(this.store.root, "logs");
+  }
+
   constructor(opts: EngineOptions) {
     this.store = opts.store;
-    this.runner = opts.runner ?? new ClaudeCodeRunner();
+    this.runner = opts.runner ?? new ClaudeCodeRunner({ logDir: this.logDir });
   }
 
   /** Resolve the input and build its inventory. No model is involved yet. */
   async prepare(
-    input: string,
+    input: string | SourceRef,
     onProgress?: (phase: string, detail?: string) => void,
   ): Promise<PreparedChange> {
-    const ref = parseInput(input);
+    const ref = typeof input === "string" ? parseInput(input) : input;
+    assertSafeRevs(ref);
     const progress = (e: { phase: string; detail?: string }) => onProgress?.(e.phase, e.detail);
     const raw =
       ref.kind === "local-commit" || ref.kind === "local-range"
@@ -83,6 +93,7 @@ export class Engine {
       readHead: (path, side) => raw.files.read(path, side),
     });
     const repoKey = "repoPath" in ref ? ref.repoPath : `${ref.host}/${ref.owner}/${ref.repo}`;
+    if ("repoPath" in ref) this.store.addRecentRepo(ref.repoPath);
     return { ref, raw, inventory, repoKey };
   }
 
@@ -98,13 +109,46 @@ export class Engine {
     return status;
   }
 
-  profile(model?: string): Profile {
+  /** The default profile with the user's model and effort choices applied. */
+  profile(choice: ModelChoice = {}): Profile {
     const base = { ...DEFAULT_PROFILES["claude-plan"]!, runner: this.runner.info.id };
-    return model ? { runner: base.runner, default: model, roles: {} } : base;
+    const main = choice.main?.model;
+    const light = choice.light?.model;
+    const roles = {
+      ...base.roles,
+      ...(main ? { analysis: main, writing: main, questions: main } : {}),
+      ...(light ? { light } : {}),
+    };
+    const effort: Profile["effort"] = {};
+    if (choice.main?.effort)
+      Object.assign(effort, {
+        analysis: choice.main.effort,
+        writing: choice.main.effort,
+        questions: choice.main.effort,
+      });
+    if (choice.light?.effort) effort.light = choice.light.effort;
+    return {
+      runner: base.runner,
+      default: main ?? base.default,
+      roles,
+      ...(Object.keys(effort).length ? { effort } : {}),
+    };
   }
 
-  storyId(p: PreparedChange, model?: string): string {
-    return storyIdFor(p.raw.source, p.raw.meta, this.profile(model));
+  storyId(p: PreparedChange, choice?: ModelChoice): string {
+    return storyIdFor(p.raw.source, p.raw.meta, this.profile(choice));
+  }
+
+  /** Models offered in the UI: aliases follow the latest version; full names pin one. */
+  async models(): Promise<ModelOption[]> {
+    const aliases = await this.runner.listModels();
+    return [
+      ...aliases.map((m) => ({ id: m.id, label: m.label, note: "always the latest" })),
+      { id: "claude-fable-5-1", label: "Fable 5.1" },
+      { id: "claude-opus-5-5", label: "Opus 5.5" },
+      { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+      { id: "claude-haiku-4-5-20251001", label: "Haiku 4.5" },
+    ];
   }
 
   /** What would leave the machine (Epic 13 D13.1). */
@@ -157,7 +201,7 @@ export class Engine {
       );
     const router = new ModelRouter(
       new Map([[this.runner.info.id, this.runner]]),
-      this.profile(opts.model),
+      this.profile(opts.models),
     );
     const { story, bundle } = await analyzeChange(
       {

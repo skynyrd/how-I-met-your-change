@@ -22,7 +22,7 @@ export {
   startDeviceFlow,
 } from "./github/device-flow";
 export { GitHubSource, type GitHubSourceOptions } from "./github/source";
-export { INPUT_EXAMPLES, parseInput } from "./input";
+export { assertSafeRevs, INPUT_EXAMPLES, isSafeRev, parseInput } from "./input";
 export { LocalGitSource, MERGE_WARNING } from "./local";
 export { GitRepo } from "./repo";
 export type * from "./types";

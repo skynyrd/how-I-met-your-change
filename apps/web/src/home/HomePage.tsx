@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { ApiDataSource, DataSource, StoryListItem } from "../data/source";
+import { cleanChoice, useModelChoice } from "../new/modelChoice";
 import { TopBar } from "../shell/TopBar";
 import styles from "./HomePage.module.css";
 
@@ -66,6 +67,7 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
 /** The quiet input (Epic 08 `QuietInput`): one line, no box chrome. */
 function NewStory({ api }: { api: ApiDataSource }) {
   const navigate = useNavigate();
+  const [choice] = useModelChoice();
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,7 +78,7 @@ function NewStory({ api }: { api: ApiDataSource }) {
     setBusy(true);
     setError(null);
     try {
-      const jobId = await api.create({ input: value });
+      const jobId = await api.create({ input: value, models: cleanChoice(choice) });
       navigate(`/run/${jobId}`, { state: { input: value } });
     } catch (err) {
       setError((err as Error).message);
@@ -107,6 +109,9 @@ function NewStory({ api }: { api: ApiDataSource }) {
           {error}
         </p>
       ) : null}
+      <p className={styles.browse}>
+        <Link to="/new">Browse a repository and pick a commit, branch or range →</Link>
+      </p>
     </form>
   );
 }

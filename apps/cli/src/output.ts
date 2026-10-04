@@ -27,16 +27,48 @@ const STAGE_TEXT: Record<string, string> = {
 /** Typographic progress on stderr (Epic 15 "waiting is part of the story"). */
 export class StageNarrator {
   private readonly started = Date.now();
+  private status = false;
+  private lastSilent = "";
   constructor(private readonly out: NodeJS.WriteStream) {}
 
+  /** Clear the live status line before printing a permanent one. */
+  private write(s: string) {
+    if (this.status) {
+      this.out.write("\r\x1b[2K");
+      this.status = false;
+    }
+    this.out.write(s);
+  }
+
   line(s: string) {
-    this.out.write(`${s}\n`);
+    this.write(`${s}\n`);
   }
   warn(s: string) {
-    this.out.write(`${mark("!")} ${s}\n`);
+    this.write(`${mark("!")} ${s}\n`);
   }
   progress(phase: string, detail?: string) {
-    this.out.write(dim(`  ${phase}${detail ? ` ${detail}` : ""}…\n`));
+    this.write(dim(`  ${phase}${detail ? ` ${detail}` : ""}…\n`));
+  }
+
+  /** One live line: a bar (when countable) and what Claude is doing now. */
+  private live(e: Extract<PipelineEvent, { type: "progress" }>) {
+    if (!this.out.isTTY) {
+      // without a terminal, only say something when Claude goes quiet
+      if (e.activity === "silent" && e.summary !== this.lastSilent) {
+        this.lastSilent = e.summary;
+        this.write(`${mark("!")} ${e.summary}\n`);
+      }
+      return;
+    }
+    const width = Math.max(20, (this.out.columns ?? 80) - 2);
+    const bar =
+      e.fraction !== undefined
+        ? `${"█".repeat(Math.round(e.fraction * 12)).padEnd(12, "░")} ${String(Math.round(e.fraction * 100)).padStart(3)}% `
+        : "";
+    const secs = `${Math.round(e.elapsedMs / 1000)}s`;
+    const text = `  ${bar}${e.summary} · ${secs}`;
+    this.out.write(`\r\x1b[2K${dim(text.length > width ? `${text.slice(0, width - 1)}…` : text)}`);
+    this.status = true;
   }
 
   event(e: PipelineEvent) {
@@ -44,23 +76,26 @@ export class StageNarrator {
       case "stage": {
         const text = STAGE_TEXT[e.stage] ?? e.stage;
         if (e.status === "start")
-          this.out.write(`${mark("◦")} ${text}${e.detail ? dim(` · ${e.detail}`) : ""}\n`);
-        else if (e.status === "done" && e.detail) this.out.write(dim(`  ${e.detail}\n`));
+          this.write(`${mark("◦")} ${text}${e.detail ? dim(` · ${e.detail}`) : ""}\n`);
+        else if (e.status === "done" && e.detail) this.write(dim(`  ${e.detail}\n`));
         else if (e.status === "skipped")
-          this.out.write(dim(`  ${text} — skipped (${e.detail ?? "not needed"})\n`));
-        else if (e.status === "failed") this.out.write(`${mark("!")} ${text} — failed\n`);
+          this.write(dim(`  ${text} — skipped (${e.detail ?? "not needed"})\n`));
+        else if (e.status === "failed") this.write(`${mark("!")} ${text} — failed\n`);
         break;
       }
       case "tool": {
         const a = e.call.args as { path?: string; pattern?: string; name?: string; side?: string };
         const what = a.path ?? a.name ?? a.pattern ?? "";
-        this.out.write(
+        this.write(
           dim(
             `    ${e.call.tool.replace("_", " ")} ${what}${a.side ? ` (${a.side})` : ""}${e.call.error ? ` — ${e.call.error}` : ""}\n`,
           ),
         );
         break;
       }
+      case "progress":
+        this.live(e);
+        break;
       case "warning":
         this.warn(e.message);
         break;
@@ -70,7 +105,7 @@ export class StageNarrator {
   }
 
   done() {
-    this.out.write(dim(`  finished in ${Math.round((Date.now() - this.started) / 1000)}s\n\n`));
+    this.write(dim(`  finished in ${Math.round((Date.now() - this.started) / 1000)}s\n\n`));
   }
 }
 

@@ -41,6 +41,7 @@ import {
   section,
 } from "./context";
 import { IdSpace } from "./convert";
+import { type ProgressEvent, ProgressTracker } from "./progress";
 import * as P from "./prompts";
 import { ContextRegistry, type RepoReader, repoTools } from "./repo-tools";
 import {
@@ -74,6 +75,7 @@ export type PipelineEvent =
     }
   | { type: "tool"; stage: StageId; call: ToolCallRecord }
   | { type: "partial"; story: ChangeStory }
+  | ProgressEvent
   | { type: "warning"; code: string; message: string };
 
 export interface StageCache {
@@ -132,7 +134,7 @@ export interface AnalyzeResult {
 export function storyIdFor(
   source: SourceRef,
   meta: Pick<ChangeMeta, "baseSha" | "headSha">,
-  profile: Pick<Profile, "runner" | "default" | "roles">,
+  profile: Pick<Profile, "runner" | "default" | "roles" | "effort">,
 ): string {
   return createHash("sha256")
     .update(
@@ -143,6 +145,8 @@ export function storyIdFor(
         profile.runner,
         profile.default,
         profile.roles,
+        // only when set, so ids of stories made without an effort stay the same
+        ...(profile.effort && Object.keys(profile.effort).length ? [profile.effort] : []),
       ]),
     )
     .digest("hex")
@@ -184,7 +188,14 @@ class StoryRun {
     this.checker = new Checker(input.inventory, this.registry, quoteCorpus({ meta: input.meta }));
     this.warnings = [...(input.warnings ?? [])];
     this.units = new Map(input.inventory.units.map((u) => [u.id, u]));
+    const files = new Map(input.inventory.files.map((f) => [f.id, f.path]));
+    this.progress = new ProgressTracker((e) => this.event(e), {
+      unitPath: (id) => files.get(this.units.get(id)?.fileId ?? ""),
+      conceptTitle: (id) => this.structure?.concepts.find((c) => c.id === id)?.title,
+    });
   }
+
+  private readonly progress: ProgressTracker;
 
   async run(): Promise<AnalyzeResult> {
     this.pretriage();
@@ -252,6 +263,7 @@ class StoryRun {
       status: "start",
       detail: plural(ids.length, "change"),
     });
+    this.progress.total("triage", ids.length);
     const header = `${changeHeader(this.input.source, this.input.meta)}\n\n${repoGist(this.input.repoContext)}`;
     const unitsText = (batch: string[]) =>
       section(
@@ -630,6 +642,7 @@ class StoryRun {
       status: "start",
       detail: plural(s.concepts.length, "concept"),
     });
+    this.progress.total("present", s.concepts.length);
     const conceptIds = new Set(s.concepts.map((c) => c.id));
     const system = `${P.PREAMBLE}\n\n${P.VOICE}`;
     const order = s.order.teachingOrder;
@@ -1036,6 +1049,7 @@ class StoryRun {
           name,
           routed.runner.info.id,
           routed.model,
+          ...(routed.effort ? [routed.effort] : []),
           system,
           prompt,
           tools ? this.investigation.budget : null,
@@ -1050,6 +1064,7 @@ class StoryRun {
       if (c.context) this.registry.import(c.context);
       const parsed = schema.safeParse(c.value);
       if (parsed.success && validate(parsed.data).length === 0) {
+        this.progress.finish(stageName, name, countDone(stageName, parsed.data));
         this.stages.push({
           name,
           runner: routed.runner.info.id,
@@ -1071,10 +1086,14 @@ class StoryRun {
       ...(this.opts.signal ? { signal: this.opts.signal } : {}),
       ...(tools ? { tools: { defs: tools, budget: this.investigation.budget } } : {}),
       onEvent: (e) => {
-        if (e.type === "tool") this.event({ type: "tool", stage: stageName, call: e.call });
+        if (e.type === "tool") {
+          this.event({ type: "tool", stage: stageName, call: e.call });
+          this.progress.tool(stageName, name, e.call);
+        } else this.progress.runner(stageName, name, e);
       },
       meta: { stage: name },
     });
+    this.progress.finish(stageName, name, countDone(stageName, res.value));
     const record: StageRecord = {
       name,
       runner: routed.runner.info.id,
@@ -1104,6 +1123,14 @@ class StoryRun {
     this.warnings.push({ code, message });
     this.event({ type: "warning", code, message });
   }
+}
+
+/** Countable items a finished call completed (for stage progress). */
+function countDone(stage: string, value: unknown): number {
+  if (stage === "triage" || stage === "classify")
+    return (value as { units?: unknown[] }).units?.length ?? 0;
+  if (stage === "present") return 1;
+  return 0;
 }
 
 function plural(n: number, word: string): string {

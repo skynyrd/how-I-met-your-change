@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router";
+import { api } from "../data/source";
 import { type Theme, useTheme } from "../ui/hooks";
 import styles from "./TopBar.module.css";
 
@@ -32,6 +34,7 @@ export function TopBar({ source, basePath }: { source?: string; basePath?: strin
             </NavLink>
           </span>
         ) : null}
+        <ClaudeStatus />
         <button
           type="button"
           className={styles.theme}
@@ -42,5 +45,45 @@ export function TopBar({ source, basePath }: { source?: string; basePath?: strin
         </button>
       </nav>
     </header>
+  );
+}
+
+/**
+ * Is the user's Claude Code reachable? Uses `claude --version` and
+ * `claude auth status` through the engine — no model call, no quota.
+ */
+function ClaudeStatus() {
+  const [status, setStatus] = useState<{ ok: boolean; detail: string } | null>(null);
+  useEffect(() => {
+    if (!api.connected) return;
+    let alive = true;
+    const check = () =>
+      api
+        .providerStatus()
+        .then((s) => alive && setStatus(s))
+        .catch(
+          () => alive && setStatus({ ok: false, detail: "The local engine is not reachable" }),
+        );
+    check();
+    addEventListener("focus", check);
+    return () => {
+      alive = false;
+      removeEventListener("focus", check);
+    };
+  }, []);
+  if (!api.connected) return null;
+  return (
+    <Link
+      to="/doctor"
+      className={styles.status}
+      data-ok={status ? status.ok : undefined}
+      title={status ? status.detail : "Checking Claude Code…"}
+    >
+      <span className={styles.dot} aria-hidden />
+      <span>Claude Code</span>
+      <span className="visually-hidden">
+        {status ? (status.ok ? " connected" : " not connected") : " checking"}
+      </span>
+    </Link>
   );
 }

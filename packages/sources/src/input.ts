@@ -94,11 +94,30 @@ export function parseInput(rawInput: string, cwd: string = process.cwd()): Sourc
 
 function localFrom(repoPath: string, spec: string): SourceRef {
   const three = /^(.+)\.\.\.(.+)$/.exec(spec);
-  if (three)
-    return { kind: "local-range", repoPath, base: three[1]!, head: three[2]!, mergeBase: true };
   const two = /^(.+)\.\.(.+)$/.exec(spec);
-  if (two) return { kind: "local-range", repoPath, base: two[1]!, head: two[2]! };
-  return { kind: "local-commit", repoPath, rev: spec };
+  const ref: SourceRef = three
+    ? { kind: "local-range", repoPath, base: three[1]!, head: three[2]!, mergeBase: true }
+    : two
+      ? { kind: "local-range", repoPath, base: two[1]!, head: two[2]! }
+      : { kind: "local-commit", repoPath, rev: spec };
+  assertSafeRevs(ref);
+  return ref;
+}
+
+/** A revision is never allowed to look like a git option (`--output=…`). */
+export function isSafeRev(rev: string): boolean {
+  return /^[\w./~^@{}+-]+$/.test(rev) && !rev.startsWith("-") && rev.length <= 250;
+}
+
+export function assertSafeRevs(ref: SourceRef) {
+  const revs =
+    ref.kind === "local-commit"
+      ? [ref.rev]
+      : ref.kind === "local-range"
+        ? [ref.base, ref.head]
+        : [];
+  for (const r of revs)
+    if (!isSafeRev(r)) throw invalid(r, "that doesn't look like a git revision");
 }
 
 function isDir(p: string): boolean {

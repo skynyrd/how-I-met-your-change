@@ -8,8 +8,10 @@ import {
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
+import { listDir, repoLog, repoSummary } from "./browse";
+import { doctor } from "./doctor";
 import type { Engine } from "./engine";
-import type { JobRunner } from "./jobs";
+import { type JobRunner, toApiError } from "./jobs";
 import { guard, securityHeaders } from "./security";
 import { serveWeb } from "./static";
 
@@ -46,6 +48,24 @@ export function createApp(opts: AppOptions) {
   );
 
   app.get("/api/health", (c) => c.json({ ok: true }));
+
+  app.get("/api/doctor", async (c) => c.json(await doctor(engine)));
+
+  app.get("/api/models", async (c) => c.json(await engine.models()));
+
+  // repository browser (read-only)
+  app.get("/api/browse", (c) => c.json(listDir(c.req.query("path"), engine.store.recentRepos())));
+  app.get("/api/repo", async (c) => c.json(await repoSummary(c.req.query("path"))));
+  app.get("/api/repo/log", async (c) =>
+    c.json(
+      await repoLog(
+        c.req.query("path"),
+        c.req.query("ref") || "HEAD",
+        Number(c.req.query("limit") ?? 50),
+        Number(c.req.query("skip") ?? 0),
+      ),
+    ),
+  );
 
   app.get("/api/providers", async (c) => {
     const r = engine.runner;
@@ -146,6 +166,12 @@ export function createApp(opts: AppOptions) {
   });
 
   app.all("/api/*", (c) => c.json(error("NOT_FOUND", "No such endpoint"), 404));
+  app.onError((e, c) => {
+    const body = toApiError(e);
+    const status =
+      body.code === "INPUT_INVALID" ? 400 : body.code === "SOURCE_NOT_FOUND" ? 404 : 500;
+    return c.json(body, status);
+  });
   app.use("*", serveWeb(opts.webRoot));
   return app;
 }
