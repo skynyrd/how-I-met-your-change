@@ -96,7 +96,7 @@ const aboutFile = (page: Page) => page.getByRole("dialog", { name: "About this f
 const rowShare = (control: ReturnType<Page["getByRole"]>) =>
   control.evaluate((el) => {
     const wrap = el.parentElement!.getBoundingClientRect();
-    const row = el.closest("header")!.firstElementChild!.getBoundingClientRect();
+    const row = el.closest("#start")!.firstElementChild!.getBoundingClientRect();
     return wrap.width / row.width;
   });
 
@@ -205,7 +205,7 @@ test("the offline page fills the window, its note opens with Enter, Back leaves 
   await off.goForward();
   await expect(off.getByRole("navigation", { name: "Changed files" })).toBeVisible();
   // and back by the Story link: still the same step
-  await off.getByRole("link", { name: "Story" }).click();
+  await off.getByRole("link", { name: "Story", exact: true }).click();
   await expect(current).toContainText("Charging at most once");
 
   expect(errors).toEqual([]);

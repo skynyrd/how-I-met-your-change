@@ -85,7 +85,8 @@ test("Tab and a click elsewhere close the menu", async ({ page }) => {
   await expect(menu(page)).toHaveCount(0);
   await trigger(page).click();
   await expect(menu(page)).toBeVisible();
-  await page.getByRole("heading", { level: 1 }).click();
+  // the headline's left end, away from the menu (which opens under the trigger, on the right)
+  await page.getByRole("heading", { level: 1 }).click({ position: { x: 4, y: 4 } });
   await expect(menu(page)).toHaveCount(0);
 });
 

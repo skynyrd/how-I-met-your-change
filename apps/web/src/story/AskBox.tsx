@@ -297,7 +297,7 @@ export const AskBox = forwardRef<
               </select>
             </label>
             <button type="submit" className={styles.go} disabled={!question.trim() || !!live}>
-              Ask ↵
+              Ask <span aria-hidden="true">↵</span>
             </button>
           </div>
           {!forNote && !answers.length && !live && suggestions.length ? (

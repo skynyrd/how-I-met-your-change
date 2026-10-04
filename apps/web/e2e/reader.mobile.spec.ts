@@ -114,7 +114,7 @@ test("asking about a note happens under the note", async ({ page }) => {
   const box = note.getByLabel("Your question about note 1");
   await expect(box).toBeFocused();
   await box.fill("Why capture at once?");
-  await note.getByRole("button", { name: "Ask ↵" }).click();
+  await note.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(note.getByRole("list", { name: "Questions and answers" })).toContainText(
     "Fake answer: counter orders are captured at once.",
   );

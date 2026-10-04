@@ -93,7 +93,7 @@ test("tell a story from the browser: consent, progress, then the story", async (
   await expect(about).not.toContainText("`");
   await page.getByLabel("Model for answers").selectOption("claude-haiku-4-5-20251001");
   await page.getByLabel(/Your question about note 1/).fill("Why read A from the environment?");
-  await page.getByRole("button", { name: "Ask ↵" }).click();
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
   const thread = page.getByRole("list", { name: "Questions and answers" });
   await expect(thread).toContainText("Fake answer to “Why read A from the environment?”");
   await expect(thread).toContainText("Haiku 4.5"); // the model that answered, by name

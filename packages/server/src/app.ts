@@ -1,7 +1,13 @@
 // HTTP API (Epic 02 routes). Bound to 127.0.0.1; every /api call needs the launch token.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildEnvelope, renderExportHtml, storyJson, storyToMarkdown } from "@himyc/export";
+import {
+  buildEnvelope,
+  houseFontCss,
+  renderExportHtml,
+  storyJson,
+  storyToMarkdown,
+} from "@himyc/export";
 import {
   type Answer,
   type AnswerEvent,
@@ -182,7 +188,8 @@ export function createApp(opts: AppOptions) {
       );
     }
     const envelope = buildEnvelope({ ...saved, answers, exportedBy: "engine" });
-    return c.body(renderExportHtml(template, envelope), 200, {
+    const fontCss = houseFontCss(opts.webRoot);
+    return c.body(renderExportHtml(template, envelope, fontCss ? { fontCss } : {}), 200, {
       ...headers,
       "content-type": "text/html; charset=utf-8",
     });
