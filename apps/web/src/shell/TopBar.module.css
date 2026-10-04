@@ -161,14 +161,27 @@
   background: var(--ink-3);
 }
 
-.status[data-ok="true"] .dot {
+.status[data-state="ok"] .dot {
   background: var(--diff-add-ink);
 }
 
-.status[data-ok="false"] .dot {
+.status[data-state="failed"] .dot {
   background: var(--diff-del-ink);
 }
 
-.status[data-ok="false"] {
+.status[data-state="failed"] {
   color: var(--diff-del-ink);
+}
+
+/* login not confirmed (the --ink-3 dot), or this page's link is stale: neutral, never a failure */
+.status[data-state="expired"] {
+  color: var(--ink-3);
+}
+
+.status[data-state="expired"] .status-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
 }

@@ -143,7 +143,11 @@ export function Library({
           <button
             type="button"
             className={styles.inlineButton}
-            onClick={() => setParams(new URLSearchParams(), { replace: true })}
+            onClick={() => {
+              setParams(new URLSearchParams(), { replace: true, preventScrollReset: true });
+              // the button goes away with the empty state: keep focus on the list's heading
+              heading.current?.focus();
+            }}
           >
             Show all stories
           </button>

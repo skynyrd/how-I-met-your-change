@@ -56,7 +56,9 @@ export function modelsTitle(item: LibraryItem): string {
       ]
         .filter(Boolean)
         .join(", ");
-      return `${m.label}${detail ? ` (${detail})` : ""}: ${m.stages} ${m.stages === 1 ? "call" : "calls"}`;
+      // a story still being told has made no calls yet
+      const calls = m.stages ? `: ${m.stages} ${m.stages === 1 ? "call" : "calls"}` : "";
+      return `${m.label}${detail ? ` (${detail})` : ""}${calls}`;
     })
     .join("\n");
 }

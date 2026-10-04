@@ -17,7 +17,10 @@ test("reference stories are cards: badges, status, models, counts; one link each
   await expect(pr).toContainText("PR #482");
   await expect(pr).toContainText("Partial");
   await expect(pr).toContainText("Hand-written");
-  await expect(pr).toContainText(/11 files · 7 steps · 2 warnings/);
+  // a dot to see, a comma to hear
+  await expect(pr.getByText("11 files").locator("..")).toMatchAriaSnapshot(
+    "- paragraph: 11 files, 7 steps, 2 warnings",
+  );
   // the badge's tooltip (the full location) is reachable: the badge sits above the card's link
   const badge = pr.getByTitle("github.com/acme/shop");
   await expect(badge).toBeVisible();

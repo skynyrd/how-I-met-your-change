@@ -129,11 +129,22 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
 ## TODO
 
 ### Disclosure & consent
-- [ ] `EgressPreview` computation in the pipeline (files, bytes, extra
+- [x] `EgressPreview` computation in the pipeline (files, bytes, extra
       context, excluded files, recipient, policy line)
+      _Computed by the engine (`packages/server/src/engine.ts` `preview()`), not the pipeline.
+      2026-10-04 (flows): it also names the change as resolved (`bovi@85b44e2` and its
+      subject), the models that will read it with their versions and roles, and the
+      story-relevant line count (additive optional fields)_
 - [x] Consent store (repo × runner × provider), with revoke in Settings
-- [ ] Consent UI (with Epic 15) and CLI equivalent (`--yes` for scripted
+- [x] Consent UI (with Epic 15) and CLI equivalent (`--yes` for scripted
       use, which prints the preview)
+      _2026-10-04 (flows): "Change" and "Sent to" (models with versions) are the first rows;
+      Cancel ends calmly ("Not sent — nothing left this computer") with "Try again"; consent
+      is recorded only on "Send", so a retry after Cancel asks again_
+- [x] Local story inputs are checked read-only before any job (`git rev-parse` with the
+      fixed safe git config; revisions must pass `isSafeRev` first), so a mistyped path never
+      reaches a run
+      _2026-10-04 (flows): `packages/server/src/check.ts`_
 - [ ] `providers-policy.ts`: per-runner policy summaries, URLs, and
       `lastVerified` dates (seed from `research/ai-execution.md`)
 

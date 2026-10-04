@@ -85,7 +85,8 @@ test("the library: cards per repository, filters, delete, and a story in progres
   await expect(card).toContainText(/commit [0-9a-f]{7}/);
   await expect(card).toContainText("Complete");
   await expect(card).toContainText(/Opus/);
-  await expect(card).toContainText(/\d+ files? · \d+ steps?/);
+  await expect(card).toContainText(/\d+ files?/);
+  await expect(card).toContainText(/\d+ steps?/);
   await expect(card).toContainText("Told today");
   await expect(card.getByRole("link")).toHaveCount(1);
 
@@ -105,6 +106,8 @@ test("the library: cards per repository, filters, delete, and a story in progres
   await expect(library).toContainText("No stories match “no such words”");
   await library.getByRole("button", { name: "Show all stories" }).click();
   await expect(cardsOf(nameA)).toHaveCount(2);
+  // the button went away with the empty state: focus lands on the list's heading
+  await expect(library.getByRole("heading", { name: /Your stories/ })).toBeFocused();
 
   // delete one story of repository A: confirm first
   const doomed = cardsOf(nameA).first();
@@ -210,6 +213,66 @@ test("the library stays readable in every theme", async ({ page, request }) => {
       .map((v) => `${t.id} ${v.id}: ${v.nodes.length} e.g. ${v.nodes[0]?.target.join(" ")}`);
     expect(serious).toEqual([]);
   }
+});
+
+/** One commit of 60 files × 140 lines: above the size limit, so its run stops (and fails). */
+function bigRepo(): string {
+  const dir = mkdtempSync(join(tmpdir(), "himyc-lib-big-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=E2E", "-c", "user.email=e2e@example.com", ...args], {
+      cwd: dir,
+    });
+  git("init", "-q");
+  writeFileSync(join(dir, "README.md"), "big\n");
+  git("add", ".");
+  git("commit", "-qm", "base");
+  for (let f = 0; f < 60; f++)
+    writeFileSync(
+      join(dir, `Service${f}.kt`),
+      `${Array.from({ length: 140 }, (_, i) => `                val v${i} = load("${f}-${i}")`).join("\n")}\n`,
+    );
+  git("add", ".");
+  git("commit", "-qm", "Add sixty services");
+  return dir;
+}
+
+test("a failed run is a card with its repository, change and models, and can be dismissed", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  const repo = bigRepo();
+  const res = await request.post("/api/stories", {
+    headers: auth,
+    data: { input: repo, consent: true },
+  });
+  const { jobId } = (await res.json()) as { jobId: string };
+  await expect
+    .poll(
+      async () =>
+        (await (await request.get(`/api/jobs/${jobId}`, { headers: auth })).json()).status,
+    )
+    .toBe("failed");
+  await withToken(page);
+  const card = page
+    .getByRole("region", { name: /Your stories/ })
+    .getByRole("listitem")
+    .filter({ hasText: basename(repo) });
+  await expect(card).toContainText("Failed");
+  await expect(card.getByTitle(repo, { exact: true })).toHaveText(new RegExp(basename(repo)));
+  await expect(card).toContainText(/commit [0-9a-f]{7}/);
+  await expect(card).toContainText("Opus 5.5");
+  await expect(card).toContainText("Haiku 4.5");
+  await card.getByRole("button", { name: "Dismiss" }).click();
+  await expect(card).toHaveCount(0);
+  expect((await request.get(`/api/jobs/${jobId}`, { headers: auth })).status()).toBe(404);
+  await page.reload();
+  await expect(
+    page
+      .getByRole("region", { name: /Your stories/ })
+      .getByRole("listitem")
+      .filter({ hasText: basename(repo) }),
+  ).toHaveCount(0);
 });
 
 test("a link from an earlier launch says how to get a fresh one", async ({ page }) => {

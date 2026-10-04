@@ -1,23 +1,4 @@
-.page {
-  max-width: 52rem;
-  margin: 0 auto;
-  padding: var(--s-8) var(--s-6);
-}
-
-.kicker {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--mark-ink);
-}
-
-.title {
-  margin-top: var(--s-3);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  line-height: var(--leading-tight);
-}
+/* The doctor sits in the shared page frame (base.css .page-frame, narrow). */
 
 .lede {
   margin-top: var(--s-4);
@@ -46,11 +27,6 @@
   color: var(--diff-add-ink);
 }
 
-.checks li[data-ok="false"] .mark,
-.checks li[data-ok="false"] .label {
-  color: var(--diff-del-ink);
-}
-
 .label {
   font-family: var(--font-sans);
   font-size: var(--text-sm);
@@ -63,6 +39,26 @@
   color: var(--ink-2);
   overflow-wrap: anywhere;
   font-variant-ligatures: none;
+}
+
+@media (max-width: 520px) {
+  .checks li {
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+  }
+  .checks .detail {
+    grid-column: 2;
+  }
+}
+
+.checks li[data-state="failed"] .mark,
+.checks li[data-state="failed"] .label {
+  color: var(--diff-del-ink);
+}
+
+/* answered, but not confirmed: neutral */
+.checks li[data-state="unknown"] .mark {
+  color: var(--ink-3);
+  font-weight: 600;
 }
 
 .fix {
@@ -97,6 +93,10 @@
   border-bottom: var(--rule-w) solid var(--rule);
 }
 
+.table-wrap {
+  overflow-x: auto;
+}
+
 .calls {
   width: 100%;
   border-collapse: collapse;
@@ -128,6 +128,10 @@
   color: var(--mark-ink);
 }
 
+.more {
+  margin-top: var(--s-3);
+}
+
 .error {
   margin-top: var(--s-5);
   font-family: var(--font-sans);
@@ -145,6 +149,14 @@
   text-decoration: underline;
   text-decoration-color: var(--mark);
   text-underline-offset: 0.3em;
+}
+
+.more .again {
+  font-size: var(--text-sm);
+}
+
+.again:hover:not(:disabled) {
+  text-decoration-thickness: 2px;
 }
 
 .again:disabled {

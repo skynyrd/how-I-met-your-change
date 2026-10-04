@@ -52,11 +52,11 @@ export function SpecimenPage() {
   return (
     <StoryContext.Provider value={ctx}>
       <TopBar />
-      <main className={styles.page}>
-        <p className={styles.kicker}>Specimen</p>
-        <h1 className={styles.h1}>The Annotated Edition</h1>
+      <main className="page-frame" data-width="narrow">
+        <p className="page-kicker">Specimen</p>
+        <h1 className="page-title">The Annotated Edition</h1>
         <p className={styles.lede}>
-          Every primitive of the reader, in the current theme. Toggle Day/Night in the top bar.
+          Every primitive of the reader, in the current theme. Switch themes in the top bar.
         </p>
 
         <Section title="Color">
