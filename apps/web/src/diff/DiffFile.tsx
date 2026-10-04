@@ -1,5 +1,5 @@
 import type { ChangeUnit, Hunk } from "@himyc/schema";
-import { type CSSProperties, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTokens } from "../code/highlight";
 import { TokSpan } from "../code/Tok";
 import type { StoryModel } from "../data/model";

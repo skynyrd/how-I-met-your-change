@@ -2,8 +2,6 @@
   display: grid;
   grid-template-columns: 17rem minmax(0, 1fr);
   gap: var(--s-6);
-  max-width: 100rem;
-  margin: 0 auto;
   padding: var(--s-5) var(--s-6) var(--s-8);
 }
 

@@ -1,7 +1,14 @@
+/* One diff block (Epic 11): split or unified, notes as callout rows. */
 .block {
-  margin: 0 0 var(--s-5);
+  --no-w: calc(var(--digits, 3ch) + 0.85rem);
+  --mark-w: 1.45rem;
+  margin: 0 0 var(--s-6);
   border-top: 2px solid var(--ink);
   background: var(--paper);
+}
+
+.block:last-child {
+  margin-bottom: 0;
 }
 
 .block[data-context] {
@@ -9,20 +16,35 @@
 }
 
 .head {
+  background: var(--paper);
+}
+
+/* in the two-pane layout the file header stays in view while its code scrolls */
+@media (min-width: 1100px) and (min-height: 560px) {
+  [data-pane="code"] .head {
+    position: sticky;
+    top: var(--pane-head, 0px);
+    z-index: 2;
+  }
+}
+
+.caption {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--s-2) var(--s-4);
-  padding: var(--s-2) 0;
+  gap: var(--s-1) var(--s-3);
+  padding: var(--s-2) 0 var(--s-1);
   font-family: var(--font-sans);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
 }
 
 .path {
+  min-width: 0;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-variant-ligatures: none;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .dir {
@@ -30,13 +52,23 @@
 }
 
 .hunk {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--ink-2);
 }
 
+.dedent {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  cursor: help;
+}
+
 .diff-link {
-  margin-left: auto;
   font-size: var(--text-xs);
   color: var(--ink-2);
   text-decoration: underline dotted;
@@ -51,31 +83,34 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   font-family: var(--font-sans);
-  font-size: var(--text-xs);
+  font-size: 0.68rem;
   letter-spacing: var(--tracking-kicker);
   text-transform: uppercase;
   color: var(--ink-2);
   border-bottom: var(--rule-w) solid var(--rule);
-  padding-bottom: 0.2rem;
+  padding-bottom: 0.15rem;
+}
+
+.sides span {
+  padding-left: var(--no-w);
 }
 
 .sides span + span {
-  padding-left: var(--s-3);
   border-left: var(--rule-w) solid var(--rule);
 }
 
 /* on paper, not paper-2: syntax colors keep ≥ 4.5:1 on the add/del tints */
-.scroller {
-  background: var(--paper);
-  border-bottom: var(--rule-w) solid var(--rule);
-}
-
 .grid {
   width: 100%;
   font-family: var(--font-mono);
-  font-size: var(--text-code);
-  line-height: var(--leading-code);
+  font-size: calc(var(--text-code) * 0.94);
+  line-height: 1.6;
   font-variant-ligatures: none;
+  border-bottom: var(--rule-w) solid var(--rule);
+}
+
+.block[data-view="unified"] .head {
+  border-bottom: var(--rule-w) solid var(--rule);
 }
 
 .row {
@@ -83,25 +118,30 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-.grid[data-context] .row {
-  grid-template-columns: minmax(0, 1fr);
+.side,
+.uline {
+  display: grid;
+  grid-template-columns: var(--no-w) var(--mark-w) minmax(0, 1fr);
+  min-width: 0;
 }
 
-.side {
-  display: grid;
-  grid-template-columns: 2.6rem 1.6rem minmax(0, 1fr);
-  min-width: 0;
+.uline {
+  grid-template-columns: var(--no-w) var(--no-w) var(--mark-w) minmax(0, 1fr);
+}
+
+.uline[data-context] {
+  grid-template-columns: var(--no-w) var(--mark-w) minmax(0, 1fr);
 }
 
 .side + .side {
   border-left: var(--rule-w) solid var(--rule);
 }
 
-.side[data-kind="del"] {
+[data-kind="del"] {
   background: var(--diff-del);
 }
 
-.side[data-kind="add"] {
+[data-kind="add"] {
   background: var(--diff-add);
 }
 
@@ -113,20 +153,10 @@
   );
 }
 
-.side[data-emphasis] .code {
-  font-weight: 600;
-}
-
-/* the active note's line: the wash replaces the add/del tint (contrast) */
-.side[data-active] {
-  background: var(--mark-wash);
-  box-shadow: inset 3px 0 0 var(--mark);
-}
-
 .no {
-  padding-right: 0.5rem;
+  padding-right: 0.55rem;
   text-align: right;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   user-select: none;
@@ -138,127 +168,219 @@
   user-select: none;
 }
 
-.side[data-kind="add"] .marker {
+[data-kind="add"] > .marker {
   color: var(--diff-add-ink);
 }
 
-.side[data-kind="del"] .marker {
+[data-kind="del"] > .marker {
   color: var(--diff-del-ink);
 }
 
+/*
+ * Wrapped lines hang: continuation lines start two columns right of the
+ * line's own indentation (--indent), so they read as a continuation.
+ * Breaks prefer spaces and the <wbr> offered at member accesses, brackets
+ * and commas; splitting inside a name is the last resort.
+ */
 .code {
   min-width: 0;
+  padding-right: var(--s-2);
+  padding-left: calc(var(--indent, 0ch) + 2ch);
+  text-indent: calc(-1 * (var(--indent, 0ch) + 2ch));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  padding-right: var(--s-3);
   tab-size: 2;
+}
+
+[data-emphasis] .code {
+  font-weight: 600;
+}
+
+/* a line a reference in the text points at */
+[data-hl] {
+  box-shadow: inset 2px 0 0 var(--ink-2);
+}
+
+/*
+ * The active note's line keeps its add/del tint (it still reads as added or
+ * removed): a bar in the accent and a hairline frame mark it instead.
+ */
+[data-active-line] {
+  box-shadow: inset 3px 0 0 var(--mark);
+  outline: 1px solid color-mix(in srgb, var(--mark) 55%, transparent);
+  outline-offset: -1px;
+}
+
+[data-active-line] .no {
+  color: var(--mark-ink);
+  font-weight: 600;
 }
 
 /* numbered note markers, on the line they explain */
 .dot {
   display: inline-grid;
   place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
-  margin-top: 0.2rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.12rem;
   border-radius: 50%;
   font-family: var(--font-sans);
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   font-weight: 600;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-indent: 0;
   color: var(--on-mark);
   background: var(--mark);
   transition: transform var(--dur-1) var(--ease-out);
+}
+
+/* a summary of the change, not the model's walkthrough: hollow */
+.dot[data-source="summary"] {
+  color: var(--mark-ink);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--mark);
 }
 
 .dot:hover {
   transform: scale(1.12);
 }
 
+/* the ring stays inside the marker column: it never touches the code */
 .dot[aria-pressed="true"] {
-  outline: 2px solid var(--mark);
-  outline-offset: 2px;
+  outline: 1.5px solid var(--mark);
+  outline-offset: 1px;
 }
 
-/* the tooltip: under its line, on the side it explains */
-.tip-row {
-  position: relative;
-  height: 0;
+/* ── the open note: a row under its line that pushes the code down ── */
+.callout-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-.tip {
-  position: absolute;
-  z-index: 3;
-  top: 0.35rem;
-  width: min(30rem, calc(50% - 5rem));
-  padding: var(--s-3) var(--s-4) var(--s-3);
-  background: var(--paper);
-  border: var(--rule-w) solid var(--rule);
+.callout-row[data-span="all"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* the other side of a split row stays a quiet column */
+.callout-row[data-span="after"]::before,
+.callout-row[data-span="before"]::after {
+  content: "";
+}
+
+.callout-row[data-span="after"]::before {
+  border-right: var(--rule-w) solid var(--rule);
+}
+
+.callout-row[data-span="before"]::after {
+  border-left: var(--rule-w) solid var(--rule);
+}
+
+.callout {
+  min-width: 0;
+  margin-bottom: var(--s-1);
+  padding: var(--s-2) var(--s-4) var(--s-3) calc(var(--no-w) + var(--mark-w) - 3px);
   border-left: 3px solid var(--mark);
-  box-shadow: 0 6px 24px -10px rgb(0 0 0 / 0.25);
+  border-bottom: var(--rule-w) solid var(--rule);
+  background: var(--paper-2);
   font-family: var(--font-serif);
   font-size: 1rem;
   line-height: 1.5;
   white-space: normal;
-  animation: tip-in var(--dur-2) var(--ease-out);
+  color: var(--ink);
+  animation: callout-in var(--dur-2) var(--ease-out);
 }
 
-.tip[data-side="after"] {
-  left: calc(50% + 4.2rem);
+.callout[data-source="summary"] {
+  color: var(--ink-2);
 }
 
-.tip[data-side="before"] {
-  left: 4.2rem;
+/* unified: the note's number sits under the line's marker, its text under the code */
+.block[data-view="unified"]:not([data-context]) .callout {
+  padding-left: calc(2 * var(--no-w) + var(--mark-w) - 3px);
 }
 
-.grid[data-context] .tip {
-  left: 4.2rem;
-  width: min(32rem, 80%);
-}
-
-.tip::before {
-  content: "";
-  position: absolute;
-  top: -6px;
-  left: var(--s-3);
-  width: 10px;
-  height: 10px;
-  background: var(--paper);
-  border-left: var(--rule-w) solid var(--rule);
-  border-top: var(--rule-w) solid var(--rule);
-  transform: rotate(45deg);
-}
-
-@keyframes tip-in {
+@keyframes callout-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-3px);
   }
 }
 
-.tip-head {
+.callout-head {
   display: flex;
-  align-items: baseline;
-  gap: var(--s-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
   margin-bottom: var(--s-1);
+  margin-left: calc(-1 * var(--mark-w));
   font-family: var(--font-sans);
   font-size: var(--text-xs);
   color: var(--ink-2);
 }
 
-.tip-num {
+.callout-num {
+  /* centred in the marker column, like the line's own marker */
+  margin-left: calc((var(--mark-w) - 1.1rem) / 2);
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  font-size: 0.64rem;
   font-weight: 600;
-  color: var(--mark-ink);
+  font-variant-numeric: tabular-nums;
+  color: var(--on-mark);
+  background: var(--mark);
 }
 
-.tip-close {
+.callout-num[data-source="summary"] {
+  color: var(--mark-ink);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--mark);
+}
+
+.callout-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.callout-kind {
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  font-size: 0.68rem;
+}
+
+.callout-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
   margin-left: auto;
-  font-size: 1rem;
-  line-height: 1;
+}
+
+.callout-nav button {
   color: var(--ink-2);
 }
 
-.tip-ask {
+.callout-nav button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.callout-nav button:disabled {
+  color: var(--ink-3);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.callout-close {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.callout-text p + p {
+  margin-top: 0.5em;
+}
+
+.callout-ask {
   margin-top: var(--s-2);
   font-family: var(--font-sans);
   font-size: var(--text-xs);
@@ -266,37 +388,4 @@
   text-decoration: underline;
   text-decoration-color: var(--mark);
   text-underline-offset: 0.3em;
-}
-
-.tip-text p + p {
-  margin-top: 0.5em;
-}
-
-/* narrow screens: one column, stacked before/after rows */
-@media (max-width: 900px) {
-  .row,
-  .tip-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sides {
-    display: none;
-  }
-  .side + .side {
-    border-left: 0;
-  }
-  .side[data-empty],
-  .side[data-kind="context"]:first-child:not(:last-child) {
-    display: none;
-  }
-  .tip-row {
-    height: auto;
-  }
-  .tip,
-  .tip[data-side="after"],
-  .tip[data-side="before"] {
-    position: relative;
-    left: 0;
-    width: auto;
-    margin: var(--s-2) var(--s-2) var(--s-3);
-  }
 }

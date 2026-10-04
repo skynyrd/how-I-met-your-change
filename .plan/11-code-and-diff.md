@@ -106,7 +106,12 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
       animation, emphasis wash stagger (Epic 08 motion)
 - [x] Line-anchored annotations (wide: right side with a leader line;
       narrow: numbered markers)
-      _Annotations get their own row under the line (both widths)_
+      _Annotations get their own row under the line (both widths). 2026-10-04: the open note is a callout row under its line that pushes the code down (never an overlay), with n of N, ↑/↓ and "Ask about this note"_
+- [x] Story diff blocks: split or unified, chosen at the top of the code pane and remembered; unified by default when the pane is narrower than ~800 px (phones included)
+- [x] Not cramped: the indentation a block's lines share is stripped (both sides, tabs at tab-size, "indent −N" in the header); wrapped lines hang under their own indent; `<wbr>` at member accesses, brackets, commas and slashes so wrapping prefers token boundaries (`overflow-wrap: anywhere` only as the last resort); a slightly smaller code size and tighter gutters
+- [x] The active note's line keeps its add/del tint (accent bar + hairline frame instead of the mark wash)
+- [x] Notes on a shared split row read left to right (the removed line before its replacement), so the numbering matches the unified view; two summaries anchored on one line share one note
+- [x] Every Shiki-bundled language highlights (dart, proto, scala…), not only a fixed list
 - [ ] `<BeforeAfterCode>`: aligned old/new with ghosted removed lines and
       marked added lines. Stacked fallback
       _before/after excerpts side by side (stacked when narrow); no line alignment_
@@ -148,6 +153,7 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
 ### Tests
 - [ ] Unit: ref resolution → rendered line states. Alignment algorithm for
       before/after
+      _Dedent, wrap points and summary notes are unit-tested (`apps/web/test/codeLayout.test.ts`, `walkthrough.test.ts`)_
 - [x] Playwright: story ref click → diff at the correct line; diff gutter
       → "Read in story" → correct concept step
       _`apps/web/e2e/story.spec.ts`_

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { engineLikeStory, MOCK_STORY, serveStory } from "./story-fixtures";
 
 const STORY = "/fixture/retry-idempotency";
 
@@ -161,6 +162,201 @@ test("home lists the reference stories", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: /rounds up/ }).click();
   await expect(page).toHaveURL(/\/fixture\/pagination-fix$/);
+});
+
+test.describe("two panes", () => {
+  test.use({ viewport: { width: 1440, height: 700 } });
+  const pane = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+  const scrollTop = (page: Page, name: string) =>
+    pane(page, name).evaluate((el) => Math.round(el.scrollTop));
+
+  test("the explanation and the code scroll on their own; the page does not", async ({ page }) => {
+    await page.goto(`${STORY}#c-C3`);
+    await expect(tooltip(page)).toHaveAccessibleName("Note 1 of 2");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - innerHeight),
+    ).toBeLessThanOrEqual(0);
+    for (const name of ["Explanation", "The change"])
+      expect(
+        await pane(page, name).evaluate((el) => [
+          getComputedStyle(el).overflowY,
+          el.scrollHeight > el.clientHeight,
+        ]),
+      ).toEqual(["auto", true]);
+
+    // the wheel over the explanation scrolls only the explanation
+    const box = (await pane(page, "Explanation").boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => scrollTop(page, "Explanation")).toBeGreaterThan(0);
+    expect(await scrollTop(page, "The change")).toBe(0);
+
+    // the next note scrolls the code pane to it, not the window
+    await page.keyboard.press("ArrowRight");
+    await expect(tooltip(page)).toHaveAccessibleName("Note 2 of 2");
+    await expect.poll(() => scrollTop(page, "The change")).toBeGreaterThan(0);
+    await expect(tooltip(page)).toBeInViewport();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+
+  test("the divider resizes the panes from the keyboard and is remembered", async ({ page }) => {
+    await page.goto(`${STORY}#c-C3`);
+    const sep = page.getByRole("separator", { name: /Resize the explanation/ });
+    const width = async () => (await pane(page, "Explanation").boundingBox())!.width;
+    const before = await width();
+    const value = Number(await sep.getAttribute("aria-valuenow"));
+    await sep.focus();
+    for (let i = 0; i < 4; i++) await sep.press("ArrowRight");
+    await expect.poll(width).toBeGreaterThan(before + 80);
+    expect(Number(await sep.getAttribute("aria-valuenow"))).toBeGreaterThan(value);
+    await expect(tooltip(page)).toHaveAccessibleName("Note 1 of 2"); // arrows did not walk notes
+    const resized = await width();
+    await page.reload();
+    await expect.poll(async () => Math.abs((await width()) - resized)).toBeLessThan(2);
+    await sep.dblclick(); // back to the default
+    await expect.poll(async () => Math.abs((await width()) - before)).toBeLessThan(2);
+  });
+
+  test("a width remembered on another screen still leaves both panes room", async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 700 });
+    const width = async () => (await pane(page, "Explanation").boundingBox())!.width;
+    await page.addInitScript(() => localStorage.setItem("himyc-explain-width", "0.9"));
+    await page.goto(`${STORY}#c-C3`);
+    await expect.poll(width).toBeLessThanOrEqual(1100 * 0.62 + 1);
+    await page.addInitScript(() => localStorage.setItem("himyc-explain-width", "0.05")); // runs after the first
+    await page.reload();
+    await expect.poll(width).toBeGreaterThanOrEqual(272 - 1);
+  });
+
+  test("walking the notes never leaves the active line under the stuck headers", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1100, height: 600 });
+    await serveStory(page, engineLikeStory());
+    await page.goto(MOCK_STORY);
+    await stepper(page)
+      .getByRole("button", { name: /Charging at most once/ })
+      .click();
+    for (const n of [1, 2, 3]) {
+      if (n > 1) await page.keyboard.press("ArrowRight");
+      await expect(tooltip(page)).toHaveAccessibleName(`Note ${n} of 3`);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const line = document.querySelector("[data-active-line]")!.getBoundingClientRect();
+            const head = document
+              .querySelector("[data-active-line]")!
+              .closest("figure")!
+              .firstElementChild!.getBoundingClientRect();
+            const top = document.querySelector("[data-pane-head]")!.getBoundingClientRect();
+            return line.top >= Math.max(head.bottom, top.bottom) - 1;
+          }),
+        )
+        .toBe(true);
+      await expect(tooltip(page)).toBeInViewport();
+    }
+  });
+});
+
+test("the open note is a row under its line, pushing the code down", async ({ page }) => {
+  await page.goto(`${STORY}#c-C3`);
+  const note = tooltip(page);
+  await expect(note).toHaveAccessibleName("Note 1 of 2");
+  const line = page.locator("[data-active-line]");
+  const [l, n] = [(await line.boundingBox())!, (await note.boundingBox())!];
+  expect(n.y).toBeGreaterThanOrEqual(l.y + l.height - 1);
+  const after = page.locator('[data-line="F9.H1.L16"]').last();
+  expect((await after.boundingBox())!.y).toBeGreaterThanOrEqual(n.y + n.height - 1);
+  // the line keeps its "added" tint; a bar and a frame mark it instead
+  const tint = (sel: string) =>
+    page
+      .locator(sel)
+      .last()
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await tint("[data-active-line]")).toBe(await tint('[data-line="F9.H1.L13"]'));
+  // the callout walks the notes too
+  await note.getByRole("button", { name: "Next note" }).click();
+  await expect(note).toHaveAccessibleName("Note 2 of 2");
+  await expect(note.getByRole("button", { name: "Next note" })).toBeDisabled();
+  await expect(note.getByRole("button", { name: "Close note" })).toBeFocused(); // focus follows
+  await page.keyboard.press("Shift+Tab"); // Next is disabled: back to ↑ Previous
+  await expect(note.getByRole("button", { name: "Previous note" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(note).toHaveAccessibleName("Note 1 of 2");
+  await expect(note.getByRole("button", { name: "Previous note" })).toBeDisabled();
+});
+
+test("split or unified: the reader's choice is remembered", async ({ page }) => {
+  await page.goto(`${STORY}#c-C3`);
+  const block = page.getByRole("figure", { name: "src/payments/service.ts" });
+  const layout = page.getByRole("group", { name: "Diff layout" });
+  await expect(layout.getByRole("button", { name: "Split" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await layout.getByRole("button", { name: "Unified" }).click();
+  await expect(block).toHaveAttribute("data-view", "unified");
+  await expect(block.getByText("Before", { exact: true })).toHaveCount(0);
+  await expect(tooltip(page)).toBeVisible(); // the open note stays open
+  await page.reload();
+  await expect(page.getByRole("figure", { name: "src/payments/service.ts" })).toHaveAttribute(
+    "data-view",
+    "unified",
+  );
+});
+
+test.describe("a story like the engine writes", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveStory(page, engineLikeStory());
+    await page.goto(MOCK_STORY);
+    await stepper(page)
+      .getByRole("button", { name: /Charging at most once/ })
+      .click();
+  });
+
+  test("every changed block gets a note: the change's summary when nothing else explains it", async ({
+    page,
+  }) => {
+    const repo = page.getByRole("figure", { name: "src/db/client.ts" });
+    await expect(repo).toBeVisible();
+    const marker = repo.getByRole("button", { name: "Note 3", exact: true });
+    await expect(marker).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(tooltip(page)).toHaveAccessibleName("Note 3 of 3");
+    await expect(tooltip(page)).toContainText("Summary of this change");
+    await expect(tooltip(page)).toContainText(
+      "Adds findByIdempotencyKey to the payments repository",
+    );
+    // the notes list says which notes are summaries
+    await expect(
+      page.getByRole("list", { name: "Notes in this step" }).getByRole("button").nth(2),
+    ).toContainText("summary of this change");
+  });
+
+  test("shared indentation is stripped and long lines wrap under their own indent", async ({
+    page,
+  }) => {
+    const block = page.getByRole("figure", { name: "src/payments/service.ts" });
+    await expect(block).toContainText("indent −12");
+    const first = block.locator('[data-line="F9.H1.L1"]').last();
+    await expect(first).toContainText(/^\s*\d*\s*import/);
+    expect(
+      await first.evaluate((el) => el.lastElementChild!.textContent!.startsWith("import")),
+    ).toBe(true);
+    // the long line wraps inside its column, at a token boundary, with a hanging indent
+    const long = block.locator("[data-line]", { hasText: "setCaptureMethod" }).last();
+    const code = long.locator(":scope > span").last();
+    const box = await code.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return {
+        wraps: el.getBoundingClientRect().height > Number.parseFloat(s.lineHeight) * 1.5,
+        fits: el.scrollWidth <= el.clientWidth + 1,
+        hang: Number.parseFloat(s.paddingLeft) > 0 && Number.parseFloat(s.textIndent) < 0,
+      };
+    });
+    expect(box).toEqual({ wraps: true, fits: true, hang: true });
+  });
 });
 
 test("reference stories explain where questions come from", async ({ page }) => {
