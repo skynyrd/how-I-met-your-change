@@ -5,6 +5,7 @@ import {
   type ChangeStory,
   type DiagramSpec,
   LIMITS,
+  richTextToPlain,
   type Violation,
   visibleLength,
 } from "@himyc/schema";
@@ -16,8 +17,9 @@ export interface Warning {
 
 /**
  * Shorten RichText to at most `max` visible characters: whole sentences when
- * that keeps most of it, else whole words and "…". Markup and {{tokens}} are
- * never cut in half.
+ * that keeps most of it, else whole words (or, inside code, whole name parts)
+ * and "…". {{tokens}} are never cut in half; a `code` span or **strong** run
+ * cut in half is closed, so a note that is mostly code keeps its code.
  */
 export function fitText(text: string, max: number): string {
   if (visibleLength(text) <= max) return text;
@@ -30,28 +32,55 @@ export function fitText(text: string, max: number): string {
     else hi = mid - 1;
   }
   const room = text.slice(0, lo);
-  const enough = (s: string) => visibleLength(s) >= max * 0.5;
+  const enough = (s: string) => visibleLength(balance(s, false)) >= max * 0.5;
+  /** Balanced, and never over `max` (a `**` inside code could make closing add text). */
+  const finish = (s: string, ellipsis: boolean) => {
+    for (const close of [true, false]) {
+      const out = balance(s, ellipsis, close);
+      if (visibleLength(out) <= max) return out;
+    }
+    return `${richTextToPlain(s).slice(0, max - 1)}…`;
+  };
 
   // whole sentences, when they keep at least half of the room
   let sentenceEnd = -1;
   for (const m of room.matchAll(/[.!?]["')\]]?(?=\s+\S)/g)) sentenceEnd = m.index + m[0].length;
   if (sentenceEnd > 0 && enough(room.slice(0, sentenceEnd)))
-    return balance(room.slice(0, sentenceEnd).trimEnd(), false);
+    return finish(room.slice(0, sentenceEnd).trimEnd(), false);
 
-  // else whole words
+  // else whole words; else (a long identifier or call chain) before a "." or "("
   const space = room.search(/\s\S*$/);
-  const cut = space > 0 && enough(room.slice(0, space)) ? room.slice(0, space) : room;
-  return balance(cut.replace(/[\s,;:—–-]+$/, ""), true);
+  const part = Math.max(room.lastIndexOf("."), room.lastIndexOf("("));
+  const cut =
+    space > 0 && enough(room.slice(0, space))
+      ? room.slice(0, space)
+      : part > 0 && enough(room.slice(0, part))
+        ? room.slice(0, part)
+        : room;
+  return finish(cut.replace(/[\s,;:—–-]+$/, ""), true);
 }
 
-/** Close nothing half-open: drop a trailing unmatched `code`, **strong** or {{token. */
-function balance(s: string, ellipsis: boolean): string {
+/**
+ * Leave nothing half open: drop a {{token cut in half (it can't be closed);
+ * close a `code` span or **strong** run cut in half (or, with `close` off,
+ * drop it). Closing doesn't add visible characters: the unmatched marker was
+ * counted as text.
+ */
+function balance(s: string, ellipsis: boolean, close = true): string {
   let out = s;
   const open = out.lastIndexOf("{{");
   if (open !== -1 && out.indexOf("}}", open) === -1) out = out.slice(0, open);
-  if ((out.match(/`/g)?.length ?? 0) % 2 === 1) out = out.slice(0, out.lastIndexOf("`"));
-  if ((out.match(/\*\*/g)?.length ?? 0) % 2 === 1) out = out.slice(0, out.lastIndexOf("**"));
   out = out.trimEnd();
+  const closers: { at: number; mark: string }[] = [];
+  if ((out.match(/`/g)?.length ?? 0) % 2 === 1)
+    closers.push({ at: out.lastIndexOf("`"), mark: "`" });
+  if ((out.match(/\*\*/g)?.length ?? 0) % 2 === 1)
+    closers.push({ at: out.lastIndexOf("**"), mark: "**" });
+  // an opener with nothing after it is dropped; the innermost (latest) closes first
+  for (const c of closers.sort((a, b) => b.at - a.at)) {
+    if (!close || out.slice(c.at + c.mark.length).trim() === "") out = out.slice(0, c.at).trimEnd();
+    else out = `${out.replace(/[\s,;:—–-]+$/, "")}${c.mark}`;
+  }
   if (!ellipsis) return out;
   return `${out.replace(/[\s,;:—–-]+$/, "")}…`;
 }

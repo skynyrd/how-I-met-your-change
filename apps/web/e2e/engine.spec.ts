@@ -71,6 +71,10 @@ test("tell a story from the browser: consent, progress, then the story", async (
   // ask about a step, with a chosen model; the answer streams in under the step
   await page.getByRole("navigation", { name: "Steps" }).getByRole("button").nth(2).click();
   await page.getByRole("button", { name: "Ask about this note →" }).click();
+  // the note being asked about is quoted as plain words, without its markup
+  const about = page.getByText(/^About note 1:/);
+  await expect(about).toContainText("a.ts");
+  await expect(about).not.toContainText("`");
   await page.getByLabel("Model for answers").selectOption("claude-haiku-4-5-20251001");
   await page.getByLabel(/Your question about note 1/).fill("Why read A from the environment?");
   await page.getByRole("button", { name: "Ask ↵" }).click();

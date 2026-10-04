@@ -61,7 +61,9 @@ against the text.
    of short notes (≤ 180 characters) anchored on changed lines. The reader
    shows the step's change as one diff block per hunk and the notes as
    numbered tooltips, so the prompt lists the step's hunks (`<step_hunks>`,
-   in reading order) and asks for **at least one note per hunk**, top to
+   in reading order — only hunks whose changed lines the prompt's code
+   section actually shows, so the model never has to guess a line id) and
+   asks for **at least one note per hunk**, top to
    bottom, hunk by hunk — a big hunk may get more, a hunk that only deletes
    gets its note on a deleted line; typically 2–14 notes. A hunk the body
    cites is shown too, so it needs a note as well. Missing hunks are named
@@ -79,8 +81,9 @@ against the text.
    per kind with a count** ("2 links in the text point at nothing."), never
    internal paths; repeated stage warnings collapse the same way. A story is
    **partial** only when a part of it could not be written (the problem and
-   solution, a step, or the synthesis) or a structural check failed; a step
-   that couldn't be written is shown with its code and a short summary.
+   solution, a step, or the synthesis); a step that couldn't be written is
+   shown with its code and a short summary. A structural problem in a story
+   that was written in full is a warning, not "partial".
 
 ## Validation and repair
 
@@ -100,7 +103,8 @@ and if the repair breaks a hard rule, the first answer is kept.
 ### Lengths
 
 Prompts ask for clearly less than the reader's caps (`PROMPT_BUDGETS` in
-`prompts.ts` vs `LIMITS` in `@himyc/schema`), counted in visible characters:
+`prompts.ts` vs `LIMITS` in `@himyc/schema`), counted in visible characters
+(markup and `{{tokens}}` don't count):
 
 | Field | Prompt asks for | Cap |
 |---|---|---|
@@ -112,7 +116,10 @@ Prompts ask for clearly less than the reader's caps (`PROMPT_BUDGETS` in
 | prose block | 40–110 words | 1200 |
 
 Only text over a cap is sent back in the repair round; at assembly it is
-fitted.
+fitted: whole sentences when that keeps at least half, else whole words (or,
+inside a long identifier, the part before a `.` or `(`) and "…". A `{{token}}`
+is never cut in half, and a `code` span or **strong** run that is cut is
+closed rather than dropped, so a note that is mostly code keeps its code.
 
 ## Caching and story IDs
 

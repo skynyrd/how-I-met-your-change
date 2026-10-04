@@ -236,10 +236,13 @@ splits it and caches each part as if it came from separate stages.
 - [x] Warnings in words: structural violations collapse into one line per
       kind with a count, repeated stage warnings likewise; no internal
       paths. `partial` = a part could not be written (narrative, a step,
-      synthesis) or a structural check failed
+      synthesis); a structural problem in a fully written story is a
+      warning only (review fix, 2026-10-04)
 - [x] S7 walkthrough covers every hunk the step shows (2026-10-04, owner
       report: most diff blocks had no note): `<step_hunks>` in the prompt
-      (reading order), ≥ 1 note per hunk, top to bottom, hunk by hunk,
+      (reading order; only hunks whose changed lines the packed code shows —
+      a unit over the 160-line cap prints later hunks as bare headers),
+      ≥ 1 note per hunk, top to bottom, hunk by hunk,
       deletion-only hunks on a "-" line; coverage/order are advisory
       (named in the repair round, a remaining gap is accepted); PROMPT_VERSION 4
 - [x] Provenance keeps the served model and effort per stage (also for

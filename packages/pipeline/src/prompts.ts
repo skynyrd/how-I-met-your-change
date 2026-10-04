@@ -122,7 +122,7 @@ export const PRESENT = `TASK: write ONE step of the walkthrough: the concept nam
   - diagram-then-excerpt: a small diagram first, then code.
   - diagram-only: only when code adds nothing (rare).
 - annotations: the WALKTHROUGH of this step's diff. The reader sees the change as git diff blocks (before | after), one block per hunk listed under <step_hunks>, and your notes as numbered tooltips beside the lines they explain, read in your order.
-  - Cover EVERY hunk listed under <step_hunks>: at least one note per hunk; a big hunk may take a few more. Typically 2–14 notes in all.
+  - Cover EVERY hunk listed under <step_hunks>: at least one note per hunk; a big hunk may take a few more. Typically 2–14 notes in all; a step with more hunks gets more notes — never skip a hunk to stay short.
   - Walk the hunks in the listed order (the order the reader sees them) and go top to bottom inside each hunk; never return to a hunk you have left.
   - Attach each note to a changed line of its hunk: a "+" line id; a hunk that only deletes gets its note on a "-" line id.
   - If the body cites code from a hunk that is not listed, the reader shows that hunk too: give it a note as well.

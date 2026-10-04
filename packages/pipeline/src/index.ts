@@ -28,4 +28,10 @@ export {
 } from "./questions";
 export { ContextRegistry, type RepoReader, repoTools } from "./repo-tools";
 export * from "./schemas";
-export { type StepHunk, stepHunks, stepHunksText, walkthroughAdvice } from "./walkthrough";
+export {
+  printedHunks,
+  type StepHunk,
+  stepHunks,
+  stepHunksText,
+  walkthroughAdvice,
+} from "./walkthrough";

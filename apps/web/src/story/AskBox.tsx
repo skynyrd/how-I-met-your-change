@@ -1,4 +1,10 @@
-import type { Answer, EffortLevel, ModelOption, ModelSetting } from "@himyc/schema";
+import {
+  type Answer,
+  type EffortLevel,
+  type ModelOption,
+  type ModelSetting,
+  richTextToPlain,
+} from "@himyc/schema";
 import {
   type FormEvent,
   forwardRef,
@@ -253,10 +259,8 @@ export const AskBox = forwardRef<
   );
 });
 
+/** The note's first words without markup (no stray backticks or {{tokens}}). */
 function plainStart(t: string) {
-  const s = t
-    .replace(/\{\{(ref|claim|concept):[^}]+\}\}/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const s = richTextToPlain(t).replace(/\s+/g, " ").trim();
   return s.length > 80 ? `${s.slice(0, 79)}…` : s;
 }

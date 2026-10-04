@@ -46,6 +46,8 @@
   margin-top: var(--s-2);
   font-size: 1.04rem;
   line-height: 1.55;
+  /* long paths and identifiers in an answer wrap instead of running off a phone */
+  overflow-wrap: anywhere;
 }
 
 .a p + p,
@@ -111,6 +113,7 @@
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 
 .input {

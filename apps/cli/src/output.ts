@@ -70,7 +70,9 @@ export class StageNarrator {
         ? `${"█".repeat(Math.round(e.fraction * 12)).padEnd(12, "░")} ${String(Math.round(e.fraction * 100)).padStart(3)}% `
         : "";
     const secs = `${Math.round(e.elapsedMs / 1000)}s`;
-    const text = `  ${bar}${e.summary}${e.model ? ` · ${modelLabel(e.model)}` : ""} · ${secs}`;
+    // name the model unless the summary already does ("Opus 5.5 is thinking · 12s")
+    const model = e.model ? modelLabel(e.model) : "";
+    const text = `  ${bar}${e.summary}${model && !e.summary.includes(model) ? ` · ${model}` : ""} · ${secs}`;
     this.out.write(`\r\x1b[2K${dim(text.length > width ? `${text.slice(0, width - 1)}…` : text)}`);
     this.status = true;
   }

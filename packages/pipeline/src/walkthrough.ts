@@ -42,6 +42,27 @@ export function stepHunks(inv: ChangeInventory, unitIds: string[]): StepHunk[] {
     }));
 }
 
+/**
+ * The hunks of a packed <code> section (inventory's labelled format) that
+ * show at least one changed line. A unit longer than the pack's line cap
+ * prints later hunks as headers with every line omitted: the model can't
+ * annotate those without inventing line ids, so they are not asked for.
+ */
+export function printedHunks(packed: string): Set<string> {
+  const out = new Set<string>();
+  let hunk: string | undefined;
+  for (const line of packed.split("\n")) {
+    if (line.startsWith("### ")) hunk = undefined;
+    const h = /^@@ (F\d+\.H\d+)\s/.exec(line);
+    if (h) hunk = h[1];
+    // "L3    + text": the local id padded to 5, a space, then the mark
+    const l = /^(L\d+) /.exec(line);
+    const mark = l ? line[Math.max(5, l[1]!.length) + 1] : undefined;
+    if (hunk && (mark === "+" || mark === "-")) out.add(hunk);
+  }
+  return out;
+}
+
 /** The <step_hunks> listing the PRESENT prompt walks through. */
 export function stepHunksText(hunks: StepHunk[]): string {
   if (!hunks.length) return "(no diff blocks: this step shows no changed code)";
@@ -79,15 +100,13 @@ export function walkthroughAdvice(
   // the hunks the reader will show: the concept's own, plus any the body cites
   const shown = new Map(required.map((h) => [h.id, h.path]));
   const refs = new Map(v.refs.map((r) => [r.id, r]));
-  const cited = v.body.flatMap((b) =>
-    b.type === "excerpt"
-      ? b.refs
-      : b.type === "prose" || b.type === "aside"
-        ? extractTokens(b.text)
-            .filter((t) => t.kind === "ref")
-            .map((t) => t.id)
-        : [],
-  );
+  // like the reader: a block's refs and the {{ref:…}} tokens in its text
+  const cited = v.body.flatMap((b) => [
+    ...b.refs,
+    ...extractTokens(b.text)
+      .filter((t) => t.kind === "ref")
+      .map((t) => t.id),
+  ]);
   const files = new Map(inv.files.map((f) => [f.id, f.path]));
   for (const id of cited) {
     const r = refs.get(id);

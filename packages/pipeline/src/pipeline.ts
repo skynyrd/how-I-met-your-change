@@ -55,7 +55,7 @@ import {
   SynthesisCall,
   TriageCall,
 } from "./schemas";
-import { stepHunks, stepHunksText, walkthroughAdvice } from "./walkthrough";
+import { printedHunks, stepHunks, stepHunksText, walkthroughAdvice } from "./walkthrough";
 
 export const PIPELINE_VERSION = `1.${P.PROMPT_VERSION}`;
 
@@ -766,12 +766,13 @@ class StoryRun {
           { context: 6, maxLines: 160 },
         );
         // the diff blocks the reader shows for this step: the concept's own hunks
-        // (those the model can see), each of which gets a walkthrough note
+        // (those whose changed lines the model can see), each gets a walkthrough note
         const included = new Set(code.includedUnitIds);
+        const printed = printedHunks(code.text);
         const hunks = stepHunks(
           this.input.inventory,
           c.unitIds.filter((u) => included.has(u)),
-        );
+        ).filter((h) => printed.has(h.id));
         const user = [
           section(
             "story_so_far",
@@ -1113,14 +1114,15 @@ class StoryRun {
     if (story.concepts.length <= 1 && meaningfulCount <= 2) story.shape = "compact";
 
     if (mode === "final") {
-      // Lengths are cosmetic: fit them instead of failing the story. "partial"
-      // means a part of the story really could not be written.
+      // Lengths are cosmetic: fit them instead of failing the story. What the
+      // checks still find is said in words; "partial" means a part of the
+      // story (the opening, a step, the synthesis) really could not be written.
       fitStory(story);
       const violations = validateStory({ ...story, status: "complete" }, this.input.inventory);
       const structural = violations.filter((v) => v.code !== "LENGTH");
       const failedPart = this.warnings.some((w) => UNWRITTEN.has(w.code));
       story.warnings = collapseWarnings([...story.warnings, ...describeViolations(structural)]);
-      story.status = structural.length || failedPart ? "partial" : "complete";
+      story.status = failedPart ? "partial" : "complete";
     }
 
     const unitToConcept: DiffBundle["unitToConcept"] = {};

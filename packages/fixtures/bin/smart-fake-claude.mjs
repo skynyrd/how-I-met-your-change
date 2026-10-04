@@ -93,9 +93,13 @@ const walkthrough = () =>
     const h = hunks.get(id);
     const line = h?.lines.find((x) => x.mark === "+") ?? h?.lines.find((x) => x.mark === "-");
     if (!line) return [];
-    const code = line.text.trim().slice(0, 60).replace(/`/g, "'");
+    // like a real note: names in backticks (an unquoted snake_case path would read as *emphasis*)
+    const file = h.path.slice(h.path.lastIndexOf("/") + 1);
+    const code = line.text.trim().slice(0, 48).replace(/`/g, "'");
     const what = line.mark === "+" ? "is new here" : "is removed here";
-    return [{ at: line.id, text: `In ${h.path}, \`${code}\` ${what}.` }];
+    return [
+      { at: line.id, text: `In \`${file}\`, ${code ? `\`${code}\`` : "a blank line"} ${what}.` },
+    ];
   });
 const ref = (u) => {
   const lines = u.adds.length ? u.adds : u.all;

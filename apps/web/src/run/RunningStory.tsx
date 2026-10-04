@@ -140,6 +140,13 @@ const secs = (ms: number) => {
 };
 
 /** Shown while the engine writes a story (Epic 09 "Progressive generation UX"). */
+/** "with Opus 5.5 · " — unless the live summary already names the model ("Opus 5.5 is thinking"). */
+function withModel(st: Step): string {
+  if (!st.model) return "";
+  const label = modelLabel(st.model);
+  return st.summary?.includes(label) ? "" : `with ${label} · `;
+}
+
 export function RunningStory({
   api,
   jobId,
@@ -258,7 +265,7 @@ export function RunningStory({
                       : st.state === "failed"
                         ? "failed"
                         : st.state === "current"
-                          ? `${st.model ? `with ${modelLabel(st.model)} · ` : ""}${st.fraction !== undefined ? `${Math.round(st.fraction * 100)}% · ` : ""}${secs(elapsed ?? 0)}`
+                          ? `${withModel(st)}${st.fraction !== undefined ? `${Math.round(st.fraction * 100)}% · ` : ""}${secs(elapsed ?? 0)}`
                           : ""}
                 </span>
               </div>

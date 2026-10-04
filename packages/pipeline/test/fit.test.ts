@@ -1,10 +1,12 @@
-import { type ChangeInventory, LIMITS, visibleLength } from "@himyc/schema";
+import { packUnits } from "@himyc/inventory";
+import { type ChangeInventory, LIMITS, parseRichText, visibleLength } from "@himyc/schema";
 import { describe, expect, it } from "vitest";
 import {
   collapseWarnings,
   describeViolations,
   fitText,
   type PresentCall,
+  printedHunks,
   prompts,
   stepHunks,
   stepHunksText,
@@ -52,6 +54,49 @@ describe("fitText", () => {
     expect(visibleLength(out)).toBeLessThanOrEqual(30);
     const bold = fitText("Now **every single retry reuses the key** of the order", 25);
     expect((bold.match(/\*\*/g) ?? []).length % 2).toBe(0);
+  });
+
+  it("keeps a note that is mostly code: closes the span instead of dropping it", () => {
+    const t =
+      "`PaymentIntentCreateParams.builder().setCaptureMethod(PaymentIntentCreateParams.CaptureMethod.MANUAL)` holds the charge until pickup.";
+    const out = fitText(t, 60);
+    expect(out).toBe("`PaymentIntentCreateParams.builder().setCaptureMethod`…");
+    expect(fitText(`The call ${t}`, 60)).toBe("The call `PaymentIntentCreateParams.builder()`…");
+    const bold = fitText("**Every retry of a payment reuses the key of its order**, always", 30);
+    expect(bold).toBe("**Every retry of a payment**…");
+  });
+
+  it("never passes the limit, never leaves a token or code span open (fuzz)", () => {
+    let seed = 7;
+    const rand = (n: number) => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31;
+      return seed % n;
+    };
+    const pieces = [
+      "word",
+      "a longer word",
+      "`code.call(x)`",
+      "`snake_case_name`",
+      "**strong text**",
+      "*em*",
+      "{{ref:R1}}",
+      "{{claim:P2}}",
+      ". ",
+      ", ",
+      "PaymentIntentCreateParams.CaptureMethod.MANUAL",
+      "`a ** b`",
+      "\n- item",
+    ];
+    for (let i = 0; i < 400; i++) {
+      const text = Array.from({ length: 5 + rand(40) }, () => pieces[rand(pieces.length)]).join(
+        " ",
+      );
+      const max = 10 + rand(200);
+      const out = fitText(text, max);
+      expect(visibleLength(out), `${max}: ${text}`).toBeLessThanOrEqual(max);
+      expect(out.lastIndexOf("{{") <= out.lastIndexOf("}}"), out).toBe(true);
+      expect(parseRichText(out).length).toBeGreaterThan(0);
+    }
   });
 
   it("counts visible characters, not tokens", () => {
@@ -175,6 +220,22 @@ describe("the walkthrough of a step", () => {
     );
   });
 
+  it("asks only for hunks whose changed lines the prompt shows", () => {
+    // a pack capped at 3 lines per unit prints F1.H1 in full; U1+U2 as one unit
+    // would leave F1.H2 a bare header
+    const inv2 = inventory();
+    inv2.units = [{ ...inv2.units[0]!, id: "U1", hunkIds: ["F1.H1", "F1.H2"] }];
+    inv2.units[0]!.lineIds = ["F1.H1.L2", "F1.H1.L3", "F1.H2.L2", "F1.H2.L3"];
+    const packed = packUnits(inv2, ["U1"], 10_000, { context: 6, maxLines: 4 }).text;
+    expect(packed).toContain("@@ F1.H2");
+    expect([...printedHunks(packed)]).toEqual(["F1.H1"]);
+    expect([...printedHunks(packUnits(inv, ["U1", "U2", "U3"], 10_000).text)]).toEqual([
+      "F1.H1",
+      "F1.H2",
+      "F2.H1",
+    ]);
+  });
+
   it("is fine when every hunk has a note, top to bottom", () => {
     expect(
       walkthroughAdvice(
@@ -200,6 +261,23 @@ describe("the walkthrough of a step", () => {
     );
     expect(advice).toEqual([
       "these hunks have no note: F1.H2 (lib/order_flow.dart), F2.H1 (lib/api.dart); add at least one note on a changed line of each, in reading order",
+    ]);
+  });
+
+  it("counts a hunk cited by a {{ref}} in the prose as shown", () => {
+    const advice = walkthroughAdvice(
+      present(
+        [
+          ["F1.H1.L2", "Adds the flow."],
+          ["F1.H2.L2", "The old timer goes."],
+        ],
+        [{ type: "prose", text: "It calls {{ref:R1}}.", refs: [], tone: "none", diagram: null }],
+      ),
+      hunks,
+      inv,
+    );
+    expect(advice).toEqual([
+      "this hunk has no note: F2.H1 (lib/api.dart); add at least one note on a changed line of each, in reading order",
     ]);
   });
 

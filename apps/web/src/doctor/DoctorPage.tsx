@@ -104,7 +104,8 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
                     {report.recentCalls.map((c) => (
                       <tr key={c.file} data-outcome={c.outcome}>
                         <td>{stageName(c.stage)}</td>
-                        <td>{callModel(c)}</td>
+                        {/* "Sonnet 5.5" never splits across lines in a narrow table */}
+                        <td>{callModel(c).replace(/^(\S+) (\d)/, "$1\u00a0$2")}</td>
                         <td>{c.startedAfterMs !== undefined ? secs(c.startedAfterMs) : "never"}</td>
                         <td>{secs(c.durationMs)}</td>
                         <td>
