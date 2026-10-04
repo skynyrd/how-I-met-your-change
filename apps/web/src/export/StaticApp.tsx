@@ -3,10 +3,10 @@ import {
   changeRevs,
   describeSource,
   type ExportEnvelope,
-  modelLabel,
+  storyModelsText,
 } from "@himyc/schema";
-import { useEffect, useMemo } from "react";
-import { MemoryRouter, Navigate, Route, Routes } from "react-router";
+import { useEffect, useMemo, useRef } from "react";
+import { MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { StoryModel } from "../data/model";
 import type { StaticDataSource } from "../data/source";
 import { DiffPage } from "../diff/DiffPage";
@@ -15,10 +15,15 @@ import { fmtDate } from "../story/parts";
 import { StoryStepper } from "../story/StoryStepper";
 import styles from "./StaticApp.module.css";
 
+/** The address of Diff mode in an offline page (the story writes its own `#<step>/<note>`). */
+const DIFF_HASH = "#diff";
+const isDiffHash = (hash: string) => hash === DIFF_HASH || hash.startsWith(`${DIFF_HASH}/`);
+
 /**
  * The exported offline page (Epic 16, D16.1): the same story and diff views
  * as the live reader, from the data embedded in the file. In-memory routing
  * (a file:// address has no routes); no library, no questions, no engine.
+ * Diff mode is a browser history entry, so Back returns to the story.
  */
 export function StaticApp({ source }: { source: StaticDataSource }) {
   const { story, bundle } = source.envelope;
@@ -28,16 +33,17 @@ export function StaticApp({ source }: { source: StaticDataSource }) {
     document.title = `${story.meta.title} — How I Met Your Change`;
   }, [story]);
   const top = <TopBar source={sourceLabel(story)} basePath={base} />;
+  const opensInDiff = typeof location !== "undefined" && isDiffHash(location.hash);
   return (
-    <MemoryRouter initialEntries={[base]}>
+    <MemoryRouter initialEntries={[opensInDiff ? `${base}/diff` : base]}>
+      <History base={base} />
       <Routes>
         <Route
           path="/s/:id"
           element={
             <>
               {top}
-              <StoryStepper model={model} basePath={base} storyId={null} />
-              <OfflineNote envelope={source.envelope} />
+              <StoryRoute model={model} base={base} />
             </>
           }
         />
@@ -57,6 +63,56 @@ export function StaticApp({ source }: { source: StaticDataSource }) {
   );
 }
 
+/** The story's place in the address before Diff mode was entered. */
+let storyHash = "";
+
+/**
+ * Keeps the browser's history in step with the in-memory routes: entering
+ * Diff mode pushes `#diff`; Back and Forward move between the story (at the
+ * step it was on) and Diff mode.
+ */
+function History({ base }: { base: string }) {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const inDiff = pathname.endsWith("/diff");
+  const popping = useRef(false);
+
+  useEffect(() => {
+    if (popping.current) {
+      popping.current = false;
+      return;
+    }
+    if (inDiff && !isDiffHash(location.hash)) {
+      storyHash = location.hash;
+      history.pushState(null, "", DIFF_HASH);
+    }
+  }, [inDiff]);
+
+  useEffect(() => {
+    const onPop = () => {
+      const toDiff = isDiffHash(location.hash);
+      if (toDiff === inDiff) return;
+      popping.current = true;
+      navigate(toDiff ? `${base}/diff` : base);
+    };
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
+  }, [inDiff, navigate, base]);
+  return null;
+}
+
+/**
+ * The story, opened at the step the address names. Coming back from Diff
+ * mode by a link (not Back), the address still says `#diff`: put the story's
+ * place back first, since the stepper reads it as it starts.
+ */
+function StoryRoute({ model, base }: { model: StoryModel; base: string }) {
+  const { hash } = useLocation();
+  if (isDiffHash(location.hash) || (hash && hash !== location.hash))
+    history.replaceState(null, "", hash || storyHash || location.pathname + location.search);
+  return <StoryStepper model={model} basePath={base} storyId={null} />;
+}
+
 /** "bovi@39fb74b": a file read next week names the commit, not what HEAD was. */
 function sourceLabel(story: ChangeStory): string {
   const short = describeSource(story.source, { short: true });
@@ -65,26 +121,23 @@ function sourceLabel(story: ChangeStory): string {
     : short;
 }
 
-/** Which models wrote the story, by readable name ("Opus 5.5 and Haiku 4.5"). */
+/**
+ * Which models wrote the story, the writing models first, like the reader's
+ * own line: "Opus 5.5, changes sorted by Haiku 4.5".
+ */
 export function storyModels(story: ChangeStory): string {
-  const names = [
-    ...new Set(
-      story.provenance.stages
-        .filter((s) => s.runner !== "human")
-        .map((s) => modelLabel(s.servedModel ?? s.model)),
-    ),
-  ];
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join("");
+  return storyModelsText(story.provenance.stages);
 }
 
+/** At the end of Diff mode (the story says it in the Offline copy note instead). */
 function OfflineNote({ envelope }: { envelope: ExportEnvelope }) {
   const models = storyModels(envelope.story);
   return (
     <aside className={styles.note} aria-label="About this file">
       <p>
         An offline copy, exported {fmtDate(envelope.exportedAt)} from How I Met Your Change
-        {models ? ` · story written by ${models}` : ""}. It is read-only: questions can only be
-        asked in the app. Anyone with this file can read the code in it.
+        {models ? ` · written by ${models}` : ""}. It is read-only: questions can only be asked in
+        the app. Anyone with this file can read the code in it.
       </p>
     </aside>
   );

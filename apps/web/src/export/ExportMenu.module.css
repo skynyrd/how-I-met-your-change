@@ -1,14 +1,9 @@
+/* the right end of the dateline row: only the button takes room; everything else floats */
 .wrap {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s-2) var(--s-4);
-}
-
-/* under the headline; on its own (a row of header actions) it takes no extra room */
-.wrap:not(:first-child) {
-  margin-top: var(--s-3);
+  justify-content: flex-end;
+  min-width: 0;
 }
 
 .button {
@@ -29,20 +24,93 @@
   text-decoration-color: var(--mark);
 }
 
+/* "Offline copy · exported Oct 4, 2026": may wrap; on a phone just "Offline copy" */
 .offline {
   font-family: var(--font-sans);
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-kicker);
   text-transform: uppercase;
+  text-align: right;
   color: var(--ink-2);
-  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 0.4em;
 }
 
+.offline:hover,
+.offline[aria-expanded="true"] {
+  color: var(--ink);
+  text-decoration-color: var(--mark);
+}
+
+@media (max-width: 600px) {
+  .offline-date {
+    display: none;
+  }
+}
+
+/* what the offline copy is: a small rule-framed note under its mark */
+.about {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--s-2));
+  z-index: 40;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-align: left;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--rule-w) solid var(--rule);
+  border-top: 2px solid var(--mark);
+  box-shadow: 0 10px 40px -16px rgb(0 0 0 / 0.35);
+}
+
+/* focus moves here so it is read out; the frame already shows where it is */
+.about:focus {
+  outline: none;
+}
+
+.about p + p {
+  margin-top: var(--s-2);
+}
+
+.about-title {
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--mark-ink);
+}
+
+.about-warning {
+  font-weight: 600;
+}
+
+/* "Downloading …": under the button, taking no room in the row */
 .status {
+  position: absolute;
+  top: calc(100% + var(--s-1));
+  right: 0;
+  z-index: 35;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 2px var(--s-2);
   font-family: var(--font-sans);
   font-size: var(--text-xs);
-  color: var(--ink-2);
+  text-align: right;
   overflow-wrap: anywhere;
+  color: var(--ink-2);
+  background: var(--paper);
+  border: var(--rule-w) solid var(--rule);
+  pointer-events: none;
+}
+
+/* empty, it stays in place (a live region) but shows nothing */
+.status:empty {
+  padding: 0;
+  border: 0;
 }
 
 /* ── the menu (a floating popover) ─────────────────────── */
@@ -73,9 +141,8 @@
   text-align: left;
 }
 
-.item:hover:not(:disabled),
 .item:focus-visible {
-  outline: 2px solid var(--mark);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -93,6 +160,13 @@
 .item:disabled .item-label {
   font-weight: 400;
   color: var(--ink-2);
+}
+
+/* hover underlines; keyboard focus rings (they never look alike) */
+.item:hover:not(:disabled) .item-label {
+  text-decoration: underline;
+  text-decoration-color: var(--mark);
+  text-underline-offset: 0.25em;
 }
 
 .ext {
@@ -141,6 +215,11 @@
   font-size: var(--text-xl);
   font-weight: 500;
   line-height: var(--leading-tight);
+}
+
+/* the dialog starts here (focus), so it opens at its top at any zoom; not a control */
+.title:focus {
+  outline: none;
 }
 
 .summary {

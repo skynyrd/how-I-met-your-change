@@ -1,10 +1,13 @@
 import {
   type Answer,
   type ChangeStory,
-  changeRevs,
-  exportedCode,
+  describeExportChange,
+  describeExportRepo,
+  exportAlsoText,
+  exportCodeText,
   exportFileName,
-  type SourceRef,
+  markdownFitText,
+  storyModelsText,
 } from "@himyc/schema";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { StoryModel } from "../data/model";
@@ -30,7 +33,7 @@ const FORMATS: { id: Format; label: string; detail: string }[] = [
   {
     id: "json",
     label: "Story data",
-    detail: "The story and its diff as data, as himyc --out writes them.",
+    detail: "The story and its diff as data, for tools or to open again with himyc.",
   },
 ];
 
@@ -40,26 +43,98 @@ const TITLE: Record<Format, string> = {
   json: "Export the story data",
 };
 
+/** How long "Downloading …" stays under the button. */
+const STATUS_MS = 6000;
+
 /**
  * Export the story (Epic 16): an offline page, Markdown or JSON. Every export
  * first shows what it contains (D16.5); nothing is written until the reader
  * confirms. Inside an exported page the same place says what the page is.
  */
 export function ExportMenu(props: { model: StoryModel; storyId: string | null }) {
-  return isOfflinePage() ? <OfflineMark /> : <Menu {...props} />;
+  return isOfflinePage() ? <OfflineMark story={props.model.story} /> : <Menu {...props} />;
 }
 
-/** "Offline copy · Oct 4, 2026": the page is a read-only export, not the app. */
-function OfflineMark() {
+/**
+ * "Offline copy · exported Oct 4, 2026": the page is a read-only export, not
+ * the app. It opens a small note on what the file is and who wrote it.
+ */
+function OfflineMark({ story }: { story: ChangeStory }) {
   const at = offlineExportedAt();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const note = useRef<HTMLDivElement>(null);
+  const noteId = useId();
+  const titleId = useId();
+  const models = storyModelsText(story.provenance.stages);
+
+  useEffect(() => {
+    const el = root.current;
+    if (!open || !el) return;
+    note.current?.focus();
+    // a click or tap anywhere else closes it
+    const onDown = (e: PointerEvent) => {
+      if (!el.contains(e.target as Node)) setOpen(false);
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      if (e.relatedTarget && !el.contains(e.relatedTarget as Node)) setOpen(false);
+    };
+    addEventListener("pointerdown", onDown);
+    el.addEventListener("focusout", onFocusOut);
+    return () => {
+      removeEventListener("pointerdown", onDown);
+      el.removeEventListener("focusout", onFocusOut);
+    };
+  }, [open]);
+
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (!open) return;
+    // the note's keys stay here: Escape closes it, not the story's open note
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      button.current?.focus();
+    }
+  };
+
   return (
-    <div className={styles.wrap}>
-      <p
+    <div className={styles.wrap} ref={root}>
+      <button
+        ref={button}
+        type="button"
         className={styles.offline}
-        title="Exported from How I Met Your Change. Read-only: questions can only be asked in the app. Anyone with this file can read the code in it."
+        aria-expanded={open}
+        aria-controls={open ? noteId : undefined}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={onKey}
       >
-        Offline copy{at ? ` · exported ${fmtDate(at)}` : ""}
-      </p>
+        Offline copy
+        {at ? <span className={styles.offlineDate}> · exported {fmtDate(at)}</span> : null}
+      </button>
+      {open ? (
+        <div
+          ref={note}
+          id={noteId}
+          className={styles.about}
+          role="dialog"
+          aria-labelledby={titleId}
+          tabIndex={-1}
+          onKeyDown={onKey}
+        >
+          <p id={titleId} className={styles.aboutTitle}>
+            About this file
+          </p>
+          <p>
+            An offline copy of the story{at ? `, exported ${fmtDate(at)}` : ""} from How I Met Your
+            Change.
+          </p>
+          <p>{models ? `Written by ${models}.` : "Written by hand."}</p>
+          <p>Read-only: questions can only be asked in the app.</p>
+          <p className={styles.aboutWarning}>Anyone with this file can read the code in it.</p>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -94,6 +169,13 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
     };
   }, [open]);
 
+  // "Downloading …" says the file is on its way, then goes
+  useEffect(() => {
+    if (!status) return;
+    const t = setTimeout(() => setStatus(null), STATUS_MS);
+    return () => clearTimeout(t);
+  }, [status]);
+
   const toggle = () => {
     if (!open) {
       const r = button.current?.getBoundingClientRect();
@@ -121,6 +203,7 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
     else if (e.key === "Home") focus(0);
     else if (e.key === "End") focus(list.length - 1);
     else if (e.key === "Tab") setOpen(false);
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.preventDefault();
   };
 
   return (
@@ -136,17 +219,17 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && !open) {
             e.preventDefault();
+            e.stopPropagation();
             toggle();
           }
         }}
       >
         Export
       </button>
-      {status ? (
-        <span className={styles.status} role="status">
-          {status}
-        </span>
-      ) : null}
+      {/* under the button, taking no room in the row: the button never moves */}
+      <span className={styles.status} role="status">
+        {status ?? ""}
+      </span>
       {open ? (
         <div
           className={styles.menu}
@@ -177,7 +260,11 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
                   {f.label} <span className={styles.ext}>.{f.id}</span>
                 </span>
                 <span className={styles.itemDetail}>
-                  {off ? "Needs the local engine: open the story through himyc." : f.detail}
+                  {!off
+                    ? f.detail
+                    : storyId
+                      ? "Needs the local engine: open the story through himyc."
+                      : "Only for stories himyc told; this is a built-in example."}
                 </span>
               </button>
             );
@@ -204,26 +291,15 @@ const menuItems = (root: HTMLElement | null) => [
   ...(root?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []),
 ];
 
-function describeRepo(s: SourceRef): string {
-  if ("owner" in s) return `${s.owner}/${s.repo} on GitHub`;
-  const folder = s.repoPath.split(/[\\/]/).filter(Boolean).pop() ?? s.repoPath;
-  return `${folder} (a local repository)`;
-}
-
-function describeChange(story: Pick<ChangeStory, "source" | "meta">): string {
-  const s = story.source;
-  if (s.kind === "github-pr") return `pull request #${s.number}`;
-  const { base, head } = changeRevs(s, story.meta);
-  if (!base) {
-    const rev = s.kind === "local-commit" ? s.rev : head;
-    // "commit 39fb74b (HEAD)": the commit the name pointed at when the story was told
-    return `commit ${head}${rev !== head && !rev.startsWith(head) ? ` (${rev})` : ""}`;
-  }
-  return `${base}…${head}`;
-}
-
 const plural = (n: number, word: string) =>
   `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
+
+/** The Markdown as the engine writes it, measured against GitHub's limit. */
+interface Measured {
+  qa: boolean;
+  blob: Blob;
+  length: number;
+}
 
 /** The privacy summary (D16.5), then the export itself. */
 function ExportDialog({
@@ -239,6 +315,7 @@ function ExportDialog({
   onDone: (status: string | null) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   /** What to report once the dialog has closed (null: cancelled). */
   const result = useRef<string | null>(null);
   const titleId = useId();
@@ -246,16 +323,21 @@ function ExportDialog({
   const [includeQA, setIncludeQA] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [measured, setMeasured] = useState<Measured | null>(null);
+  const [measureFailed, setMeasureFailed] = useState(false);
   const story = model.story;
   const name = exportFileName(story, format);
-  const code = exportedCode(model.bundle);
   const theme = currentTheme();
   const themeName = THEMES.find((t) => t.id === theme)?.name ?? theme;
+  const auto = !document.documentElement.hasAttribute("data-theme");
   const qa = (answers ?? []).filter((a) => a.status === "done");
+  const also = format === "json" ? exportAlsoText(story) : "";
 
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
+    // start at the top: the title, not the first control (which may sit below the fold)
+    title.current?.focus();
   }, []);
 
   useEffect(() => {
@@ -273,6 +355,25 @@ function ExportDialog({
     };
   }, [storyId, format]);
 
+  // Markdown: fetch it now, to say how long it is and whether a PR description takes it
+  useEffect(() => {
+    if (format !== "md" || !storyId || answers === null) return;
+    const qa = includeQA && answers.some((a) => a.status === "done");
+    let alive = true;
+    setMeasured(null);
+    setMeasureFailed(false);
+    api
+      .exportFile(storyId, "md", { qa })
+      .then(async (blob) => {
+        const length = (await blob.text()).length;
+        if (alive) setMeasured({ qa, blob, length });
+      })
+      .catch(() => alive && setMeasureFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [format, storyId, answers, includeQA]);
+
   const run = async () => {
     setError(null);
     setBusy("Preparing");
@@ -282,10 +383,12 @@ function ExportDialog({
         format === "html"
           ? await offlinePage(model, { answers: chosen, theme, onProgress: setBusy })
           : format === "md"
-            ? await api.exportFile(storyId!, "md", { qa: includeQA })
+            ? measured && measured.qa === chosen.length > 0
+              ? measured.blob
+              : await api.exportFile(storyId!, "md", { qa: chosen.length > 0 })
             : storyData(model);
       download(name, blob);
-      result.current = `Saved ${name} · ${fmtSize(blob.size)}`;
+      result.current = `Downloading ${name} (${fmtSize(blob.size)})`;
       setBusy(null);
       ref.current?.close();
     } catch (e) {
@@ -305,48 +408,63 @@ function ExportDialog({
       onKeyDown={(e) => e.stopPropagation()}
     >
       <p className={styles.kicker}>Before anything is written</p>
-      <h2 id={titleId} className={styles.title}>
+      <h2 id={titleId} ref={title} className={styles.title} tabIndex={-1}>
         {TITLE[format]}
       </h2>
       <dl className={styles.summary}>
         <dt>Repository</dt>
-        <dd>{describeRepo(story.source)}</dd>
+        <dd>{describeExportRepo(story.source)}</dd>
         <dt>Change</dt>
         <dd>
-          {describeChange(story)} · {story.meta.title}
+          {describeExportChange(story)} · {story.meta.title}
         </dd>
         <dt>Code included</dt>
-        <dd>
-          {format === "md"
-            ? `The code each step explains, from up to ${plural(code.files, "changed file")}`
-            : `${plural(code.files, "changed file")}${code.contextFiles ? ` and ${plural(code.contextFiles, "unchanged file")} read for context` : ""} · ${plural(code.lines, "line")} of code (the changes with a few lines around them)`}
-        </dd>
-        {format !== "json" ? (
+        <dd>{exportCodeText(model.bundle, format)}</dd>
+        {format === "md" ? (
           <>
-            <dt>Questions</dt>
+            <dt>Length</dt>
             <dd>
-              {answers === null ? (
-                "Checking for saved questions…"
-              ) : qa.length ? (
-                <label className={styles.check}>
-                  <input
-                    type="checkbox"
-                    checked={includeQA}
-                    onChange={(e) => setIncludeQA(e.target.checked)}
-                  />{" "}
-                  Include {plural(qa.length, "saved question")} and{" "}
-                  {qa.length === 1 ? "its" : "their"} answer{qa.length === 1 ? "" : "s"}
-                </label>
-              ) : (
-                "No saved questions"
-              )}
+              {measured
+                ? markdownFitText(measured.length)
+                : measureFailed
+                  ? "Not measured: the engine didn't answer"
+                  : "Measuring…"}
             </dd>
+          </>
+        ) : null}
+        <dt>{format === "json" ? "Saved questions" : "Questions"}</dt>
+        <dd>
+          {format === "json" ? (
+            "Not included"
+          ) : answers === null ? (
+            "Checking for saved questions…"
+          ) : qa.length ? (
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={includeQA}
+                onChange={(e) => setIncludeQA(e.target.checked)}
+              />{" "}
+              Include {plural(qa.length, "saved question")} and {qa.length === 1 ? "its" : "their"}{" "}
+              answer{qa.length === 1 ? "" : "s"}
+            </label>
+          ) : (
+            "No saved questions"
+          )}
+        </dd>
+        {also ? (
+          <>
+            <dt>Also</dt>
+            <dd>{also}</dd>
           </>
         ) : null}
         {format === "html" ? (
           <>
             <dt>Opens as</dt>
-            <dd>The {themeName} theme, read-only: no questions can be asked in it</dd>
+            <dd>
+              {themeName}, the theme on your screen now{auto ? " (Auto)" : ""}. Read-only: no
+              questions can be asked in it
+            </dd>
           </>
         ) : null}
         <dt>File</dt>

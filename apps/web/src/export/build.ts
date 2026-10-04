@@ -7,6 +7,7 @@ import {
   EXPORT_FORMAT_VERSION,
   type ExportEnvelope,
   fillExportTemplate,
+  shareableStory,
 } from "@himyc/schema";
 import { precomputeTokens } from "../code/highlight";
 import type { StoryModel } from "../data/model";
@@ -106,7 +107,8 @@ export async function offlinePage(model: StoryModel, opts: OfflineOptions): Prom
     formatVersion: EXPORT_FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     exportedBy: "reader",
-    story: model.story,
+    // the repository by its folder name, no costs: the file is for a teammate (D16.5)
+    story: shareableStory(model.story),
     bundle: model.bundle,
     answers: opts.answers.filter((a) => a.storyId === model.story.id && a.status === "done"),
     theme: opts.theme,
