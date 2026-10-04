@@ -114,6 +114,7 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
 - [x] Not cramped: the indentation a block's lines share is stripped (both sides, tabs at tab-size, "indent −N" in the header); wrapped lines hang under their own indent; `<wbr>` at member accesses, brackets, commas and slashes so wrapping prefers token boundaries (`overflow-wrap: anywhere` only as the last resort); a slightly smaller code size and tighter gutters
 - [x] The active note's line keeps its add/del tint (accent bar + hairline frame instead of the mark wash)
 - [x] Notes on a shared split row read left to right (the removed line before its replacement), so the numbering matches the unified view; two summaries anchored on one line share one note
+- [x] A summary note sits on its change's first non-blank line (blank additions are skipped); a changed block whose change has no summary gets a factual note naming only the counts and the file ("Not summarised: +6 −2 lines in `LunchMenuService.kt`.", ≤ 120 characters); step labels are cut at a word boundary, at most 40 characters (2026-10-04)
 - [x] Every Shiki-bundled language highlights (dart, proto, scala…), not only a fixed list
 - [ ] `<BeforeAfterCode>`: aligned old/new with ghosted removed lines and
       marked added lines. Stacked fallback
