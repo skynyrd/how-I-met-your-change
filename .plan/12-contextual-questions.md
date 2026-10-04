@@ -131,7 +131,7 @@ simplest robust path is preferred.
 
 ## Implementation status (2026-10-04)
 
-Shipped: ask box under every step and "Ask about this note" in every tooltip; model + effort per question (remembered per browser); streamed answers (SSE) rendered from a safe Markdown subset; per-step threads persisted with the story; suggested questions from the present stage; RepoTools for answers when the repository is reachable. Not yet: structured answers with code refs and evidence levels, answer refs that focus the code, a global `?`/`/` shortcut, question counts on the stepper.
+Shipped: ask box under every step and "Ask about this note" in every tooltip (since the reader review it opens a compact box under the note itself; the note's answers stay under it and its row in the notes list counts them, the step's box then steps aside); model + effort per question (remembered per browser); streamed answers (SSE) rendered from a safe Markdown subset; per-step threads persisted with the story; suggested questions from the present stage; RepoTools for answers when the repository is reachable. Not yet: structured answers with code refs and evidence levels, answer refs that focus the code, a global `?`/`/` shortcut, question counts on the stepper.
 
 ## TODO
 
@@ -159,6 +159,7 @@ Shipped: ask box under every step and "Ask about this note" in every tooltip; mo
 - [ ] UI: `<AskThisStep>` (QuietInput + keyboard), `<AnswerNote>`
       (streaming text, ref tokens, evidence marker, scope label,
       follow-ups), thread list per concept, rail markers
+      _Done: the step's box and a compact box under each note (answers under the note, "· n answers" in the notes list), streaming text. Open: ref tokens, evidence markers, scope labels in answers_
 - [ ] Suggested questions (from S7) shown as quiet text links under the
       input. Never more than 3
 - [ ] Error states: runner unavailable, rate limited, cancelled, with

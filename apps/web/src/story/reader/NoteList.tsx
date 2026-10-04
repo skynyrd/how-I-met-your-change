@@ -1,9 +1,12 @@
-import { type KeyboardEvent, memo, useEffect, useRef } from "react";
+import { type KeyboardEvent, memo, useDeferredValue, useEffect, useRef } from "react";
 import { RichText } from "../../richtext/RichText";
 import type { DiffBlock, Note } from "../walkthrough";
 import styles from "./Reader.module.css";
 import { motionAllowed } from "./scroll";
 import { firstSentence, shortestSuffixes } from "./text";
+
+const LAZY_ROWS = 60;
+const NO_ROWS: Note[] = [];
 
 /**
  * The walkthrough as a list beside the code, with the file named where it
@@ -31,6 +34,8 @@ export const NoteList = memo(function NoteList({
   onSelect: (n: number | null) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  // a long list is drawn just after the step's first frame, without blocking it
+  const shown = useDeferredValue(notes, notes.length > LAZY_ROWS ? NO_ROWS : notes);
   const paths = notes.map((n) => blockOf.get(n.blockKey)?.path ?? "");
   const labels = shortestSuffixes(paths);
   const many = new Set(paths).size > 1;
@@ -39,7 +44,8 @@ export const NoteList = memo(function NoteList({
 
   // the list follows the walkthrough inside its own scroll area, never the pane;
   // a far row is reached at once and checked again while the rows on the way
-  // take their real height
+  // take their real height (and once more when a long list's rows are drawn)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the rows' arrival is a reason to look again
   useEffect(() => {
     const el = box.current;
     if (!wide || !el || current === null) return;
@@ -62,7 +68,7 @@ export const NoteList = memo(function NoteList({
     };
     follow(true);
     return () => cancelAnimationFrame(raf);
-  }, [current, wide]);
+  }, [current, wide, shown.length]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLOListElement>) => {
     const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button[data-n]")];
@@ -90,7 +96,7 @@ export const NoteList = memo(function NoteList({
       data-note-list
       onKeyDown={onKeyDown}
     >
-      {notes.map((n, i) => {
+      {shown.map((n, i) => {
         const path = paths[i]!;
         const count = answers.get(n.n) ?? 0;
         return (

@@ -7,6 +7,8 @@
  */
 .reader {
   --gutter: var(--s-6);
+  /* a step slides in from the side: it never widens the page meanwhile */
+  overflow-x: clip;
 }
 
 /*

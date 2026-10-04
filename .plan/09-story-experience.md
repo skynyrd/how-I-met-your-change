@@ -168,7 +168,8 @@ long-form automatically.
 
 The scrolling article was replaced by a **horizontal stepper**: one step at a time, the change shown as git-diff blocks (before | after) with numbered tooltips on the after side, ordered as a walkthrough. Items below that describe the scrolling layout (sticky stage, rail, reading line, scene layouts) are superseded; their checkmarks record what existed before the revision. New follow-ups:
 
-- [ ] Persist the current step and note per story (local)
+- [x] Persist the current step and note per story (local)
+      _In the address (`#c-C3/2`) and in this tab's session (`himyc-place:<basePath>`); not across browser restarts_
 - [ ] Render chapters as they arrive while a story is generated
 - [ ] Expand context around a hunk inside a step
 - [ ] A `?` overlay listing the keys
@@ -191,6 +192,22 @@ After reading a large real commit (Kotlin, Dart, proto) the owner asked for the 
 - [x] Review fixes: moving between notes re-renders only the blocks it touches (memoized blocks and lines; ~100 ms → under a frame on an 80-block step); the diff layout is guessed right before the first measure (no split → unified re-render); on a step with > 1200 code lines the divider drags as a guide and the panes follow on release; a remembered width is clamped to 17rem…62% on any window; entering a code step brings the open note into view (code pane only, figures first); the active line is never left under the stuck pane/file headers; the headline is smaller in the two-pane layout so it usually fits one line
 - [ ] Visual snapshots of the two-pane layout in a few themes (Epic 14)
 - [ ] Collapse long runs of unchanged lines inside a block ("⋯ 40 unchanged lines")
+      _Between hunks of one file the continuation header says "⋯ N unchanged lines"; inside a block nothing is collapsed yet_
+
+## Revision 2026-10-04 (reader review: big steps, keyboard, phones)
+
+A review of the reader on the owner's real commit (255 changes; Kotlin services
+indented 12–16 spaces, a Dart app, protos) and on synthetic big steps:
+
+- [x] The reader's place: `#<step>/<note>` in the address and the tab's session; a closed note keeps it (→ opens the next, ← the same); after scrolling the code, → / ← open the note in view; Diff and Back return to it
+- [x] Auto · Split · Unified, decided per file from measured columns of the code font (split only when ≥ 90% of a file's changed lines fit one row per side and none needs more than two); new and deleted files in one column; an explicit Split gives way below 30 columns; the choice is remembered
+- [x] A roomier code pane: ≤ 250 px of chrome at 1280×800 (one-line headline, tighter stepper, pane head, file header and pager; Before/After in the file header row); one divider position for every step
+- [x] Big steps: one header per file (later hunks: "⋯ N unchanged lines"), a Files (N) overview, markers that fit three digits, the notes list in its own scroll area, blocks far from view as sized placeholders, `content-visibility` on blocks, far reveals that jump and settle, memoized heads and bodies
+- [x] Phones: the notes folded under the explanation (the code comes first), inline code and long names wrap, a compact header, fading stepper edges
+- [x] Keyboard and screen readers: focus to the new step's title, back to the marker when a note closes, one polite status line, markers out of the Tab order except the open one, the notes list as one Tab stop, a skip link to the pager, scroll padding under the stuck bars, one banner landmark, a "Keyboard shortcuts on/off" switch, forced-colors rules
+- [x] Asking about a note happens under the note; its answers stay there and its row in the list counts them
+- [ ] Mount far blocks in the background while idle (find-in-page sees only drawn blocks today)
+- [ ] Compress deep indentation on phones (Kotlin indented 16 columns leaves ~20 columns of code at 412 px)
 
 ## TODO
 
@@ -205,7 +222,8 @@ After reading a large real commit (Kotlin, Dart, proto) the owner asked for the 
 - [x] URL ⇄ position sync (`#c3/step2`), with scroll restoration on load
       and back/forward
       _Chapter granularity (`#c-C3`), restored on load_
-- [ ] Step-level URL sync (`#c-C3/2`)
+- [x] Step-level URL sync (`#c-C3/2`)
+      _`history.replaceState` on every move (the router's entry state is kept); parsed on load; links and Back/Forward to a step go there_
 - [ ] Local persistence of read state and last position per story
 
 ### Layout
@@ -279,6 +297,7 @@ After reading a large real commit (Kotlin, Dart, proto) the owner asked for the 
 ### Mode switch & keyboard
 - [ ] Story ⇄ Diff switch (keeps context: the current concept's first
       ref becomes the diff scroll target)
+      _The way back keeps the step and the note (address, session, `{from: 'story'}` router state); the Diff page does not scroll to the current note's file yet_
 - [ ] Keyboard map and a `?` help overlay. All interactive elements are
       reachable by Tab, with visible focus
 
@@ -286,7 +305,7 @@ After reading a large real commit (Kotlin, Dart, proto) the owner asked for the 
 - [x] Component tests for step derivation and each scene with fixtures
 - [x] Playwright: navigate a fixture story end to end with the keyboard
       only. Deep link reload. Story → Diff → Story keeps position
-      _`apps/web/e2e/story.spec.ts`: keyboard, deep link, Story → Diff → Story. Keeping the exact position across the switch is still open_
+      _`apps/web/e2e/story.spec.ts`, `reader.spec.ts`: keyboard, deep link to a note, Story → Diff → Story (d then d, d then Back) back at the same note_
 - [ ] Visual snapshots for each scene, light and dark
 - [x] axe accessibility checks on the story page
       _`apps/web/e2e/a11y.spec.ts`: home, both stories, diff; light and dark_
