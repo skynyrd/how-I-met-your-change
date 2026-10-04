@@ -49,7 +49,8 @@ export const NoteList = memo(function NoteList({
   useEffect(() => {
     const el = box.current;
     if (!wide || !el || current === null) return;
-    let frame = 0;
+    let frames = 0;
+    let calm = 0;
     let raf = 0;
     const follow = (first: boolean) => {
       const li = el.querySelector<HTMLElement>(`li[data-n="${current}"]`);
@@ -60,11 +61,17 @@ export const NoteList = memo(function NoteList({
       let to: number | null = null;
       if (top < el.scrollTop) to = top;
       else if (bottom > el.scrollTop + el.clientHeight) to = bottom - el.clientHeight;
-      if (to === null) return;
-      const near = Math.abs(to - el.scrollTop) < el.clientHeight * 2;
-      const glide = first && near && motionAllowed();
-      el.scrollTo({ top: Math.max(0, to), behavior: glide ? "smooth" : "instant" });
-      if (!glide && ++frame < 4) raf = requestAnimationFrame(() => follow(false));
+      if (to === null) {
+        // in view: done once it stays so for two frames
+        if (++calm >= 2) return;
+      } else {
+        calm = 0;
+        const near = Math.abs(to - el.scrollTop) < el.clientHeight * 2;
+        const glide = first && near && motionAllowed();
+        el.scrollTo({ top: Math.max(0, to), behavior: glide ? "smooth" : "instant" });
+        if (glide) return;
+      }
+      if (++frames < 12) raf = requestAnimationFrame(() => follow(false));
     };
     follow(true);
     return () => cancelAnimationFrame(raf);

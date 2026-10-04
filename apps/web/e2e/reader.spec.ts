@@ -189,11 +189,17 @@ test.describe("room for the code", () => {
   test("walking the steps never moves the divider", async ({ page }) => {
     await page.goto(`${STORY}#problem`);
     const xs = new Set<number>();
+    const main = page.locator("main[data-step]");
     for (let i = 0; i < 6; i++) {
-      const sep = page.getByRole("separator", { name: /Resize the explanation/ });
-      if (await sep.count()) xs.add(Math.round((await sep.boundingBox())!.x));
+      const id = await main.getAttribute("data-step");
+      // where layout puts it (offsetLeft ignores the step's sliding entrance)
+      const x = await page.evaluate(() => {
+        const sep = document.querySelector<HTMLElement>("[role=separator]");
+        return sep ? Math.round(sep.offsetLeft) : null;
+      });
+      if (x !== null) xs.add(x);
       await page.keyboard.press("]");
-      await page.waitForTimeout(600); // after the step's entrance
+      await expect(main).not.toHaveAttribute("data-step", id ?? "");
     }
     expect(xs.size).toBe(1);
   });
@@ -248,6 +254,8 @@ test.describe("a big step", () => {
   test("three-digit notes fit their markers", async ({ page }) => {
     await openMock(page, bigStory(), `#${SYNTH_STEP}/150`);
     await expect(tooltip(page)).toHaveAccessibleName("Note 150 of 250");
+    // the notes list opens at the reader's note too
+    await expect(page.locator('li[data-n="150"]')).toBeInViewport();
     const fits = (sel: string) =>
       page.locator(sel).evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(await fits('button[data-note="150"]')).toBe(true);

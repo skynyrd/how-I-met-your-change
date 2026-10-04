@@ -12,12 +12,6 @@
   border-bottom: var(--rule-w) solid var(--rule);
 }
 
-/* a list of hundreds of notes: rows out of view are not laid out */
-.note-scroll .note-list li {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 3.2rem;
-}
-
 .note-file {
   display: block;
   padding: var(--s-2) 0 0 calc(1.6rem + var(--s-2));
