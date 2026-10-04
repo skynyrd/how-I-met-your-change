@@ -108,6 +108,25 @@ test.describe("back to the story", () => {
     await expect(page.getByRole("navigation", { name: "Steps" })).toBeVisible();
   });
 
+  test("opened by the story (state.from), d goes back in history to the reader's place", async ({
+    page,
+  }) => {
+    await page.goto(`${STORY}#c-C3`);
+    await expect(page.getByRole("navigation", { name: "Steps" })).toBeVisible();
+    // what the story does: navigate(…/diff#file-F9, { state: { from: "story" } })
+    await page.evaluate((to) => {
+      history.pushState(
+        { usr: { from: "story" }, key: "e2e", idx: (history.state?.idx ?? 0) + 1 },
+        "",
+        to,
+      );
+      dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    }, `${STORY}/diff#file-F9`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Diff of /);
+    await page.keyboard.press("d");
+    await expect(page).toHaveURL(new RegExp(`${STORY}#c-C3$`));
+  });
+
   test("the back link does the same, and the d hint stays", async ({ page }) => {
     await page.goto(`${STORY}/diff#file-F9`);
     const tree = page.getByRole("navigation", { name: "Changed files" });
@@ -193,4 +212,37 @@ for (const theme of ["light", "dark"] as const)
       .withRules(["page-has-heading-one", "heading-order", "button-name", "link-name"])
       .analyze();
     expect(violations.map((v) => v.id)).toEqual([]);
+  });
+
+// every theme keeps AA on the Diff page: syntax colors on the add/del tints,
+// the label column, a highlighted reference, the wrap toggle
+const THEME_IDS = [
+  "light",
+  "dark",
+  "solarized-light",
+  "solarized-dark",
+  "dracula",
+  "nord",
+  "gruvbox-dark",
+  "monokai",
+  "one-dark",
+  "github-light",
+  "tokyo-night",
+  "catppuccin-latte",
+  "catppuccin-mocha",
+  "rose-pine",
+  "ayu-light",
+];
+for (const id of THEME_IDS)
+  test(`the Diff page meets WCAG AA in ${id}`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem("himyc-theme", t), id);
+    await page.goto(`${STORY}/diff#ref=R8`);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", id);
+    await expect(page.locator("#file-F9 .syn-kw").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    const serious = violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => `${v.id}: ${v.nodes.length} e.g. ${v.nodes[0]?.target.join(" ")}`);
+    expect(serious).toEqual([]);
   });
