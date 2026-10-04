@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { StoryListItem } from "../data/source";
 import styles from "./Library.module.css";
-import { filterStories, plainTitle, reposOf } from "./library";
+import { filterStories, plainTitle, reposOf } from "./libraryModel";
 import { StoryCard } from "./StoryCard";
 
 /** With more stories than this, the library offers filters. */

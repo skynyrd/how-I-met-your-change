@@ -11,7 +11,7 @@ import {
   modelsTitle,
   plainTitle,
   reposOf,
-} from "../src/home/library";
+} from "../src/home/libraryModel";
 import { buildSteps } from "../src/story/walkthrough";
 
 const item = (id: string, repo: string, title: string, extra: Partial<LibraryItem> = {}) =>
