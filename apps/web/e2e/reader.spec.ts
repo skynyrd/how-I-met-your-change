@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { bigStory, kotlinStory, openMock, SYNTH_STEP } from "./story-fixtures";
+import { bigStory, codeWrapFaults, kotlinStory, openMock, SYNTH_STEP } from "./story-fixtures";
 
 // The story reader at desktop sizes (1440×900 unless a test says otherwise):
 // keeping the reader's place, split or unified per file, the room the code
@@ -131,6 +131,26 @@ test.describe("split or unified, per file", () => {
           "data-view",
           "split",
         );
+    });
+
+  for (const [view, width] of [
+    ["split", 1280],
+    ["split", 1100],
+    ["auto", 1280],
+  ] as const)
+    test(`wrapped Kotlin starts on its first row and breaks between names (${view}, ${width})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript((v) => {
+        if (v !== "auto") localStorage.setItem("himyc-diff-view", v);
+      }, view);
+      await openMock(page, kotlinStory(), `#${SYNTH_STEP}`);
+      const kotlin = page.getByRole("figure", { name: /PaymentIntentService\.kt$/ });
+      await expect(kotlin).toHaveCount(3);
+      if (view === "split") await expect(kotlin.first()).toHaveAttribute("data-view", "split");
+      await expect(page.locator("figure .syn-kw").first()).toBeVisible();
+      expect(await codeWrapFaults(page)).toEqual({ blank: [], midName: [] });
     });
 
   test("in a split block no line takes more than two rows", async ({ page }) => {

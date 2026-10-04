@@ -451,3 +451,59 @@ export async function openMock(
   await serveStory(page, payload, opts);
   await page.goto(`/s/mock${hash}`);
 }
+
+/**
+ * How the drawn diff blocks wrap their code: lines whose first glyph is not
+ * on the line's first row (`blank`: the indentation alone on a row), and
+ * lines that break between two characters of one name (`midName`, e.g.
+ * 'tota|lAmount'). The hidden indentation (absolutely placed) is skipped.
+ */
+export function codeWrapFaults(page: Page): Promise<{ blank: string[]; midName: string[] }> {
+  return page.evaluate(() => {
+    const blank: string[] = [];
+    const midName: string[] = [];
+    const word = /[\w$]/;
+    for (const line of document.querySelectorAll<HTMLElement>("figure [data-line]")) {
+      const code = line.lastElementChild as HTMLElement | null;
+      if (!code) continue;
+      const id = line.dataset.line!;
+      const nodes: Text[] = [];
+      const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode())
+        if (getComputedStyle(n.parentElement!).position !== "absolute") nodes.push(n as Text);
+      const first = nodes.find((n) => n.data.trim());
+      if (!first) continue;
+      const range = document.createRange();
+      const top = code.getBoundingClientRect().top;
+      const lead = first.data.length - first.data.trimStart().length;
+      range.setStart(first, lead);
+      range.setEnd(first, lead + 1);
+      const glyph = range.getClientRects()[0];
+      if (glyph && glyph.top - top > 4) blank.push(id);
+      // a row ends inside a name: two word characters on different rows
+      const topOf = (n: Text, i: number) => {
+        range.setStart(n, i);
+        range.setEnd(n, i + 1);
+        return range.getClientRects()[0]?.top;
+      };
+      let prev: { ch: string; top: number } | null = null;
+      lines: for (const n of nodes) {
+        if (!n.data) continue;
+        range.selectNodeContents(n);
+        // a node that does not wrap inside can only start a row at its first character
+        const at = range.getClientRects().length > 1 ? Array.from(n.data, (_, i) => i) : [0];
+        for (const i of at) {
+          const t = topOf(n, i);
+          if (t === undefined) continue;
+          if (prev && t > prev.top + 4 && word.test(prev.ch) && word.test(n.data[i]!)) {
+            midName.push(id);
+            break lines;
+          }
+          prev = { ch: n.data[i]!, top: t };
+        }
+        prev = { ch: n.data.at(-1)!, top: prev?.top ?? 0 };
+      }
+    }
+    return { blank, midName };
+  });
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileOverview, groupBlocks } from "../src/story/reader/groups";
 import {
+  breakAfterFor,
   columnsFor,
   decideLayouts,
   MIN_SPLIT_COLS,
@@ -80,6 +81,26 @@ describe("wrapping a line of code", () => {
     expect(wrapRows(call, 30)).toBeGreaterThanOrEqual(3);
     expect(wrapRows(call, 90)).toBe(1);
   });
+
+  it("never leaves the indentation alone on a first row", () => {
+    // 12 columns of indentation, then a 44-character call with no space in it:
+    // the first row holds code beside the indentation, broken at a member access
+    const text = `${" ".repeat(12)}.setAmount(order.totalAmount.toMinorUnits())`;
+    expect(wrapRows(text, 40)).toBe(2);
+    // the same line drawn with its indentation at half width (a phone) fits better
+    expect(wrapRows(text, 34, { indentScale: 0.5, breakAfter: 34 })).toBe(2);
+    expect(wrapRows(text, 50, { indentScale: 0.5 })).toBe(1);
+  });
+
+  it("offers break points to lines longer than a narrow column", () => {
+    // 56 characters: below WBR_MIN, but longer than a phone's 33 columns
+    const text = `${" ".repeat(12)}.setAmount(order.totalAmount.toMinorUnits())`;
+    expect(breakAfterFor(33)).toBe(33);
+    expect(breakAfterFor(200)).toBe(60);
+    expect(breakAfterFor(4)).toBe(16);
+    // at 33 columns: '.setAmount(order' | '.totalAmount' | '.toMinorUnits())'
+    expect(wrapRows(text, 33, { breakAfter: breakAfterFor(33) })).toBe(3);
+  });
 });
 
 describe("split or unified, per file", () => {
@@ -137,12 +158,28 @@ describe("split or unified, per file", () => {
     ).toBeGreaterThan(4);
   });
 
+  it("gives each block the break-point threshold of its columns", () => {
+    const b = block("B.H1", "b.ts", SHORT);
+    expect(decideLayouts([b], roomy, "split").get("B.H1")?.breakAfter).toBe(60);
+    const phone = { split: 16, unified: 36, indentScale: 0.5 };
+    // unified, two number columns of 2 digits: 32 columns of code
+    expect(decideLayouts([b], phone, "auto").get("B.H1")).toMatchObject({
+      view: "unified",
+      breakAfter: 32,
+    });
+  });
+
   it("measures columns in steps of four", () => {
     expect(quantize(63.9)).toBe(60);
     const c = columnsFor(1000, 7.5, 16, 1.6);
     expect(c.split % 4).toBe(0);
     expect(c.unified % 4).toBe(0);
     expect(c.unified).toBeGreaterThan(2 * c.split);
+    expect(c.indentScale).toBeUndefined();
+    // a phone: slimmer line numbers, indentation at half width
+    const phone = columnsFor(358, 7.4, 16, 2, true);
+    expect(phone.indentScale).toBe(0.5);
+    expect(phone.unified).toBeGreaterThan(columnsFor(358, 7.4, 16, 2).unified);
     expect(parseViewPref("auto")).toBe("auto");
     expect(parseViewPref("split")).toBe("split");
     expect(parseViewPref("sideways")).toBeNull();

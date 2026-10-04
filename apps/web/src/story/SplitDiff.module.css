@@ -261,18 +261,33 @@
 
 /*
  * Wrapped lines hang: continuation lines start two columns right of the
- * line's own indentation (--indent), so they read as a continuation.
- * Breaks prefer spaces and the <wbr> offered at member accesses, brackets
- * and commas (long lines only); splitting inside a name is the last resort.
+ * line's own indentation (--indent), so they read as a continuation. The
+ * first row starts at --indent through text-indent; the indentation's own
+ * spaces are hidden (.lead): spaces there would be a wrap opportunity and
+ * could leave the first row empty. Breaks prefer spaces and the <wbr>
+ * offered at member accesses, brackets and commas; splitting inside a name
+ * is the last resort. On a phone indentation is drawn at half its width.
  */
 .code {
+  --indent: calc(var(--cols, 0) * var(--indent-scale, 1) * 1ch);
+  position: relative;
   min-width: 0;
   padding-right: var(--s-2);
-  padding-left: calc(var(--indent, 0ch) + 2ch);
-  text-indent: calc(-1 * (var(--indent, 0ch) + 2ch));
+  padding-left: calc(var(--indent) + 2ch);
+  text-indent: -2ch;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   tab-size: 2;
+}
+
+/* the line's own indentation: still in the text (copied code keeps it), not drawn */
+.lead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
 }
 
 [data-emphasis] .code {
@@ -527,6 +542,23 @@
   text-decoration: underline;
   text-decoration-color: var(--mark);
   text-underline-offset: 0.3em;
+}
+
+/*
+ * Phones: every column counts. Indentation is drawn at half its width
+ * (Kotlin nested 12–16 columns deep would leave little room for code) and
+ * the line numbers sit closer to their digits. layout.ts columnsFor mirrors
+ * this.
+ */
+@media (max-width: 700px) {
+  .block {
+    --indent-scale: 0.5;
+    --no-w: calc(var(--digits, 3ch) + 0.45rem);
+  }
+
+  .no {
+    padding-right: 0.3rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

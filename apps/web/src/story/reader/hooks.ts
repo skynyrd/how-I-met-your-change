@@ -9,11 +9,14 @@ import {
   useState,
 } from "react";
 import { type ApiDataSource, savedAnswers } from "../../data/source";
-import { type Columns, columnsFor } from "./layout";
+import { type Columns, columnsFor, NARROW_QUERY } from "./layout";
 
 /** The code font's advance before it is measured (most monospace faces: 0.6em). */
 const CH_GUESS = 0.6;
 const CODE_PX = 13 * 0.94;
+
+/** A phone-sized window: diff blocks draw indentation at half width and slimmer line numbers. */
+const isNarrow = () => typeof matchMedia === "function" && matchMedia(NARROW_QUERY).matches;
 
 /**
  * How many columns of code the pane offers, kept up to date: a hidden probe
@@ -29,7 +32,7 @@ export function useColumns(
   guessPx: () => number,
 ): { cols: Columns; lineH: number; remeasure: () => void } {
   const [state, setState] = useState(() => ({
-    cols: columnsFor(guessPx(), CODE_PX * CH_GUESS, 16, markRem),
+    cols: columnsFor(guessPx(), CODE_PX * CH_GUESS, 16, markRem, isNarrow()),
     lineH: CODE_PX * 1.6,
   }));
   const measure = useCallback(() => {
@@ -39,10 +42,13 @@ export function useColumns(
     const box = p.getBoundingClientRect();
     if (!box.width || !a.clientWidth) return;
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const cols = columnsFor(a.clientWidth, box.width / 10, rem, markRem);
+    const cols = columnsFor(a.clientWidth, box.width / 10, rem, markRem, isNarrow());
     const lineH = Math.round(box.height * 100) / 100;
     setState((s) =>
-      s.cols.split === cols.split && s.cols.unified === cols.unified && s.lineH === lineH
+      s.cols.split === cols.split &&
+      s.cols.unified === cols.unified &&
+      s.cols.indentScale === cols.indentScale &&
+      s.lineH === lineH
         ? s
         : { cols, lineH },
     );

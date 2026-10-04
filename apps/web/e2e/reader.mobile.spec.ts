@@ -1,5 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
-import { bigStory, kotlinStory, LONG_IDENTIFIER, openMock, SYNTH_STEP } from "./story-fixtures";
+import {
+  bigStory,
+  codeWrapFaults,
+  kotlinStory,
+  LONG_IDENTIFIER,
+  openMock,
+  SYNTH_STEP,
+} from "./story-fixtures";
 
 // The story reader on a phone (Pixel 7): nothing widens the page, the code
 // comes before the list of notes, the header stays compact, questions about
@@ -27,6 +34,25 @@ test("long Kotlin lines and a 60-character name never widen the page", async ({ 
     LONG_IDENTIFIER.slice(0, 20),
   );
   expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("deep Kotlin: every line starts on its first row and breaks between names", async ({
+  page,
+}) => {
+  await openMock(page, kotlinStory(), `#${SYNTH_STEP}`);
+  await expect(page.getByRole("figure", { name: /PaymentIntentService\.kt$/ })).toHaveCount(3);
+  await expect(page.locator("figure .syn-kw").first()).toBeVisible();
+  expect(await codeWrapFaults(page)).toEqual({ blank: [], midName: [] });
+  // indentation is drawn at half width: a 16-column Kotlin line starts well left of the middle
+  const deep = page.locator("figure [data-line]", { hasText: ".setCaptureMethod(" }).first();
+  const x = await deep.evaluate((line) => {
+    const code = line.lastElementChild!;
+    const r = document.createRange();
+    const text = [...code.childNodes].find((n) => n.textContent?.includes("setCaptureMethod"))!;
+    r.selectNodeContents(text);
+    return r.getClientRects()[0]!.left;
+  });
+  expect(x).toBeLessThan(page.viewportSize()!.width * 0.4);
 });
 
 for (const [name, open] of [

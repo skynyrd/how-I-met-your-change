@@ -10,10 +10,11 @@ import {
 } from "react";
 import { type Tok, useTokens } from "../code/highlight";
 import { TokSpan } from "../code/Tok";
+import { dropLead, leadOf, withBreaks } from "../code/WrapText";
 import { RichText } from "../richtext/RichText";
 import { breakOffsets, dedent, indentWidth } from "./codeLayout";
 import type { GroupPlace } from "./reader/groups";
-import { type BlockLayout, WBR_MIN } from "./reader/layout";
+import type { BlockLayout } from "./reader/layout";
 import { reveal } from "./reader/scroll";
 import styles from "./SplitDiff.module.css";
 import type { DiffBlock, Line, Note } from "./walkthrough";
@@ -156,6 +157,7 @@ function Block(props: SplitDiffProps) {
         highlight={props.highlight ?? null}
         ask={props.ask ?? null}
         unified={unified}
+        breakAfter={layout.breakAfter}
       />
     </figure>
   );
@@ -259,6 +261,7 @@ const Body = memo(function Body({
   highlight,
   ask,
   unified,
+  breakAfter,
 }: {
   block: DiffBlock;
   notes: Note[];
@@ -271,6 +274,8 @@ const Body = memo(function Body({
   highlight: { lineIds: Set<string>; reveal: number } | null;
   ask: NoteAsk | null;
   unified: boolean;
+  /** Lines longer than this offer break points. */
+  breakAfter: number;
 }) {
   // the block's shared indentation goes; tokens are computed on what is shown
   const shown = useMemo(() => {
@@ -346,6 +351,7 @@ const Body = memo(function Body({
                   active={isActive}
                   highlighted={hl(l.id)}
                   onSelect={onSelect}
+                  breakAfter={breakAfter}
                 />
                 {isActive && note ? (
                   <div className={styles.calloutRow} data-callout-row data-span="all">
@@ -381,6 +387,7 @@ const Body = memo(function Body({
                         active={!!note && note === open}
                         highlighted={hl(cell.id)}
                         onSelect={onSelect}
+                        breakAfter={breakAfter}
                       />
                     );
                   })}
@@ -496,6 +503,7 @@ interface LineProps {
   active: boolean;
   highlighted: true | undefined;
   onSelect: (n: number | null) => void;
+  breakAfter: number;
 }
 
 function Side({
@@ -517,7 +525,7 @@ function Side({
       <span className="visually-hidden">{side === "old" ? "Before:" : "After:"}</span>
       <span className={styles.no}>{no ?? ""}</span>
       <Marker kind={kind} no={no} {...p} />
-      <Code text={p.text} tokens={p.tokens} />
+      <Code text={p.text} tokens={p.tokens} breakAfter={p.breakAfter} />
     </div>
   );
 }
@@ -541,7 +549,7 @@ function UnifiedLine({
       {oneSide === "new" ? null : <span className={styles.no}>{line.oldNo ?? ""}</span>}
       {oneSide === "old" ? null : <span className={styles.no}>{line.newNo ?? ""}</span>}
       <Marker kind={line.kind} no={no} {...p} />
-      <Code text={p.text} tokens={p.tokens} />
+      <Code text={p.text} tokens={p.tokens} breakAfter={p.breakAfter} />
     </div>
   );
 }
@@ -589,46 +597,38 @@ function Marker({
 
 /**
  * One line of code: its own indentation sets a hanging indent for wrapped
- * continuation lines, and on long lines member accesses, brackets and commas
- * are offered as break points before a name would be split.
+ * continuation lines, and lines longer than `breakAfter` offer member
+ * accesses, brackets and commas as break points before a name would be
+ * split. The indentation is drawn by the CSS, not by its spaces (they stay
+ * in the text, hidden, for copying): see code/WrapText.tsx.
  */
-const Code = memo(function Code({ text, tokens }: { text: string; tokens: Tok[] | undefined }) {
-  if (text === "") return <span className={styles.code}> </span>;
-  const indent = indentWidth(text);
-  const style = indent ? ({ "--indent": `${indent}ch` } as CSSProperties) : undefined;
+const Code = memo(function Code({
+  text,
+  tokens,
+  breakAfter,
+}: {
+  text: string;
+  tokens: Tok[] | undefined;
+  breakAfter: number;
+}) {
+  if (text.trim() === "") return <span className={styles.code}>{text || " "}</span>;
+  const toks = tokens && tokens.map((t) => t.content).join("") === text ? tokens : undefined;
+  const lead = leadOf(text);
+  const body = text.slice(lead.length);
+  const bodyToks = toks && lead ? dropLead(toks, lead.length) : toks;
+  const style = { "--cols": String(indentWidth(text)) } as CSSProperties;
   return (
     <span className={styles.code} style={style}>
-      {withBreaks(text, tokens)}
+      {lead ? <span className={styles.lead}>{lead}</span> : null}
+      {text.length > breakAfter
+        ? withBreaks(
+            body,
+            bodyToks,
+            breakOffsets(text).map((o) => o - lead.length),
+          )
+        : bodyToks
+          ? bodyToks.map((t, j) => <TokSpan key={j} t={t} />)
+          : body}
     </span>
   );
 });
-
-function withBreaks(text: string, tokens: Tok[] | undefined): ReactNode[] {
-  const pieces: (Tok | { content: string; cls?: undefined })[] =
-    tokens && tokens.map((t) => t.content).join("") === text ? tokens : [{ content: text }];
-  if (text.length <= WBR_MIN) return pieces.map((t, i) => piece(t, t.content, i));
-  const breaks = new Set(breakOffsets(text));
-  const out: ReactNode[] = [];
-  let s = 0;
-  for (const t of pieces) {
-    const e = s + t.content.length;
-    let from = s;
-    for (let i = s; i < e; i++) {
-      if (!breaks.has(i)) continue;
-      if (i > from) out.push(piece(t, text.slice(from, i), from));
-      from = i;
-      out.push(<wbr key={`w${i}`} />);
-    }
-    if (from < e) out.push(piece(t, text.slice(from, e), from));
-    s = e;
-  }
-  return out;
-}
-
-function piece(t: Tok | { content: string; cls?: undefined }, content: string, key: number) {
-  return t.cls ? (
-    <TokSpan key={key} t={{ ...t, content }} />
-  ) : (
-    <Fragment key={key}>{content}</Fragment>
-  );
-}

@@ -118,7 +118,8 @@ export function StepBody({
         old.reason === l.reason &&
         old.oneSide === l.oneSide &&
         old.rows === l.rows &&
-        old.digits === l.digits
+        old.digits === l.digits &&
+        old.breakAfter === l.breakAfter
       )
         next.set(k, old);
     }

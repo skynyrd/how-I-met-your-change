@@ -1,16 +1,8 @@
 import type { ChangeUnit, Hunk } from "@himyc/schema";
-import {
-  type CSSProperties,
-  Fragment,
-  memo,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import { type Tok, useTokens } from "../code/highlight";
 import { TokSpan } from "../code/Tok";
+import { dropLead, leadOf, withBreaks } from "../code/WrapText";
 import type { StoryModel } from "../data/model";
 import { breakOffsets, dedent, indentWidth } from "../story/codeLayout";
 import styles from "./DiffFile.module.css";
@@ -376,7 +368,7 @@ function Code({
         {toks ? toks.map((t, j) => <TokSpan key={j} t={t} />) : text}
       </span>
     );
-  const lead = /^[ \t]*/.exec(text)![0];
+  const lead = leadOf(text);
   const body = text.slice(lead.length);
   const bodyToks = toks && lead ? dropLead(toks, lead.length) : toks;
   const style = { "--cols": String(indentWidth(text)) } as CSSProperties;
@@ -394,48 +386,4 @@ function Code({
           : body}
     </span>
   );
-}
-
-/** The tokens without their first `n` characters (the line's indentation). */
-function dropLead(tokens: Tok[], n: number): Tok[] {
-  const out: Tok[] = [];
-  let skip = n;
-  for (const t of tokens) {
-    if (skip >= t.content.length) {
-      skip -= t.content.length;
-      continue;
-    }
-    out.push(skip ? { ...t, content: t.content.slice(skip) } : t);
-    skip = 0;
-  }
-  return out;
-}
-
-/** The line's tokens (or its text) with `<wbr>` at the given offsets. */
-function withBreaks(text: string, tokens: Tok[] | undefined, breaks: number[]): ReactNode[] {
-  const pieces: Tok[] = tokens ?? [{ content: text, cls: "fg" }];
-  const out: ReactNode[] = [];
-  let start = 0;
-  let b = 0;
-  for (const t of pieces) {
-    const end = start + t.content.length;
-    let from = start;
-    while (b < breaks.length && breaks[b]! < end) {
-      const at = breaks[b++]!;
-      if (at <= 0) continue;
-      if (at > from)
-        out.push(<TokSpan key={`t${from}`} t={{ ...t, content: text.slice(from, at) }} />);
-      out.push(<wbr key={`w${at}`} />);
-      from = Math.max(from, at);
-    }
-    if (from < end)
-      out.push(
-        <TokSpan
-          key={`t${from}`}
-          t={from === start ? t : { ...t, content: text.slice(from, end) }}
-        />,
-      );
-    start = end;
-  }
-  return out;
 }
