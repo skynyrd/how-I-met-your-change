@@ -114,11 +114,13 @@ file can read that code. Nothing is written until you press Export.
 | Format | What you get |
 |---|---|
 | **Offline page** (`.html`) | One self-contained file a teammate opens in any browser, from disk, without the app or a network: the stepper, the diff blocks with their notes, the big picture, other changes, Diff mode and your saved questions (read-only), in the theme you're using. Highlighting, diagram layouts and the theme's fonts are inside the file; it loads nothing from anywhere. |
-| **Markdown** (`.md`) | The story as text — each step with its notes under the code they explain (fenced `diff` blocks), diagrams as Mermaid, the seven answers, other changes as a table and the models that wrote it. Made for a pull request description. Needs the local engine (stories `himyc` told). |
+| **Markdown** (`.md`) | The story as text — each step with its notes under the code they explain (fenced `diff` blocks), diagrams as Mermaid, the seven answers, other changes as a table and the models that wrote it. Made for a pull request description, so it stays under GitHub's 65,536 characters: in a big change, steps keep the code their notes explain and list the rest of their changes by file. Needs the local engine (stories `himyc` told). |
 | **Story data** (`.json`) | `{story, bundle}`, the same as `himyc <input> --out`. |
 
-Files are named after the repository and the change, e.g.
-`bovi-5975565-story.html`. From a terminal:
+Files are named after the repository and the commit, e.g.
+`bovi-5975565-story.html` — also when the story was told for `HEAD` or a
+branch. An exported page says "Offline copy" under its headline. From a
+terminal:
 
 ```sh
 himyc export <story id> --format md -o story.md   # ids from `himyc ls`

@@ -108,8 +108,10 @@ test("a story exports as one offline page that reads without any network", async
   await expect(block).toContainText("idempotencyKey(order)");
   await expect(block.locator('[style*="--syn-kw"]').first()).toBeVisible();
   await expect(off.getByText("our side: already recorded?").first()).toBeVisible();
-  // read-only: no questions box, and it says so
+  // read-only: no questions box and no Export, and it says so
   await expect(off.getByText(/Ask about/)).toHaveCount(0);
+  await expect(off.getByRole("button", { name: "Export", exact: true })).toHaveCount(0);
+  await expect(off.getByText(/^Offline copy · exported /)).toBeVisible();
   await expect(off.getByRole("complementary", { name: "About this file" })).toContainText(
     "read-only",
   );
@@ -132,6 +134,38 @@ test("a story exports as one offline page that reads without any network", async
   await context.close();
 });
 
+test("an offline page carries its theme's fonts, and only those (Nord: one file per weight)", async ({
+  page,
+  browser,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("himyc-theme", "nord"));
+  await page.goto("/fixture/retry-idempotency");
+  const file = await exportAs(page, /Offline page/, ["The Nord theme"]);
+  const html = readFileSync(file, "utf8");
+  const fonts = /<style id="himyc-fonts">([^<]*)<\/style>/.exec(html)?.[1] ?? "";
+  expect(fonts).toContain('font-family: "IBM Plex Serif"');
+  expect(fonts).not.toMatch(/url\((?!data:)/); // every source is inside the file
+
+  const { context, requests } = await offline(browser);
+  const { page: off, errors } = await openOffline(context, file, "#c-C3");
+  await expect(off.getByRole("figure", { name: "src/payments/service.ts" })).toBeVisible();
+  await expect(off.locator("html")).toHaveAttribute("data-theme", "nord");
+  // the body text is set in the embedded face, loaded from the file itself
+  await expect
+    .poll(() =>
+      off.evaluate(() =>
+        [...document.fonts].some(
+          (f) => f.family.includes("IBM Plex Serif") && f.status === "loaded",
+        ),
+      ),
+    )
+    .toBe(true);
+  expect(await cspViolations(off)).toEqual([]);
+  expect(errors).toEqual([]);
+  expect(requests).toEqual([]);
+  await context.close();
+});
+
 test("the export menu offers what this story can do, and Cancel writes nothing", async ({
   page,
 }) => {
@@ -144,6 +178,25 @@ test("the export menu offers what this story can do, and Cancel writes nothing",
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Export", exact: true })).toBeFocused();
+
+  // the story's keys (→ ] d) don't act behind the menu or the dialog; Tab leaves the menu
+  const current = page.getByRole("navigation", { name: "Steps" }).locator('[aria-current="step"]');
+  const before = (await current.textContent()) ?? "";
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(menu.getByRole("menuitem").first()).toBeFocused();
+  for (const key of ["ArrowRight", "]", "d", "ArrowDown"]) await page.keyboard.press(key);
+  await expect(menu.getByRole("menuitem", { name: /Story data/ })).toBeFocused();
+  await expect(current).toHaveText(before);
+  await page.keyboard.press("Tab");
+  await expect(menu).toHaveCount(0);
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Offline page/ }).click();
+  for (const key of ["]", "j", "d"]) await page.keyboard.press(key);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).toHaveURL(/\/fixture\/pagination-fix(#.*)?$/);
+  await expect(current).toHaveText(before);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   let downloads = 0;
   page.on("download", () => downloads++);
@@ -160,7 +213,7 @@ test("the export menu offers what this story can do, and Cancel writes nothing",
 });
 
 /** A two-commit repository, told by the engine with the fake claude. */
-async function engineStory(request: Request): Promise<string> {
+async function engineStory(request: Request): Promise<{ id: string; sha: string }> {
   const dir = mkdtempSync(join(tmpdir(), "himyc-e2e-export-"));
   const git = (...args: string[]) =>
     execFileSync("git", ["-c", "user.name=E2E", "-c", "user.email=e2e@example.com", ...args], {
@@ -175,6 +228,7 @@ async function engineStory(request: Request): Promise<string> {
     "export function readA(env = process.env) {\n  return Number(env.A ?? 1);\n}\n\nexport const a = readA();\n",
   );
   git("commit", "-qam", "Make a configurable");
+  const sha = git("rev-parse", "HEAD").toString().trim();
   const headers = { authorization: `Bearer ${ENGINE_TOKEN}` };
   const created = await request.post(`${ENGINE}/api/stories`, { headers, data: { input: dir } });
   const { jobId } = (await created.json()) as { jobId: string };
@@ -188,7 +242,7 @@ async function engineStory(request: Request): Promise<string> {
         headers,
         data: { accept: true },
       });
-    if (job.status === "done" && job.storyId) return job.storyId;
+    if (job.status === "done" && job.storyId) return { id: job.storyId, sha };
     if (job.status === "failed") throw new Error("the story failed");
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -201,12 +255,16 @@ test("stories from the engine export as Markdown and as an offline page", async 
   request,
 }) => {
   test.setTimeout(90_000);
-  const id = await engineStory(request);
+  const { id, sha } = await engineStory(request);
+  const short = sha.slice(0, 7);
   const errors = trackErrors(page);
   await page.goto(`${ENGINE}/s/${id}#token=${ENGINE_TOKEN}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-  const md = readFileSync(await exportAs(page, /Markdown/, ["No saved questions"]), "utf8");
+  // the story was told for HEAD: files and summaries name the commit it was
+  const mdFile = await exportAs(page, /Markdown/, ["No saved questions", `commit ${short} (HEAD)`]);
+  expect(mdFile.endsWith(`-${short}-story.md`)).toBe(true);
+  const md = readFileSync(mdFile, "utf8");
   expect(md).toMatch(/^# /);
   expect(md).toContain("```diff");
   expect(md).toContain("+export function readA(env = process.env) {");
@@ -233,7 +291,7 @@ test("stories from the engine export as Markdown and as an offline page", async 
     /a local repository/,
     "Include 1 saved question",
   ]);
-  expect(file).toMatch(/-story\.html$/);
+  expect(file.endsWith(`-${short}-story.html`)).toBe(true);
   expect(errors).toEqual([]);
   const { context, requests } = await offline(browser);
   const { page: off, errors: offErrors } = await openOffline(context, file, `#${stepId}`);

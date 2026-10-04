@@ -282,6 +282,11 @@ export function isOfflinePage(): boolean {
   return offline !== null;
 }
 
+/** When this offline page was exported; null in the live reader. */
+export function offlineExportedAt(): string | null {
+  return offline?.exportedAt ?? null;
+}
+
 /** Saved questions about one step in an offline page; null in the live reader. */
 export function savedAnswers(stepId: string): Answer[] | null {
   return offline ? offline.answers.filter((a) => a.stepId === stepId) : null;

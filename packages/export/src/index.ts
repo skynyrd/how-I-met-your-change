@@ -6,4 +6,10 @@ export {
   renderExportHtml,
   storyJson,
 } from "./envelope";
-export { fmtDate, type MarkdownOptions, storyModels, storyToMarkdown } from "./markdown";
+export {
+  fmtDate,
+  type MarkdownOptions,
+  PR_DESCRIPTION_LIMIT,
+  storyModels,
+  storyToMarkdown,
+} from "./markdown";

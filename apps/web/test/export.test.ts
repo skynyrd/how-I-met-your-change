@@ -7,6 +7,7 @@ import { StoryModel } from "../src/data/model";
 import { decodeExportData } from "../src/data/source";
 import { simpleLayout } from "../src/diagram/fallback";
 import { codeBlocks, storyDiagrams } from "../src/export/build";
+import { inlineFontRule } from "../src/export/fonts";
 
 function load(name: string) {
   const raw = JSON.parse(
@@ -33,8 +34,12 @@ describe("offline page data (Epic 16)", () => {
     const code = [
       "export function charge(order: Order) {",
       '  const key = idempotencyKey(order); // "same" key',
+      "",
       "  return key;",
       "}",
+      // lines that are names of Object.prototype members are lines like any other
+      "constructor",
+      "__proto__",
     ];
     const live = await tokenize(code.join("\n"), "typescript");
     const table = await precomputeTokens([{ language: "typescript", lines: code }]);
@@ -53,6 +58,21 @@ describe("offline page data (Epic 16)", () => {
       [{ content: "brandNew(1)", cls: "fg" }],
     ]);
     expect(await tokenize("fn main() {}", "rust")).toBeNull();
+  });
+
+  it("embeds a theme's WOFF2 font and drops sources outside the file", () => {
+    const rule =
+      '@font-face { font-family: "IBM Plex Serif"; font-weight: 400; src: url("/assets/plex-400.woff2") format("woff2"), url("/assets/plex-400.woff") format("woff"); unicode-range: U+0-FF; }';
+    const out = inlineFontRule(rule, "data:font/woff2;base64,AAAA");
+    expect(out).toBe(
+      '@font-face { font-family: "IBM Plex Serif"; font-weight: 400; src: url(data:font/woff2;base64,AAAA) format("woff2"); unicode-range: U+0-FF; }',
+    );
+    expect(
+      inlineFontRule(
+        '@font-face { font-family: "Inter Variable"; src: url(/assets/inter.woff2) format("woff2-variations"); }',
+        "data:x",
+      ),
+    ).toContain('src: url(data:x) format("woff2-variations")');
   });
 
   it("reads the embedded story, plain or gzipped", async () => {

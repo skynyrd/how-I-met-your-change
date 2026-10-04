@@ -8,6 +8,7 @@ import {
   type Claim,
   type CodeRef,
   type Concept,
+  changeRevs,
   type DiagramSpec,
   type DiffBundle,
   type DiffLine,
@@ -27,7 +28,21 @@ export interface MarkdownOptions {
   answers?: Answer[];
   /** Most lines of one diff snippet before it is shortened (default 40). */
   maxSnippetLines?: number;
+  /** Most diff snippets under one step; the code its notes explain always shows (default: all). */
+  maxSnippetsPerStep?: number;
+  /**
+   * Longest the Markdown may be (default {@link PR_DESCRIPTION_LIMIT}). Above
+   * it, steps keep the code their notes explain and list the rest of their
+   * changes instead of showing them; `Infinity` keeps every snippet.
+   */
+  maxLength?: number;
 }
+
+/** GitHub refuses pull request descriptions longer than 65,536 characters. */
+export const PR_DESCRIPTION_LIMIT = 65_536;
+
+/** Most lines of one snippet: in full, then shorter and shorter until the story fits. */
+const SNIPPET_LINES = [40, 24, 16, 10];
 
 const PERSPECTIVE: Record<string, string> = {
   "end-user": "What people using it experienced",
@@ -89,10 +104,14 @@ class Writer {
   private readonly context = new Map<string, Map<number, string>>();
   readonly out: string[] = [];
 
+  /** Changes some step left out to keep the Markdown short. */
+  trimmed = 0;
+
   constructor(
     readonly story: ChangeStory,
     readonly bundle: DiffBundle,
     readonly maxLines: number,
+    readonly maxSnippets: number,
   ) {
     this.idx = indexInventory(bundle.inventory, bundle.contextFiles);
     for (const r of story.storyRefs ?? []) this.refs.set(r.id, r);
@@ -141,34 +160,49 @@ class Writer {
   // ── rich text ───────────────────────────────────────────────────
 
   inline(xs: Inline[]): string {
-    return xs
-      .map((x) => {
-        switch (x.t) {
-          case "text":
-            return x.v.replace(/</g, "&lt;");
-          case "code":
-            return inlineCode(x.v);
-          case "em":
-            return `*${this.inline(x.c)}*`;
-          case "strong":
-            return `**${this.inline(x.c)}**`;
-          case "token":
-            if (x.kind === "ref") return inlineCode(this.refLabel(x.id));
-            if (x.kind === "concept") {
-              const c = this.concepts.get(x.id);
-              const n = this.numeral.get(x.id);
-              return c ? `*${c.title}*${n ? ` (step ${n})` : ""}` : x.id;
-            }
-            // claims become footnotes with their evidence
-            if (!this.claims.has(x.id)) return "";
-            if (!this.claimsUsed.includes(x.id)) this.claimsUsed.push(x.id);
-            return `[^${x.id}]`;
+    let out = "";
+    /** a footnote mark (or a dropped claim) was just placed */
+    let mark = false;
+    for (const x of xs) {
+      if (x.t === "token" && x.kind === "claim") {
+        // "twice {{claim:P1}}." → "twice[^P1]."; claims become footnotes with their evidence
+        out = out.replace(/ +$/, "");
+        if (this.claims.has(x.id)) {
+          if (!this.claimsUsed.includes(x.id)) this.claimsUsed.push(x.id);
+          out += `[^${x.id}]`;
         }
-        return "";
-      })
-      .join("")
-      .replace(/ +([.,;:]|\[\^)/g, "$1")
-      .replace(/ {2,}/g, " ");
+        mark = true;
+        continue;
+      }
+      let s = "";
+      switch (x.t) {
+        case "text":
+          s = x.v.replace(/</g, "&lt;");
+          // no space between a mark and the punctuation after it; code spans stay as written
+          if (mark) s = s.replace(/^ +(?=[.,;:!?)]|$)/, "");
+          break;
+        case "code":
+          s = inlineCode(x.v);
+          break;
+        case "em":
+          s = `*${this.inline(x.c)}*`;
+          break;
+        case "strong":
+          s = `**${this.inline(x.c)}**`;
+          break;
+        case "token":
+          if (x.kind === "ref") s = inlineCode(this.refLabel(x.id));
+          else if (x.kind === "concept") {
+            const c = this.concepts.get(x.id);
+            const n = this.numeral.get(x.id);
+            s = c ? `*${c.title}*${n ? ` (step ${n})` : ""}` : x.id;
+          }
+          break;
+      }
+      mark = false;
+      out += s;
+    }
+    return out;
   }
 
   rich(text: string): string {
@@ -191,10 +225,14 @@ class Writer {
   pick(lines: DiffLine[], interesting: Set<string>): (DiffLine | number)[] {
     if (lines.length <= this.maxLines) return lines;
     const keep = new Set<number>();
-    lines.forEach((l, i) => {
-      if (interesting.has(l.id) || (interesting.size === 0 && l.kind !== "context"))
-        for (let k = Math.max(0, i - 3); k <= Math.min(lines.length - 1, i + 3); k++) keep.add(k);
-    });
+    const around = (match: (l: DiffLine) => boolean) =>
+      lines.forEach((l, i) => {
+        if (match(l))
+          for (let k = Math.max(0, i - 3); k <= Math.min(lines.length - 1, i + 3); k++) keep.add(k);
+      });
+    around((l) => interesting.has(l.id));
+    // nothing marked in this hunk: show what it changes
+    if (!keep.size) around((l) => l.kind !== "context");
     const out: (DiffLine | number)[] = [];
     let shown = 0;
     let skipped = 0;
@@ -326,8 +364,13 @@ class Writer {
           : "range";
     const date = s.meta.mergedAt ?? s.meta.createdAt;
     const st = this.bundle.inventory.stats;
+    // `himyc ~/bovi` tells HEAD: name the commit it was
+    const src =
+      s.source.kind === "local-commit"
+        ? `${describeSource(s.source, { short: true }).replace(/@[^@]*$/, "")}@${changeRevs(s.source, s.meta).head}`
+        : describeSource(s.source, { short: true });
     const parts = [
-      `**${describeSource(s.source, { short: true })}**`,
+      `**${src}**`,
       kind,
       ...(date ? [fmtDate(date)] : []),
       ...(s.meta.authors.length ? [s.meta.authors.map((a) => a.name).join(", ")] : []),
@@ -394,8 +437,12 @@ class Writer {
     if (!hunkIds.length && !contextRefs.length) return this.bridge(c);
 
     this.push("**In the code**");
+    // the code the notes explain always shows; the rest as room allows
+    const noted = new Set(notes.map((a) => a.at.split(".").slice(0, 2).join(".")));
+    let room = this.maxSnippets;
+    const shown = hunkIds.filter((id) => noted.has(id) || room-- > 0);
     let n = 0;
-    for (const id of hunkIds) {
+    for (const id of shown) {
       const h = this.idx.hunkById.get(id);
       if (!h) continue;
       this.hunkSnippet(h, interesting);
@@ -412,8 +459,31 @@ class Writer {
             .join("\n"),
         );
     }
+    this.notShown(hunkIds.filter((id) => !shown.includes(id)));
     for (const r of contextRefs) this.refSnippet(r);
     this.bridge(c);
+  }
+
+  /** The changes of a step that were left out, by file. */
+  notShown(hunkIds: string[]) {
+    const hunks = hunkIds.flatMap((id) => this.idx.hunkById.get(id) ?? []);
+    if (!hunks.length) return;
+    this.trimmed += hunks.length;
+    const files = new Map<string, { add: number; del: number }>();
+    for (const h of hunks) {
+      const path = this.idx.fileById.get(h.fileId)?.path ?? h.fileId;
+      const f = files.get(path) ?? { add: 0, del: 0 };
+      for (const l of h.lines) {
+        if (l.kind === "add") f.add++;
+        else if (l.kind === "del") f.del++;
+      }
+      files.set(path, f);
+    }
+    const list = [...files].slice(0, 6).map(([p, f]) => `${inlineCode(p)} +${f.add} −${f.del}`);
+    const more = files.size > 6 ? `, and ${files.size - 6} more` : "";
+    this.push(
+      `*Also in this step, not shown here: ${hunks.length} more change${hunks.length === 1 ? "" : "s"} in ${files.size} file${files.size === 1 ? "" : "s"} — ${list.join(", ")}${more}.*`,
+    );
   }
 
   bridge(c: Concept) {
@@ -531,19 +601,58 @@ class Writer {
       ? `written by ${joinAnd(models)}${p.stages.some((s) => s.runner === "claude-code-cli") ? " through Claude Code" : ""}`
       : "written by hand";
     this.push("---");
+    if (this.trimmed)
+      this.push(
+        "<sub>Some steps list changes instead of showing them, so this fits a pull request description; the offline page (.html) shows all the code.</sub>",
+      );
     this.push(
       `<sub>Generated with How I Met Your Change · ${by} · ${fmtDate(p.generatedAt)} · pipeline ${p.pipelineVersion}</sub>`,
     );
   }
 }
 
-/** The whole story as Markdown. */
+/** The whole story as Markdown, short enough for a pull request description. */
 export function storyToMarkdown(
   story: ChangeStory,
   bundle: DiffBundle,
   opts: MarkdownOptions = {},
 ): string {
-  const w = new Writer(story, bundle, opts.maxSnippetLines ?? 40);
+  const answers = opts.answers ?? [];
+  const at = (lines: number, snippets: number) =>
+    render(story, bundle, answers, { lines, snippets });
+  if (opts.maxSnippetLines !== undefined || opts.maxSnippetsPerStep !== undefined)
+    return at(
+      opts.maxSnippetLines ?? SNIPPET_LINES[0]!,
+      opts.maxSnippetsPerStep ?? Number.POSITIVE_INFINITY,
+    );
+  const limit = opts.maxLength ?? PR_DESCRIPTION_LIMIT;
+  const whole = at(SNIPPET_LINES[0]!, Number.POSITIVE_INFINITY);
+  if (whole.length <= limit) return whole;
+  // as many snippets per step as fit (the notes' code always shows), shorter ones if need be
+  for (const lines of SNIPPET_LINES) {
+    let lo = 0;
+    let hi = bundle.inventory.hunks.length;
+    let best: string | null = null;
+    while (lo <= hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      const md = at(lines, mid);
+      if (md.length <= limit) {
+        best = md;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    if (best) return best;
+  }
+  return at(SNIPPET_LINES.at(-1)!, 0);
+}
+
+function render(
+  story: ChangeStory,
+  bundle: DiffBundle,
+  answers: Answer[],
+  level: { lines: number; snippets: number },
+): string {
+  const w = new Writer(story, bundle, level.lines, level.snippets);
   w.header();
   w.problem();
   w.solution();
@@ -553,7 +662,7 @@ export function storyToMarkdown(
   }
   w.synthesis();
   w.otherChanges();
-  w.questions(opts.answers ?? []);
+  w.questions(answers);
   w.colophon();
   w.footnotes();
   return `${w.out

@@ -105,9 +105,9 @@ export type Tok = {
 const cache = new Map<string, Tok[][]>();
 
 export async function tokenize(code: string, language: string): Promise<Tok[][] | null> {
+  if (precomputed) return fromPrecomputed(code, language);
   const lang = LANGS[language];
   if (!lang) return null;
-  if (precomputed) return fromPrecomputed(code, lang);
   const key = `${lang}\u0000${code}`;
   const hit = cache.get(key);
   if (hit) return hit;
@@ -136,11 +136,11 @@ export async function tokenize(code: string, language: string): Promise<Tok[][] 
 /** Tokens for a list of lines, or null while loading / for unknown languages. */
 export function useTokens(lines: string[], language: string): Tok[][] | null {
   const code = lines.join("\n");
-  const [tokens, setTokens] = useState<Tok[][] | null>(() => {
-    const lang = LANGS[language];
-    if (precomputed) return lang ? fromPrecomputed(code, lang) : null;
-    return cache.get(`${lang}\u0000${code}`) ?? null;
-  });
+  const [tokens, setTokens] = useState<Tok[][] | null>(() =>
+    precomputed
+      ? fromPrecomputed(code, language)
+      : (cache.get(`${LANGS[language]}\u0000${code}`) ?? null),
+  );
   useEffect(() => {
     let alive = true;
     tokenize(code, language)
@@ -160,7 +160,11 @@ export function useTokens(lines: string[], language: string): Tok[][] | null {
 const BOLD = 16;
 const ITALIC = 32;
 
-/** language → line text → runs of [length, style, …] (style = class index | BOLD | ITALIC). */
+/**
+ * inventory language id → line text → runs of [length, style, …]
+ * (style = class index | BOLD | ITALIC). Keyed like the files, not like Shiki,
+ * so the page needs no knowledge of which languages Shiki knows.
+ */
 type TokenTable = Record<string, Record<string, number[]>>;
 
 let precomputed: {
@@ -218,9 +222,11 @@ function lookup(text: string, lang: string): Tok[] | null {
   return indent ? [{ content: indent, cls: "fg" }, ...rest] : rest;
 }
 
-function fromPrecomputed(code: string, lang: string): Tok[][] | null {
-  if (!precomputed?.exact.has(lang)) return null;
-  return code.split("\n").map((text) => lookup(text, lang) ?? [{ content: text, cls: "fg" }]);
+function fromPrecomputed(code: string, language: string): Tok[][] | null {
+  if (!precomputed?.exact.has(language)) return null;
+  return code
+    .split("\n")
+    .map((text) => lookup(text, language) ?? (text ? [{ content: text, cls: "fg" }] : []));
 }
 
 /** The offline page: highlight from these tokens only, never load Shiki. */
@@ -248,23 +254,23 @@ export function installPrecomputedTokens(table: TokenTable) {
 export async function precomputeTokens(
   blocks: { language: string; lines: string[] }[],
 ): Promise<TokenTable> {
-  const out: TokenTable = {};
+  // Maps, not objects: a line of code may well read "constructor" or "__proto__"
+  const out = new Map<string, Map<string, number[]>>();
   for (const [i, b] of blocks.entries()) {
-    const lang = LANGS[b.language];
-    if (!lang || !b.lines.length) continue;
+    if (!b.language || !b.lines.length) continue;
     // big changes: let the page paint its progress now and then
     if (i % 25 === 24) await new Promise((r) => setTimeout(r, 0));
     const toks = await tokenize(b.lines.join("\n"), b.language);
     if (!toks) continue;
-    const table = out[lang] ?? {};
-    out[lang] = table;
+    const table = out.get(b.language) ?? new Map<string, number[]>();
+    out.set(b.language, table);
     b.lines.forEach((text, i) => {
       const line = toks[i];
-      if (!line || !text || text in table) return;
+      if (!line || !text || table.has(text)) return;
       const runs = encode(line);
       if (runs.length === 2 && runs[1] === 0) return; // all plain
-      table[text] = runs;
+      table.set(text, runs);
     });
   }
-  return out;
+  return Object.fromEntries([...out].map(([lang, t]) => [lang, Object.fromEntries(t)]));
 }

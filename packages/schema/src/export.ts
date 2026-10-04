@@ -10,7 +10,7 @@ import { ChangeStory, DiffBundle } from "./story";
 export const EXPORT_FORMAT_VERSION = 1 as const;
 
 /**
- * Precomputed syntax highlighting: Shiki language → line text → runs of
+ * Precomputed syntax highlighting: language (as the inventory names it) → line text → runs of
  * `[length, style, length, style, …]`. The style numbers belong to the
  * reader (apps/web code/highlight.ts); lines that aren't listed are plain.
  */
@@ -153,28 +153,59 @@ const slug = (s: string) =>
     .replace(/^[-.]+|[-.]+$/g, "")
     .slice(0, 80);
 
-const shortRev = (rev: string) => (/^[0-9a-f]{40}$/i.test(rev) ? rev.slice(0, 7) : rev);
+const SHA = /^[0-9a-f]{40}$/i;
+const shortRev = (rev: string) => (SHA.test(rev) ? rev.slice(0, 7) : rev);
+/** HEAD, HEAD~3, @, main^: names that point somewhere else tomorrow. */
+const RELATIVE = /^(HEAD|@|ORIG_HEAD|FETCH_HEAD)$|[~^]/i;
 
-/** "bovi-5975565", "web-pr482": the repository and the change, for file names. */
-export function exportBaseName(source: SourceRef): string {
-  const folder = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? "repo";
+/**
+ * The commit a story's change names, as a short sha when the source used a
+ * moving name: `himyc ~/bovi` stores rev "HEAD", the metadata the commit it
+ * resolved to.
+ */
+export function changeRevs(
+  source: SourceRef,
+  meta?: { baseSha?: string; headSha?: string },
+): { base?: string; head: string } {
+  const pick = (rev: string, sha: string | undefined, always: boolean) =>
+    sha && SHA.test(sha) && !SHA.test(rev) && (always || RELATIVE.test(rev))
+      ? sha.slice(0, 7)
+      : shortRev(rev);
   switch (source.kind) {
     case "github-pr":
-      return slug(`${source.repo}-pr${source.number}`);
+      return { head: `#${source.number}` };
     case "github-commit":
-      return slug(`${source.repo}-${shortRev(source.sha)}`);
-    case "github-compare":
-      return slug(`${source.repo}-${shortRev(source.base)}-${shortRev(source.head)}`);
+      return { head: shortRev(source.sha) };
     case "local-commit":
-      return slug(`${folder(source.repoPath)}-${shortRev(source.rev)}`) || "story";
+      // a commit is its sha: "main" today is another commit next week
+      return { head: pick(source.rev, meta?.headSha, true) };
+    case "github-compare":
     case "local-range":
-      return slug(`${folder(source.repoPath)}-${shortRev(source.base)}-${shortRev(source.head)}`);
+      return {
+        base: pick(source.base, meta?.baseSha, false),
+        head: pick(source.head, meta?.headSha, false),
+      };
   }
 }
 
+/** "bovi-5975565", "shop-pr482": the repository and the change, for file names. */
+export function exportBaseName(
+  source: SourceRef,
+  meta?: { baseSha?: string; headSha?: string },
+): string {
+  const folder = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? "repo";
+  const repo = "repoPath" in source ? folder(source.repoPath) : source.repo;
+  if (source.kind === "github-pr") return slug(`${repo}-pr${source.number}`);
+  const { base, head } = changeRevs(source, meta);
+  return slug(base ? `${repo}-${base}-${head}` : `${repo}-${head}`);
+}
+
 /** "bovi-5975565-story.html" */
-export function exportFileName(source: SourceRef, ext: "html" | "md" | "json"): string {
-  return `${exportBaseName(source) || "change"}-story.${ext}`;
+export function exportFileName(
+  story: { source: SourceRef; meta?: { baseSha?: string; headSha?: string } },
+  ext: "html" | "md" | "json",
+): string {
+  return `${exportBaseName(story.source, story.meta) || "change"}-story.${ext}`;
 }
 
 /**

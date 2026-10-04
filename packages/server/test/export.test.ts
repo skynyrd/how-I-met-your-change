@@ -55,10 +55,10 @@ function setup(withReader: boolean) {
     port: () => PORT,
     webRoot: web,
   });
-  return (path: string) =>
+  return (path: string, headers: Record<string, string> = { authorization: `Bearer ${TOKEN}` }) =>
     app.request(
       new Request(`http://127.0.0.1:${PORT}${path}`, {
-        headers: { host: `127.0.0.1:${PORT}`, authorization: `Bearer ${TOKEN}` },
+        headers: { host: `127.0.0.1:${PORT}`, ...headers },
       }),
     );
 }
@@ -103,6 +103,17 @@ describe("story export over HTTP (Epic 16)", () => {
     expect((await get(`/api/stories/${ID}/export?format=pdf`)).status).toBe(400);
     expect((await get("/api/stories/..%2F..%2Fetc/export")).status).toBe(404);
     expect((await get("/api/stories/fedcba9876543210/export")).status).toBe(404);
+  });
+
+  it("hands the story's code only to the reader (token, same origin)", async () => {
+    const path = `/api/stories/${ID}/export?format=md`;
+    expect((await get(path, {})).status).toBe(401);
+    expect((await get(path, { authorization: "Bearer wrong-token-0123456789" })).status).toBe(401);
+    const cross = await get(path, {
+      authorization: `Bearer ${TOKEN}`,
+      origin: "https://evil.example",
+    });
+    expect(cross.status).toBe(403);
   });
 
   it("explains when the offline reader isn't built", async () => {

@@ -130,7 +130,7 @@ export function createApp(opts: AppOptions) {
         ? []
         : engine.store.answers<Answer>(id).filter((a) => a.status === "done");
     const headers = {
-      "content-disposition": `attachment; filename="${exportFileName(saved.story.source, format)}"`,
+      "content-disposition": `attachment; filename="${exportFileName(saved.story, format)}"`,
       "cache-control": "no-store",
     };
     if (format === "md")

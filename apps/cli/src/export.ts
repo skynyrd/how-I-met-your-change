@@ -118,7 +118,7 @@ export function exportCommand(
     out = renderExportHtml(readFileSync(file, "utf8"), envelope);
   }
 
-  const dest = args.output ?? exportFileName(story.source, format);
+  const dest = args.output ?? exportFileName(story, format);
   if (dest === "-") process.stdout.write(out);
   else writeFileSync(dest, out);
   const kb = Math.max(1, Math.round(Buffer.byteLength(out) / 1024));

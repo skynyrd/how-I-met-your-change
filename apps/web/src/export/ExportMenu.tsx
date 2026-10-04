@@ -1,8 +1,16 @@
-import { type Answer, exportedCode, exportFileName, type SourceRef } from "@himyc/schema";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  type Answer,
+  type ChangeStory,
+  changeRevs,
+  exportedCode,
+  exportFileName,
+  type SourceRef,
+} from "@himyc/schema";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { StoryModel } from "../data/model";
-import { api, isOfflinePage } from "../data/source";
+import { api, isOfflinePage, offlineExportedAt } from "../data/source";
 import { THEMES } from "../design/themes";
+import { fmtDate } from "../story/parts";
 import { currentTheme, download, fmtSize, offlinePage, storyData } from "./build";
 import styles from "./ExportMenu.module.css";
 
@@ -35,14 +43,31 @@ const TITLE: Record<Format, string> = {
 /**
  * Export the story (Epic 16): an offline page, Markdown or JSON. Every export
  * first shows what it contains (D16.5); nothing is written until the reader
- * confirms. Not shown inside an exported page.
+ * confirms. Inside an exported page the same place says what the page is.
  */
 export function ExportMenu(props: { model: StoryModel; storyId: string | null }) {
-  return isOfflinePage() ? null : <Menu {...props} />;
+  return isOfflinePage() ? <OfflineMark /> : <Menu {...props} />;
+}
+
+/** "Offline copy · Oct 4, 2026": the page is a read-only export, not the app. */
+function OfflineMark() {
+  const at = offlineExportedAt();
+  return (
+    <div className={styles.wrap}>
+      <p
+        className={styles.offline}
+        title="Exported from How I Met Your Change. Read-only: questions can only be asked in the app. Anyone with this file can read the code in it."
+      >
+        Offline copy{at ? ` · exported ${fmtDate(at)}` : ""}
+      </p>
+    </div>
+  );
 }
 
 function Menu({ model, storyId }: { model: StoryModel; storyId: string | null }) {
   const [open, setOpen] = useState(false);
+  /** The menu opens towards the side with room (the button may sit at the right edge). */
+  const [alignEnd, setAlignEnd] = useState(false);
   const [format, setFormat] = useState<Format | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -51,34 +76,52 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
   const engine = !!storyId && api.connected;
 
   useEffect(() => {
-    if (!open) return;
-    const items = () => [
-      ...(root.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ??
-        []),
-    ];
-    items()[0]?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        button.current?.focus();
-      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        const list = items();
-        const i = list.indexOf(document.activeElement as HTMLButtonElement);
-        const next = (i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length;
-        list[next]?.focus();
-      }
-    };
+    const el = root.current;
+    if (!open || !el) return;
+    menuItems(el)[0]?.focus();
     const onDown = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
+      if (!el.contains(e.target as Node)) setOpen(false);
     };
-    addEventListener("keydown", onKey);
+    // focus left the button and the menu (Tab, a click elsewhere)
+    const onFocusOut = (e: FocusEvent) => {
+      if (!el.contains(e.relatedTarget as Node | null)) setOpen(false);
+    };
     addEventListener("mousedown", onDown);
+    el.addEventListener("focusout", onFocusOut);
     return () => {
-      removeEventListener("keydown", onKey);
       removeEventListener("mousedown", onDown);
+      el.removeEventListener("focusout", onFocusOut);
     };
   }, [open]);
+
+  const toggle = () => {
+    if (!open) {
+      const r = button.current?.getBoundingClientRect();
+      // 24rem menu plus the page's gutter
+      setAlignEnd(!!r && r.left + 400 > document.documentElement.clientWidth);
+    }
+    setOpen((o) => !o);
+  };
+
+  /** The menu's keys stay in the menu: the story's own keys (←, →, [, ], d) must not act behind it. */
+  const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const list = menuItems(root.current);
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    const focus = (k: number) => {
+      e.preventDefault();
+      list[(k + list.length) % list.length]?.focus();
+    };
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      button.current?.focus();
+    } else if (e.key === "ArrowDown") focus(i + 1);
+    else if (e.key === "ArrowUp") focus(i - 1);
+    else if (e.key === "Home") focus(0);
+    else if (e.key === "End") focus(list.length - 1);
+    else if (e.key === "Tab") setOpen(false);
+  };
 
   return (
     <div className={styles.wrap} ref={root}>
@@ -89,7 +132,13 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) {
+            e.preventDefault();
+            toggle();
+          }
+        }}
       >
         Export
       </button>
@@ -99,7 +148,15 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
         </span>
       ) : null}
       {open ? (
-        <div className={styles.menu} role="menu" id={menuId} aria-label="Export the story">
+        <div
+          className={styles.menu}
+          data-align={alignEnd ? "end" : "start"}
+          role="menu"
+          id={menuId}
+          aria-label="Export the story"
+          tabIndex={-1}
+          onKeyDown={onMenuKey}
+        >
           {FORMATS.map((f) => {
             const off = f.id === "md" && !engine;
             return (
@@ -107,6 +164,7 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
                 key={f.id}
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 className={styles.item}
                 disabled={off}
                 onClick={() => {
@@ -142,23 +200,26 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
   );
 }
 
+const menuItems = (root: HTMLElement | null) => [
+  ...(root?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []),
+];
+
 function describeRepo(s: SourceRef): string {
   if ("owner" in s) return `${s.owner}/${s.repo} on GitHub`;
   const folder = s.repoPath.split(/[\\/]/).filter(Boolean).pop() ?? s.repoPath;
   return `${folder} (a local repository)`;
 }
 
-function describeChange(s: SourceRef): string {
-  switch (s.kind) {
-    case "github-pr":
-      return `pull request #${s.number}`;
-    case "github-commit":
-      return `commit ${s.sha.slice(0, 7)}`;
-    case "local-commit":
-      return `commit ${/^[0-9a-f]{40}$/.test(s.rev) ? s.rev.slice(0, 7) : s.rev}`;
-    default:
-      return `${s.base}…${s.head}`;
+function describeChange(story: Pick<ChangeStory, "source" | "meta">): string {
+  const s = story.source;
+  if (s.kind === "github-pr") return `pull request #${s.number}`;
+  const { base, head } = changeRevs(s, story.meta);
+  if (!base) {
+    const rev = s.kind === "local-commit" ? s.rev : head;
+    // "commit 39fb74b (HEAD)": the commit the name pointed at when the story was told
+    return `commit ${head}${rev !== head && !rev.startsWith(head) ? ` (${rev})` : ""}`;
   }
+  return `${base}…${head}`;
 }
 
 const plural = (n: number, word: string) =>
@@ -186,7 +247,7 @@ function ExportDialog({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const story = model.story;
-  const name = exportFileName(story.source, format);
+  const name = exportFileName(story, format);
   const code = exportedCode(model.bundle);
   const theme = currentTheme();
   const themeName = THEMES.find((t) => t.id === theme)?.name ?? theme;
@@ -240,6 +301,8 @@ function ExportDialog({
       aria-labelledby={titleId}
       onClose={() => onDone(result.current)}
       onCancel={(e) => busy && e.preventDefault()}
+      // keys typed here are for the dialog, not for the story behind it (d would leave the page)
+      onKeyDown={(e) => e.stopPropagation()}
     >
       <p className={styles.kicker}>Before anything is written</p>
       <h2 id={titleId} className={styles.title}>
@@ -250,7 +313,7 @@ function ExportDialog({
         <dd>{describeRepo(story.source)}</dd>
         <dt>Change</dt>
         <dd>
-          {describeChange(story.source)} · {story.meta.title}
+          {describeChange(story)} · {story.meta.title}
         </dd>
         <dt>Code included</dt>
         <dd>

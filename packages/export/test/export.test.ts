@@ -4,6 +4,7 @@ import { gunzipSync } from "node:zlib";
 import {
   type Answer,
   ChangeStory,
+  changeRevs,
   DiffBundle,
   EXPORT_TEMPLATE_SLOTS,
   ExportEnvelope,
@@ -16,6 +17,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   buildEnvelope,
+  PR_DESCRIPTION_LIMIT,
   privacySummary,
   renderExportHtml,
   storyJson,
@@ -189,6 +191,48 @@ describe("Markdown export", () => {
     expect(out).toContain("+```js");
   });
 
+  it("leaves inline code as written around claims", () => {
+    const told = ChangeStory.parse({
+      ...story,
+      solution: {
+        ...story.solution!,
+        whyItWorks: "Use `a ? b : c ;` and `x  y` twice {{claim:P1}}. Then {{claim:P9}} more.",
+      },
+    });
+    const out = storyToMarkdown(told, bundle);
+    expect(out).toContain("**Why it works.** Use `a ? b : c ;` and `x  y` twice[^P1]. Then more.");
+  });
+
+  it("fits a pull request description: steps keep their notes' code and list the rest", () => {
+    const full = storyToMarkdown(story, bundle, { maxLength: Number.POSITIVE_INFINITY });
+    expect(full).not.toContain("not shown here");
+    const tight = storyToMarkdown(story, bundle, { maxLength: 1 });
+    expect(tight.length).toBeLessThan(full.length);
+    // step 04 has no notes: its changes are listed, not shown
+    const step4 = tight.slice(tight.indexOf("## 04 ·"), tight.indexOf("## 05 ·"));
+    expect(step4).not.toContain("```diff");
+    expect(step4).toContain(
+      "*Also in this step, not shown here: 2 more changes in 2 files — `db/migrations/0007_payment_idempotency_key.sql` +3 −0, `src/db/client.ts` +3 −0.*",
+    );
+    // step 05's notes still sit under the code they explain
+    const step5 = tight.slice(tight.indexOf("## 05 ·"), tight.indexOf("## 06 ·"));
+    expect(step5).toContain("`src/payments/service.ts`");
+    expect(step5).toMatch(/1\. \*\*line \d+\*\* — our side: already recorded\?/);
+    expect(tight).toContain("the offline page (.html) shows all the code");
+    // the default budget is GitHub's limit, which the reference story fits whole
+    expect(storyToMarkdown(story, bundle)).toBe(full);
+    expect(PR_DESCRIPTION_LIMIT).toBe(65_536);
+  });
+
+  it("names a local commit by the sha its revision resolved to", () => {
+    const head = ChangeStory.parse({
+      ...story,
+      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "HEAD" },
+      meta: { ...story.meta, headSha: "5975565".padEnd(40, "c") },
+    });
+    expect(storyToMarkdown(head, bundle)).toContain("**bovi@5975565** · commit");
+  });
+
   it("renders a partial story with what it has", () => {
     const partial = fixture("retry-idempotency-partial");
     const out = storyToMarkdown(partial.story, partial.bundle);
@@ -302,7 +346,7 @@ describe("offline page and story data", () => {
           mergeBase: true,
         },
       ] satisfies SourceRef[]
-    ).map((s) => exportFileName(s, "html"));
+    ).map((source) => exportFileName({ source }, "html"));
     expect(names).toEqual([
       "shop-pr482-story.html",
       "shop-5975565-story.html",
@@ -310,5 +354,25 @@ describe("offline page and story data", () => {
       "bovi-5975565-story.html",
       "my-app-head-3-head-story.html",
     ]);
+  });
+
+  it("names a moving revision (HEAD, HEAD~3, a branch) by the commit it resolved to", () => {
+    const meta = { baseSha: "1111111".padEnd(40, "a"), headSha: "39fb74b".padEnd(40, "b") };
+    const local = (rev: string) =>
+      exportFileName({ source: { kind: "local-commit", repoPath: "/w/bovi", rev }, meta }, "md");
+    expect(local("HEAD")).toBe("bovi-39fb74b-story.md");
+    expect(local("main")).toBe("bovi-39fb74b-story.md");
+    expect(local("39fb74b".padEnd(40, "b"))).toBe("bovi-39fb74b-story.md");
+    const range = (base: string, head: string) =>
+      exportFileName(
+        { source: { kind: "local-range", repoPath: "/w/bovi", base, head, mergeBase: true }, meta },
+        "html",
+      );
+    // branch names read better than shas in a range; relative names don't
+    expect(range("main", "feature/lunch")).toBe("bovi-main-feature-lunch-story.html");
+    expect(range("HEAD~3", "HEAD")).toBe("bovi-1111111-39fb74b-story.html");
+    expect(changeRevs({ kind: "local-commit", repoPath: "/w/bovi", rev: "HEAD" }, meta)).toEqual({
+      head: "39fb74b",
+    });
   });
 });

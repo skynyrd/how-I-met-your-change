@@ -1,4 +1,10 @@
-import { type ChangeStory, describeSource, type ExportEnvelope, modelLabel } from "@himyc/schema";
+import {
+  type ChangeStory,
+  changeRevs,
+  describeSource,
+  type ExportEnvelope,
+  modelLabel,
+} from "@himyc/schema";
 import { useEffect, useMemo } from "react";
 import { MemoryRouter, Navigate, Route, Routes } from "react-router";
 import { StoryModel } from "../data/model";
@@ -21,7 +27,7 @@ export function StaticApp({ source }: { source: StaticDataSource }) {
   useEffect(() => {
     document.title = `${story.meta.title} — How I Met Your Change`;
   }, [story]);
-  const top = <TopBar source={describeSource(story.source, { short: true })} basePath={base} />;
+  const top = <TopBar source={sourceLabel(story)} basePath={base} />;
   return (
     <MemoryRouter initialEntries={[base]}>
       <Routes>
@@ -49,6 +55,14 @@ export function StaticApp({ source }: { source: StaticDataSource }) {
       </Routes>
     </MemoryRouter>
   );
+}
+
+/** "bovi@39fb74b": a file read next week names the commit, not what HEAD was. */
+function sourceLabel(story: ChangeStory): string {
+  const short = describeSource(story.source, { short: true });
+  return story.source.kind === "local-commit"
+    ? `${short.replace(/@[^@]*$/, "")}@${changeRevs(story.source, story.meta).head}`
+    : short;
 }
 
 /** Which models wrote the story, by readable name ("Opus 5.5 and Haiku 4.5"). */

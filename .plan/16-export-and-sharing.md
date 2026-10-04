@@ -121,12 +121,24 @@ collaboration.
       step with its notes under fenced `diff` snippets, Mermaid diagrams, the
       seven answers, other changes as a table, claims as footnotes, saved
       questions, provenance with model versions (packages/export)
+      _review: fits GitHub's 65,536-character PR description (a 181-file change was 640 KB): the whole story when it fits, else as many snippets per step as fit (the notes' code always shows) and a by-file list of the rest; inline code is never rewritten_
+- [x] Review fixes (2026-10-04): file names and summaries name the resolved
+      commit (`bovi-39fb74b`, not `bovi-head`); fonts with a `.woff` fallback
+      (Nord, Gruvbox, Tokyo Night, Rosé Pine) are inlined without it, so no
+      theme's page asks for a file outside itself; keys typed in the Export
+      menu or dialog no longer move the story behind them (`d` left the page
+      mid-export); the menu opens leftwards near the right edge; tokens are
+      keyed by the inventory's language and lines like `constructor` keep
+      their colors; an "Offline copy" mark where the Export menu sits
 - [ ] Export options: leave out Other-Changes diffs above a size threshold;
       "include full files" (needs file contents in the bundle)
 - [ ] Offline pages from `himyc export` / the engine have plain code: precompute
       highlighting there too (Shiki in Node) to match the reader's export
 - [ ] Offline page: only the exported theme's fonts are embedded; other themes
       fall back to system fonts
+- [ ] Markdown in the browser for fixture stories (today it needs the engine:
+      apps/web may import only @himyc/schema; move `storyToMarkdown` there or
+      render it in the reader)
 
 ### Import (stretch)
 - [ ] Drop an exported `.html` onto the home page → extract the envelope →

@@ -4,6 +4,10 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--s-2) var(--s-4);
+}
+
+/* under the headline; on its own (a row of header actions) it takes no extra room */
+.wrap:not(:first-child) {
   margin-top: var(--s-3);
 }
 
@@ -23,6 +27,15 @@
 .button[aria-expanded="true"] {
   color: var(--ink);
   text-decoration-color: var(--mark);
+}
+
+.offline {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .status {
@@ -45,6 +58,12 @@
   background: var(--paper);
   border: var(--rule-w) solid var(--rule);
   box-shadow: 0 10px 40px -16px rgb(0 0 0 / 0.35);
+}
+
+/* the button sits near the right edge: open leftwards, inside the window */
+.menu[data-align="end"] {
+  left: auto;
+  right: 0;
 }
 
 .item {

@@ -41,9 +41,21 @@ export async function themeFontCss(budget = 1_200_000): Promise<string> {
     const data = await dataUrl(r.url).catch(() => null);
     if (!data || used + data.length > budget) continue;
     used += data.length;
-    out.push(r.css.replace(/url\([^)]*\)/, () => `url(${data})`));
+    out.push(inlineFontRule(r.css, data));
   }
   return out.join("\n");
+}
+
+/**
+ * The rule with its WOFF2 file inlined and every other source dropped: a
+ * fallback such as `url(/assets/x.woff) format("woff")` would point outside
+ * the file (and break the page's CSP).
+ */
+export function inlineFontRule(cssText: string, dataUrl: string): string {
+  return cssText.replace(/src\s*:[^;}]*/, (src) => {
+    const format = /url\([^)]*\)\s*(format\([^)]*\))?/.exec(src)?.[1] ?? 'format("woff2")';
+    return `src: url(${dataUrl}) ${format}`;
+  });
 }
 
 function firstFamily(value: string): string {
