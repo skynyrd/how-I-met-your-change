@@ -67,8 +67,50 @@ pre {
   font-variant-ligatures: none;
 }
 
+input,
+select,
+textarea {
+  accent-color: var(--mark);
+}
+
 ::selection {
   background: var(--mark-wash-strong);
+}
+
+/* ── one page frame: home, new story, doctor, run, specimen, messages ──
+   Left-aligned with the top bar's brand (the same gutter), one title size. */
+.page-frame {
+  max-width: calc(var(--page-wide) + 2 * var(--s-6));
+  padding: var(--s-8) var(--s-6) var(--s-9);
+}
+
+.page-frame[data-width="narrow"] {
+  max-width: calc(var(--page-narrow) + 2 * var(--s-6));
+}
+
+.page-kicker {
+  margin-bottom: var(--s-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--mark-ink);
+}
+
+.page-title {
+  font-size: var(--text-page-title);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .page-frame {
+    padding: var(--s-6) var(--s-4) var(--s-8);
+  }
 }
 
 :focus-visible {

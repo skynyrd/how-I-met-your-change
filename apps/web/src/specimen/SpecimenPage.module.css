@@ -1,8 +1,4 @@
-.page {
-  max-width: 56rem;
-  margin: 0 auto;
-  padding: var(--s-8) var(--s-6);
-}
+/* The specimen sits in the shared page frame (base.css .page-frame, narrow). */
 
 .kicker {
   font-family: var(--font-sans);
@@ -13,15 +9,8 @@
   color: var(--mark-ink);
 }
 
-.h1 {
-  margin-top: var(--s-3);
-  font-size: var(--text-3xl);
-  font-weight: 500;
-  letter-spacing: -0.015em;
-}
-
 .lede {
-  margin-top: var(--s-3);
+  margin-top: var(--s-4);
   color: var(--ink-2);
 }
 

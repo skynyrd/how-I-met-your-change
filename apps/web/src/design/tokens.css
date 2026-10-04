@@ -23,6 +23,12 @@
 
   --measure: 36rem; /* ≈ 64 characters of body serif */
 
+  /* one page frame (base.css .page-frame): every page title sits at the top
+     bar's left edge, at one size */
+  --page-narrow: 52rem; /* forms, progress, checks */
+  --page-wide: 100rem; /* the library's cards */
+  --text-page-title: clamp(1.75rem, 1.2rem + 1.6vw, 2.25rem); /* 28 → 36 */
+
   /* ── space ────────────────────────────────────────────── */
   --s-1: 0.25rem;
   --s-2: 0.5rem;

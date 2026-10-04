@@ -6,16 +6,20 @@ import {
   type Answer,
   type AnswerEvent,
   CreateStoryRequest,
+  type DirListing,
   exportFileName,
+  isEngineError,
   type JobEvent,
   type LibraryItem,
   QuestionRequest,
+  type SourceRef,
   type StoryPending,
 } from "@himyc/schema";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
-import { listDir, repoLog, repoSummary } from "./browse";
+import { listDir, repoLog, repoRev, repoSummary } from "./browse";
+import { checkRequest, cwdRepo } from "./check";
 import { doctor } from "./doctor";
 import type { Engine } from "./engine";
 import { type JobRunner, toApiError } from "./jobs";
@@ -64,8 +68,16 @@ export function createApp(opts: AppOptions) {
   app.get("/api/models", async (c) => c.json(await engine.models()));
 
   // repository browser (read-only)
-  app.get("/api/browse", (c) => c.json(listDir(c.req.query("path"), engine.store.recentRepos())));
+  app.get("/api/browse", async (c) =>
+    c.json({
+      ...listDir(c.req.query("path"), engine.store.recentRepos()),
+      cwdRepo: await cwdRepo(),
+    } satisfies DirListing),
+  );
   app.get("/api/repo", async (c) => c.json(await repoSummary(c.req.query("path"))));
+  app.get("/api/repo/rev", async (c) =>
+    c.json(await repoRev(c.req.query("path"), c.req.query("ref") ?? "")),
+  );
   app.get("/api/repo/log", async (c) =>
     c.json(
       await repoLog(
@@ -90,7 +102,8 @@ export function createApp(opts: AppOptions) {
     if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
     const saved = engine.store.loadStory(id);
     const running = jobs.forStory(id);
-    if (running)
+    // a run left waiting for consent (nothing told yet) doesn't hide the story already told
+    if (running && !(saved && running.status === "needs-consent"))
       return c.json({ status: "running", jobId: running.id } satisfies StoryPending, 202);
     if (saved) return c.json(saved);
     return c.json(error("NOT_FOUND", "No such story"), 404);
@@ -111,7 +124,15 @@ export function createApp(opts: AppOptions) {
   app.post("/api/stories", async (c) => {
     const body = CreateStoryRequest.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json(error("INPUT_INVALID", "Expected {input: string}"), 400);
-    const job = jobs.start(body.data);
+    // a mistyped input is answered here, on the page it was typed on, before any job
+    let source: SourceRef;
+    try {
+      source = await checkRequest(body.data);
+    } catch (e) {
+      if (!isEngineError(e)) throw e;
+      return c.json(toApiError(e), 400);
+    }
+    const job = jobs.start(body.data, source);
     return c.json({ jobId: job.id }, 202);
   });
 
@@ -221,8 +242,53 @@ export function createApp(opts: AppOptions) {
       status: job.status,
       storyId: job.storyId,
       createdAt: job.createdAt,
+      ...(job.source ? { source: job.source } : {}),
+      ...(job.change ? { change: job.change } : {}),
+      models: engine.runModels(job.models),
+      /** Started from the browser: "Try again" can start it again. */
+      retryable: !!job.request,
       events: job.events,
     });
+  });
+
+  /** Tells a browser-started run again from its request (consent and cached stages are kept). */
+  app.post("/api/jobs/:id/retry", async (c) => {
+    const id = c.req.param("id");
+    const body = z
+      .object({ allowLarge: z.boolean().optional() })
+      .safeParse(await c.req.json().catch(() => ({})));
+    if (!body.success)
+      return c.json(error("INPUT_INVALID", "Expected {allowLarge?: boolean}"), 400);
+    const job = JOB_ID.test(id) ? jobs.retry(id, body.data) : undefined;
+    if (job === undefined)
+      return c.json(
+        error(
+          "NOT_FOUND",
+          "This run belongs to an earlier launch of himyc.",
+          "Finished stories are in your library.",
+        ),
+        404,
+      );
+    if (job === null)
+      return c.json(
+        error(
+          "CONFLICT",
+          "This run can't be started again from here.",
+          "Runs started in a terminal are started again there; a run still going can be stopped first.",
+        ),
+        409,
+      );
+    return c.json({ jobId: job.id }, 202);
+  });
+
+  /** Forgets a finished or failed run, so its card leaves the library. */
+  app.delete("/api/jobs/:id", (c) => {
+    const id = c.req.param("id");
+    const gone = JOB_ID.test(id) ? jobs.dismiss(id) : undefined;
+    if (gone === undefined) return c.json(error("NOT_FOUND", "No such job"), 404);
+    if (!gone)
+      return c.json(error("CONFLICT", "This story is still being told.", "Stop it first."), 409);
+    return c.body(null, 204);
   });
 
   app.post("/api/jobs/:id/consent", async (c) => {

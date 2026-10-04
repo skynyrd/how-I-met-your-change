@@ -8,6 +8,9 @@ import styles from "./DoctorPage.module.css";
 const secs = (ms?: number) =>
   ms === undefined ? "—" : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
 
+/** Recent calls shown before "Show all". */
+const FIRST_CALLS = 12;
+
 /** "present_C2" (the log file's stage) → "Writing step C2". */
 const STAGE_NAMES: Record<string, string> = {
   triage: "Sorting the changes",
@@ -26,11 +29,16 @@ function stageName(stage: string): string {
   return head === "present" && rest ? `${name} ${rest}` : name;
 }
 
+/** A call ended because its run was stopped ("Stop", "Cancel"): nothing went wrong. */
+const stoppedByYou = (c: DoctorReport["recentCalls"][number]) =>
+  c.outcome === "error" && /^(error: )?cancell?ed\b/i.test(c.detail ?? "");
+
 /** `himyc doctor` in the browser: local checks only, none uses model quota. */
 export function DoctorPage({ api }: { api: ApiDataSource }) {
   const [report, setReport] = useState<DoctorReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [allCalls, setAllCalls] = useState(false);
   const check = useCallback(() => {
     setChecking(true);
     setError(null);
@@ -43,13 +51,22 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
   useEffect(() => {
     if (api.connected) check();
   }, [api, check]);
+  useEffect(() => {
+    document.title = "Doctor — How I Met Your Change";
+  }, []);
+
+  const calls = report
+    ? allCalls
+      ? report.recentCalls
+      : report.recentCalls.slice(0, FIRST_CALLS)
+    : [];
 
   return (
     <>
       <TopBar />
-      <main className={styles.page}>
-        <p className={styles.kicker}>Doctor</p>
-        <h1 className={styles.title}>Is everything connected?</h1>
+      <main className="page-frame" data-width="narrow">
+        <p className="page-kicker">Doctor</p>
+        <h1 className="page-title">Is everything connected?</h1>
         <p className={styles.lede}>
           These checks run <code>claude --version</code> and <code>claude auth status</code> on your
           machine. They never call a model, so they don't use your plan's quota.
@@ -65,18 +82,33 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
         {report ? (
           <>
             <ul className={styles.checks} aria-label="Checks">
-              {report.checks.map((c) => (
-                <li key={c.id} data-ok={c.ok}>
-                  <span className={styles.mark} aria-hidden>
-                    {c.ok ? "✓" : "✗"}
-                  </span>
-                  <span className={styles.label}>{c.label}</span>
-                  <span className={styles.detail}>
-                    {c.detail}
-                    {c.fix ? <span className={styles.fix}>{c.fix}</span> : null}
-                  </span>
-                </li>
-              ))}
+              {report.checks.map((c) => {
+                // Claude Code answered but didn't confirm a login: neither ✓ nor ✗
+                const unknown = c.id === "claude" && report.claude.authenticated === "unknown";
+                const state = unknown ? "unknown" : c.ok ? "ok" : "failed";
+                return (
+                  <li key={c.id} data-state={state}>
+                    <span className={styles.mark} aria-hidden>
+                      {unknown ? "?" : c.ok ? "✓" : "✗"}
+                    </span>
+                    <span className={styles.label}>
+                      {c.label}
+                      <span className="visually-hidden">
+                        {unknown ? ": not confirmed" : c.ok ? ": fine" : ": needs attention"}
+                      </span>
+                    </span>
+                    <span className={styles.detail}>
+                      {c.detail}
+                      {c.fix ? <span className={styles.fix}>{c.fix}</span> : null}
+                      {unknown ? (
+                        <span className={styles.fix}>
+                          If stories fail to start, run <code>claude auth login</code>.
+                        </span>
+                      ) : null}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
             {report.claude.billingNote ? (
               <p className={styles.note}>{report.claude.billingNote}</p>
@@ -90,35 +122,59 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
                 Recent Claude Code calls
               </h2>
               {report.recentCalls.length ? (
-                <table className={styles.calls}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Step</th>
-                      <th scope="col">Model</th>
-                      <th scope="col">Started after</th>
-                      <th scope="col">Took</th>
-                      <th scope="col">Outcome</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.recentCalls.map((c) => (
-                      <tr key={c.file} data-outcome={c.outcome}>
-                        <td>{stageName(c.stage)}</td>
-                        {/* "Sonnet 5.5" never splits across lines in a narrow table */}
-                        <td>{callModel(c).replace(/^(\S+) (\d)/, "$1\u00a0$2")}</td>
-                        <td>{c.startedAfterMs !== undefined ? secs(c.startedAfterMs) : "never"}</td>
-                        <td>{secs(c.durationMs)}</td>
-                        <td>
-                          {c.outcome === "unfinished" ? "running or stopped" : c.outcome}
-                          {c.detail ? <span className={styles.fix}>{c.detail}</span> : null}
-                        </td>
+                <div className={styles.tableWrap}>
+                  <table className={styles.calls}>
+                    <thead>
+                      <tr>
+                        <th scope="col">Step</th>
+                        <th scope="col">Model</th>
+                        <th scope="col">Started after</th>
+                        <th scope="col">Took</th>
+                        <th scope="col">Outcome</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {calls.map((c) => (
+                        <tr key={c.file} data-outcome={stoppedByYou(c) ? "stopped" : c.outcome}>
+                          <td>{stageName(c.stage)}</td>
+                          {/* "Sonnet 5.5" never splits across lines in a narrow table */}
+                          <td>{callModel(c).replace(/^(\S+) (\d)/, "$1 $2")}</td>
+                          <td>
+                            {c.startedAfterMs !== undefined ? secs(c.startedAfterMs) : "never"}
+                          </td>
+                          <td>{secs(c.durationMs)}</td>
+                          <td>
+                            {stoppedByYou(c) ? (
+                              "stopped"
+                            ) : (
+                              <>
+                                {c.outcome === "unfinished" ? "running or stopped" : c.outcome}
+                                {c.detail ? <span className={styles.fix}>{c.detail}</span> : null}
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : (
                 <p className={styles.note}>No calls yet.</p>
               )}
+              {report.recentCalls.length > FIRST_CALLS ? (
+                <p className={styles.more}>
+                  <button
+                    type="button"
+                    className={styles.again}
+                    aria-expanded={allCalls}
+                    onClick={() => setAllCalls((a) => !a)}
+                  >
+                    {allCalls
+                      ? `Show the latest ${FIRST_CALLS}`
+                      : `Show all (${report.recentCalls.length})`}
+                  </button>
+                </p>
+              ) : null}
               <p className={styles.note}>
                 One log per call in <code>{report.logDir}</code> — timings, event types and errors;
                 never your code or Claude's answers.

@@ -5,6 +5,32 @@ export function labelFor(id: string, models: ModelOption[]): string {
   return models.find((m) => m.id === id)?.label ?? modelLabel(id);
 }
 
+/** The order model families are offered in, in every group of the picker. */
+const FAMILIES = ["opus", "sonnet", "haiku", "fable"];
+
+function familyRank(id: string): number {
+  const i = FAMILIES.findIndex((f) => new RegExp(`(^|-)${f}(-|$)`, "i").test(id));
+  return i === -1 ? FAMILIES.length : i;
+}
+
+/** Models in the picker's order: Opus, Sonnet, Haiku, Fable, then anything else (stable). */
+export function byFamily<T extends { id: string }>(models: T[]): T[] {
+  return models
+    .map((m, i) => ({ m, i, rank: familyRank(m.id) }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map((x) => x.m);
+}
+
+/**
+ * An option's text: an alias says it follows new versions ("Opus 5.5 · always
+ * the latest"); a pinned version shows its exact id ("Opus 5.5 — claude-opus-5-5"),
+ * so the two never look alike.
+ */
+export function optionLabel(m: ModelOption, pinned: boolean): string {
+  if (pinned) return m.label === m.id ? m.id : `${m.label} — ${m.id}`;
+  return m.note ? `${m.label} · ${m.note}` : m.label;
+}
+
 /** "Sonnet 5.5 · low effort · 12s · read src/a.ts": who answered a question, and how. */
 export function answerMeta(a: Answer): string {
   return [

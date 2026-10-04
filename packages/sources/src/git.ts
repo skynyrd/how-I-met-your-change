@@ -18,6 +18,10 @@ export interface GitRunOptions {
 const BASE_CONFIG = [
   "-c",
   "core.hooksPath=",
+  // a repository's own config must never run a program (the browser now checks
+  // any folder typed on the home page, read-only)
+  "-c",
+  "core.fsmonitor=false",
   "-c",
   "core.quotePath=false",
   "-c",

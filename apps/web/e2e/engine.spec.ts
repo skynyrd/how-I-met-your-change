@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { ENGINE_TOKEN } from "./engine-env";
@@ -48,6 +49,21 @@ test("tell a story from the browser: consent, progress, then the story", async (
   const consent = page.getByRole("region", { name: "Before anything is sent" });
   await expect(consent).toBeVisible();
   await expect(consent).toContainText("1 generated, lock, vendored or binary file");
+  // the change (resolved to its commit) and the models that will read it come first
+  const head = execFileSync("git", ["rev-parse", "--short=7", "HEAD"], {
+    cwd: repo,
+    encoding: "utf8",
+  }).trim();
+  const terms = consent.locator("dt");
+  await expect(terms.nth(0)).toHaveText("Change");
+  await expect(terms.nth(1)).toHaveText("Sent to");
+  const rows = consent.locator("dd");
+  await expect(rows.nth(0)).toContainText(`${basename(repo)}@${head} · Make a configurable`);
+  await expect(rows.nth(1)).toContainText("Opus 5.5 for the analysis and writing");
+  await expect(rows.nth(1)).toContainText("Haiku 4.5 for sorting the changes");
+  // no stage runs while the run waits for the go-ahead
+  await expect(page.locator('li[data-state="current"]')).toHaveCount(0);
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual(
     [],
@@ -97,20 +113,67 @@ test("tell a story from the browser: consent, progress, then the story", async (
   expect(errors).toEqual([]);
 });
 
-test("declining consent sends nothing", async ({ page }) => {
+test("declining consent sends nothing, calmly", async ({ page }) => {
   const repo = makeRepo();
   await withToken(page);
   await page.getByLabel(/A pull request or commit URL/).fill(repo);
   await page.getByRole("button", { name: /Tell the story/ }).click();
   await page.getByRole("button", { name: "Cancel" }).click();
-  const alert = page.getByRole("alert");
-  await expect(alert).toContainText("The story could not be told");
-  await expect(alert).toContainText("Nothing was sent.");
+  // no progress bar flashes between the preview and the calm ending
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Not sent — nothing left this computer" }),
+  ).toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+  // nothing went wrong: no alert, and ways on
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
+  await expect(page.getByRole("link", { name: "← Your stories" })).toBeVisible();
+  // nothing was agreed to: trying again asks again
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("region", { name: "Before anything is sent" })).toBeVisible();
 });
 
-test("a bad input is explained", async ({ page }) => {
+/** The repository `himyc open` started in (the e2e engine runs in apps/web). */
+const cwdRepo = () =>
+  execFileSync("git", ["rev-parse", "--show-toplevel"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    encoding: "utf8",
+  }).trim();
+
+test("a bad input is explained on the home page, before any run starts", async ({ page }) => {
   await withToken(page);
-  await page.getByLabel(/A pull request or commit URL/).fill("/definitely/not/a/repo");
+  const input = page.getByLabel(/A pull request or commit URL/);
+  // where bare revisions are read: the repository himyc started in
+  const root = cwdRepo();
+  await expect(page.getByText(/Revisions and ranges are read in/)).toContainText(
+    `${basename(root)} (${root})`,
+  );
+
+  await input.fill("/tmp/nope");
   await page.getByRole("button", { name: /Tell the story/ }).click();
-  await expect(page.getByRole("alert")).toContainText("The story could not be told");
+  await expect(page.getByRole("alert")).toHaveText("No folder at /tmp/nope");
+  await expect(page).toHaveURL(/\/$/); // still home
+  await expect(input).toHaveValue("/tmp/nope"); // what was typed is kept
+  await input.press("End");
+  await input.press("Backspace"); // editing it puts the old message away
+  await expect(input).toHaveValue("/tmp/nop");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(input).not.toHaveAttribute("aria-invalid", "true");
+
+  await input.fill("hello world");
+  await page.getByRole("button", { name: /Tell the story/ }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "“hello world” isn't a GitHub link, a folder or a revision",
+  );
+
+  // a folder that isn't a repository leads to browsing it
+  const plain = mkdtempSync(join(tmpdir(), "himyc-e2e-plain-"));
+  await input.fill(plain);
+  await page.getByRole("button", { name: /Tell the story/ }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("This folder isn't a git repository — browse to pick one");
+  await alert.getByRole("link", { name: /Browse from/ }).click();
+  await expect(page).toHaveURL(/\/new\?path=/);
+  await expect(page.getByRole("textbox", { name: "Folder" })).toHaveValue(plain);
 });

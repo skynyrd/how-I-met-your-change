@@ -1,9 +1,10 @@
 import { isModelAlias, type ModelOption } from "@himyc/schema";
-import { labelFor } from "./modelNames";
+import { byFamily, labelFor, optionLabel } from "./modelNames";
 
 /**
  * The <option>s of a model <select>: the default (named with its version),
- * then the aliases that follow new versions, then fixed versions.
+ * then the aliases that follow new versions, then fixed versions with their
+ * exact id; both groups in the same order (Opus, Sonnet, Haiku, Fable).
  */
 export function ModelOptions({
   models,
@@ -12,8 +13,8 @@ export function ModelOptions({
   models: ModelOption[];
   defaultModel: string;
 }) {
-  const latest = models.filter((m) => isModelAlias(m.id));
-  const pinned = models.filter((m) => !isModelAlias(m.id));
+  const latest = byFamily(models.filter((m) => isModelAlias(m.id)));
+  const pinned = byFamily(models.filter((m) => !isModelAlias(m.id)));
   return (
     <>
       <option value="">Default · {labelFor(defaultModel, models)}</option>
@@ -21,8 +22,7 @@ export function ModelOptions({
         <optgroup label="Follows new versions">
           {latest.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.label}
-              {m.note ? ` · ${m.note}` : ""}
+              {optionLabel(m, false)}
             </option>
           ))}
         </optgroup>
@@ -31,7 +31,7 @@ export function ModelOptions({
         <optgroup label="A fixed version">
           {pinned.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.label}
+              {optionLabel(m, true)}
             </option>
           ))}
         </optgroup>

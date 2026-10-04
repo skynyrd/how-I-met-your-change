@@ -150,8 +150,27 @@
 
 .search-input:focus {
   outline: none;
-  border-bottom: 2px solid var(--mark);
+  border-bottom: 2px solid var(--focus);
   margin-bottom: -1px;
+}
+
+/* the clear button of a search field, in the theme's ink (not the browser's blue) */
+.search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: var(--s-2);
+  cursor: pointer;
+  background:
+    linear-gradient(45deg, transparent 44%, var(--ink-2) 44%, var(--ink-2) 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, var(--ink-2) 44%, var(--ink-2) 56%, transparent 56%);
+}
+
+.search-input::-webkit-search-cancel-button:hover {
+  background:
+    linear-gradient(45deg, transparent 44%, var(--ink) 44%, var(--ink) 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, var(--ink) 44%, var(--ink) 56%, transparent 56%);
 }
 
 .live {
@@ -366,6 +385,17 @@
   color: var(--ink-3);
 }
 
+/* a dot to see, a comma to hear (CSS alternative text) */
+.sep::before {
+  content: " · ";
+}
+
+@supports (content: "x" / "y") {
+  .sep::before {
+    content: " · " / ", ";
+  }
+}
+
 .models {
   width: fit-content;
   max-width: 100%;
@@ -398,6 +428,26 @@
 .delete:hover {
   color: var(--diff-del-ink);
   text-decoration-color: currentColor;
+}
+
+/* a failed run: always in reach (nothing is deleted, so no confirmation) */
+.dismiss {
+  position: relative;
+  z-index: 1;
+  margin-left: auto;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 0.25em;
+}
+
+.dismiss:hover:not(:disabled) {
+  color: var(--ink);
+  text-decoration-thickness: 2px;
+}
+
+.dismiss:disabled {
+  cursor: progress;
 }
 
 @media (hover: hover) {

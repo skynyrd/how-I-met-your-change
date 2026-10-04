@@ -124,18 +124,30 @@ export class ClaudeCodeRunner implements ModelRunner {
         detail: "Claude Code is not installed (or `claude` is not on PATH).",
         fix: "Install Claude Code: https://code.claude.com/docs/en/setup",
       };
+    // `claude auth status --json` exits non-zero when nobody is logged in; its
+    // JSON says `loggedIn` and how. Anything it doesn't say stays unknown.
     const auth = await this.exec(["auth", "status", "--json"]).catch(() => null);
-    let method = "unknown";
+    let parsed: { loggedIn?: unknown; authMethod?: unknown } = {};
     try {
-      method = JSON.parse(auth?.stdout ?? "{}").authMethod ?? "unknown";
+      const v = JSON.parse(auth?.stdout || "{}") as unknown;
+      if (v && typeof v === "object") parsed = v as typeof parsed;
     } catch {}
+    const method = typeof parsed.authMethod === "string" ? parsed.authMethod : undefined;
     const v = version.stdout.trim();
-    if (method === "none")
+    // (no exit code: it was killed after taking too long, which says nothing about the login)
+    const failed = auth !== null && auth.code !== null && auth.code !== 0;
+    if (parsed.loggedIn === false || method === "none" || failed)
       return {
         available: true,
         authenticated: false,
         detail: `${v} — not logged in`,
         fix: "Run `claude auth login` and sign in with your Claude account.",
+      };
+    if (!auth || (parsed.loggedIn !== true && !method))
+      return {
+        available: true,
+        authenticated: "unknown",
+        detail: `${v} — login not confirmed`,
       };
     const billingNote =
       method === "claude.ai" || method === "oauth_token"
@@ -147,8 +159,8 @@ export class ClaudeCodeRunner implements ModelRunner {
             : undefined;
     return {
       available: true,
-      authenticated: method === "unknown" ? "unknown" : true,
-      detail: `${v} — logged in via ${method}`,
+      authenticated: true,
+      detail: method ? `${v} — logged in via ${method}` : `${v} — logged in`,
       ...(billingNote ? { billingNote } : {}),
     };
   }

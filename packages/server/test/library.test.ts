@@ -2,7 +2,14 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FakeRunner } from "@himyc/models";
-import { ChangeStory, DiffBundle, type JobEvent, type LibraryItem } from "@himyc/schema";
+import {
+  ChangeStory,
+  DiffBundle,
+  type JobEvent,
+  type LibraryItem,
+  type ModelChoice,
+  type SourceRef,
+} from "@himyc/schema";
 import { Store } from "@himyc/store";
 import { describe, expect, it } from "vitest";
 import { createApp, Engine, type JobRunner } from "../src";
@@ -29,12 +36,16 @@ function jobs(
     input: string;
     events?: JobEvent[];
     status?: "running" | "failed" | "done";
+    createdAt?: string;
+    source?: SourceRef;
+    headSha?: string;
+    models?: ModelChoice;
   }[],
 ) {
   const all = running.map((j) => ({
     status: "running" as const,
-    ...j,
     createdAt: "2026-10-04T10:00:00Z",
+    ...j,
     events: j.events ?? [],
   }));
   return {
@@ -140,6 +151,99 @@ describe("the library API (Epic 16)", () => {
       ["00000000000000a1", "complete", undefined],
     ]);
     expect(list[0]!.title).toBe("A story about bovi could not be told");
+  });
+
+  it("titles a change stopped for its size as a decision, not a fault", async () => {
+    const list = (await (
+      await app([
+        {
+          id: "job-1",
+          storyId: "00000000000000e1",
+          input: "/Users/me/bovi",
+          status: "failed",
+          events: [
+            { type: "error", error: { code: "CHANGE_TOO_LARGE", message: "This change has…" } },
+          ],
+        },
+      ]).request(req("/api/stories"))
+    ).json()) as LibraryItem[];
+    expect(list[0]).toMatchObject({ status: "failed", jobId: "job-1" });
+    expect(list[0]!.title).toBe("A big change in bovi waits for your OK");
+  });
+
+  it("gives runs the repository, the change and the models, and sorts failed ones by time", async () => {
+    const error: JobEvent = { type: "error", error: { code: "RUNNER", message: "x" } };
+    const list = (await (
+      await app([
+        {
+          id: "job-1",
+          storyId: "00000000000000d1",
+          input: "bovi@HEAD",
+          status: "failed",
+          events: [error],
+          // an older run that failed: it sorts among the stories by its time
+          createdAt: "2026-10-01T12:00:00Z",
+          source: { kind: "local-commit", repoPath: "/Users/me/code/bovi", rev: "HEAD" },
+          headSha: "85b44e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        },
+        {
+          id: "job-2",
+          storyId: "00000000000000d2",
+          input: "label of a browsed range",
+          source: {
+            kind: "local-range",
+            repoPath: "/Users/me/code/app",
+            base: "main",
+            head: "feature",
+            mergeBase: true,
+          },
+          models: { main: { model: "claude-sonnet-5-5", effort: "high" } },
+        },
+      ]).request(req("/api/stories"))
+    ).json()) as LibraryItem[];
+    expect(list.map((s) => [s.id, s.status])).toEqual([
+      ["00000000000000d2", "running"],
+      ["00000000000000a2", "complete"],
+      ["00000000000000d1", "failed"],
+      ["00000000000000a1", "complete"],
+    ]);
+    expect(list[0]).toMatchObject({
+      repo: { name: "app", full: "/Users/me/code/app", kind: "local" },
+      sourceKind: "branch",
+      sourceLabel: "branch feature",
+      models: [
+        { model: "claude-sonnet-5-5", label: "Sonnet 5.5", efforts: ["high"], stages: 0 },
+        { model: "haiku", label: "Haiku 4.5", stages: 0 },
+      ],
+    });
+    expect(list[2]).toMatchObject({
+      repo: { name: "bovi" },
+      sourceLabel: "commit 85b44e2",
+      models: [{ label: "Opus 5.5" }, { label: "Haiku 4.5" }],
+    });
+  });
+
+  it("lets a newer run of the same story speak for a failed or a waiting one", async () => {
+    const error: JobEvent = {
+      type: "error",
+      error: { code: "CHANGE_TOO_LARGE", message: "big" },
+    };
+    const list = (await (
+      await app([
+        {
+          id: "job-1",
+          storyId: "00000000000000e1",
+          input: "/x/big",
+          status: "failed",
+          events: [error],
+        },
+        { id: "job-2", storyId: "00000000000000e2", input: "/x/other", status: "running" },
+        { id: "job-3", storyId: "00000000000000e2", input: "/x/other", status: "running" },
+        // "Tell it anyway": the retry of job-1
+        { id: "job-4", storyId: "00000000000000e1", input: "/x/big", status: "running" },
+      ]).request(req("/api/stories"))
+    ).json()) as LibraryItem[];
+    expect(list.filter((s) => s.jobId).map((s) => s.jobId)).toEqual(["job-4", "job-3", "job-2"]);
   });
 
   it("deletes a story only with the launch token, and not while it is being told", async () => {

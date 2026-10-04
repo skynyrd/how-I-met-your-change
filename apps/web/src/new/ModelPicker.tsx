@@ -23,20 +23,25 @@ const GROUPS: { key: keyof ModelChoice; label: string; note: string; defaultMode
 /** Model and effort per group of stages, passed to Claude Code as `--model` / `--effort`. */
 export function ModelPicker({
   api,
+  models: given,
   value,
   onChange,
 }: {
   api: ApiDataSource;
+  /** The models on offer, when the page already has them (else they are asked for). */
+  models?: ModelOption[];
   value: ModelChoice;
   onChange: (c: ModelChoice) => void;
 }) {
-  const [models, setModels] = useState<ModelOption[]>([]);
+  const [fetched, setModels] = useState<ModelOption[]>([]);
   useEffect(() => {
+    if (given) return;
     api
       .models()
       .then(setModels)
       .catch(() => setModels([]));
-  }, [api]);
+  }, [api, given]);
+  const models = given ?? fetched;
   return (
     <fieldset className={styles.models}>
       <legend className={styles.stepTitle}>Models</legend>

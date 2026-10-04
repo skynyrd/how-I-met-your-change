@@ -9,7 +9,10 @@ const STATUS_TITLE: Partial<Record<StoryListItem["status"], string>> = {
   failed: "This story could not be told",
 };
 
-/** "a · b · c", with the dots kept out of the way of screen readers. */
+/**
+ * "a · b · c": the dot is drawn by CSS with a comma as its alternative text,
+ * so screen readers hear "a, b, c" instead of the parts run together.
+ */
 function Parts({
   parts,
   className,
@@ -24,11 +27,7 @@ function Parts({
     <p className={className} title={title}>
       {parts.map((p, i) => (
         <Fragment key={p}>
-          {i ? (
-            <span className={styles.sep} aria-hidden>
-              {" · "}
-            </span>
-          ) : null}
+          {i ? <span className={styles.sep} /> : null}
           <span>{p}</span>
         </Fragment>
       ))}
@@ -115,19 +114,17 @@ export function StoryCard({
       {item.note ? <p className={styles.note}>{item.note}</p> : null}
 
       <div className={styles.facts}>
+        <Parts parts={modelNames(item)} className={styles.models} title={modelsTitle(item)} />
         {live ? (
           <p>
             {item.needsConsent
               ? "Open it to review what would be sent."
               : item.status === "failed"
-                ? "Open it to see what went wrong."
+                ? "Open it to see why, and what you can do."
                 : "Open it to follow along."}
           </p>
         ) : (
-          <>
-            <Parts parts={modelNames(item)} className={styles.models} title={modelsTitle(item)} />
-            <Parts parts={countParts(item)} />
-          </>
+          <Parts parts={countParts(item)} />
         )}
         {confirming ? (
           <fieldset
@@ -182,9 +179,25 @@ export function StoryCard({
               >
                 Delete
               </button>
+            ) : onDelete && item.jobId && item.status === "failed" ? (
+              // a failed run saved no story: dismissing it deletes nothing
+              <button
+                type="button"
+                className={styles.dismiss}
+                aria-describedby={`${id}-title`}
+                onClick={remove}
+                disabled={busy}
+              >
+                {busy ? "Dismissing…" : "Dismiss"}
+              </button>
             ) : null}
           </div>
         )}
+        {error && !confirming ? (
+          <p className={styles.cardError} role="alert">
+            {error}
+          </p>
+        ) : null}
       </div>
     </li>
   );

@@ -1,9 +1,23 @@
-import { describeSource } from "@himyc/schema";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { BrowserRouter, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
+import { type ChangeStory, describeSource } from "@himyc/schema";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BrowserRouter,
+  Link,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router";
 import styles from "./App.module.css";
 import { StoryModel } from "./data/model";
-import { api, type DataSource, FixtureDataSource, type StoryPayload } from "./data/source";
+import {
+  ApiRequestError,
+  api,
+  type DataSource,
+  FixtureDataSource,
+  type StoryPayload,
+} from "./data/source";
 import { DiffPage } from "./diff/DiffPage";
 import { DoctorPage } from "./doctor/DoctorPage";
 import { HomePage } from "./home/HomePage";
@@ -18,6 +32,7 @@ const fixtures = new FixtureDataSource();
 export function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <Routes>
         <Route path="/" element={<HomePage sources={[api, fixtures]} api={api} />} />
         <Route path="/run/:jobId" element={<RunRoute />} />
@@ -36,11 +51,32 @@ export function App() {
         <Route path="/s/:id/diff" element={<StoryRoute source={api} prefix="/s" view="diff" />} />
         <Route
           path="*"
-          element={<Message title="Nothing here">This page doesn't exist.</Message>}
+          element={
+            <Message kicker="Not found" title="Nothing here">
+              This page doesn&rsquo;t exist.
+            </Message>
+          }
         />
       </Routes>
     </BrowserRouter>
   );
+}
+
+/**
+ * A new page starts at its top. Not when the new address has a hash (the story
+ * and Diff pages scroll to their anchors themselves), and not when only the
+ * hash or the query changed (the library's filters live in the query).
+ */
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  const last = useRef(pathname);
+  useEffect(() => {
+    if (last.current === pathname) return;
+    last.current = pathname;
+    if (hash) return;
+    window.scrollTo(0, 0);
+  }, [pathname, hash]);
+  return null;
 }
 
 function RunRoute() {
@@ -54,8 +90,27 @@ function RunRoute() {
   return (
     <>
       <TopBar />
-      <RunningStory api={api} jobId={jobId} {...(input ? { input } : {})} onDone={onDone} />
+      {/* a new run ("Try again") is a new page: nothing carries over */}
+      <RunningStory
+        key={jobId}
+        api={api}
+        jobId={jobId}
+        {...(input ? { input } : {})}
+        onDone={onDone}
+      />
     </>
+  );
+}
+
+/** "bovi@85b44e2": a commit named by a revision ("HEAD") shows the commit it resolved to. */
+function sourceLabel(story: ChangeStory): string {
+  const ref = story.source;
+  const head = story.meta.headSha;
+  return describeSource(
+    ref.kind === "local-commit" && !/^[0-9a-f]{7,40}$/i.test(ref.rev) && head
+      ? { ...ref, rev: head.length === 40 ? head : head.slice(0, 7) }
+      : ref,
+    { short: true },
   );
 }
 
@@ -71,7 +126,7 @@ function StoryRoute({
   const { id = "" } = useParams();
   const [payload, setPayload] = useState<StoryPayload | null>(null);
   const [pendingJob, setPendingJob] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [attempt, setAttempt] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-fetches after a running story finishes
   useEffect(() => {
@@ -86,8 +141,8 @@ function StoryRoute({
         if ("pendingJob" in p) setPendingJob(p.pendingJob);
         else setPayload(p);
       })
-      .catch((e: Error & { error?: { hint?: string } }) => {
-        if (alive) setError(e.error?.hint ? `${e.message} ${e.error.hint}` : e.message);
+      .catch((e: Error) => {
+        if (alive) setError(e);
       });
     return () => {
       alive = false;
@@ -103,7 +158,7 @@ function StoryRoute({
     if (model) document.title = `${model.story.meta.title} — How I Met Your Change`;
   }, [model]);
 
-  if (error) return <Message title="This story could not be opened">{error}</Message>;
+  if (error) return <StoryError error={error} />;
   if (pendingJob)
     return (
       <>
@@ -115,12 +170,14 @@ function StoryRoute({
     return (
       <>
         <TopBar />
-        <p className={styles.loading}>Opening the story…</p>
+        <div className="page-frame" data-width="narrow">
+          <p className={styles.loading}>Opening the story…</p>
+        </div>
       </>
     );
   return (
     <>
-      <TopBar source={describeSource(model.story.source, { short: true })} basePath={basePath} />
+      <TopBar source={sourceLabel(model.story)} basePath={basePath} />
       {view === "story" ? (
         <StoryStepper model={model} basePath={basePath} storyId={prefix === "/s" ? id : null} />
       ) : (
@@ -130,14 +187,67 @@ function StoryRoute({
   );
 }
 
-function Message({ title, children }: { title: string; children: ReactNode }) {
+/** Why a story could not be opened, and where to go instead. */
+function StoryError({ error }: { error: Error }) {
+  const status = error instanceof ApiRequestError ? error.status : 0;
+  const code = error instanceof ApiRequestError ? error.error.code : "";
+  if (code === "NO_TOKEN")
+    return (
+      <Message kicker="Reader link needed" title="Open stories through the link himyc prints.">
+        Run <code>pnpm himyc open</code> to get a fresh link to your library.
+      </Message>
+    );
+  if (status === 401)
+    return (
+      <Message
+        kicker="Reader link expired"
+        title="This page’s link is from an earlier launch of himyc."
+      >
+        Run <code>pnpm himyc open</code> for a fresh one.
+      </Message>
+    );
+  if (status === 404 || /^No fixture/.test(error.message))
+    return (
+      <Message kicker="Not found" title="No story here">
+        This story isn&rsquo;t in your library. It may have been deleted, or the link is mistyped.
+      </Message>
+    );
+  const hint = error instanceof ApiRequestError ? error.error.hint : undefined;
+  return (
+    <Message kicker="Could not open" title="This story could not be opened">
+      {hint ? `${error.message} ${hint}` : error.message}
+    </Message>
+  );
+}
+
+/** A page that only says something, in the shared page frame, with ways on. */
+function Message({
+  kicker,
+  title,
+  children,
+}: {
+  kicker: string;
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <>
       <TopBar />
-      <div className={styles.message}>
-        <h1>{title}</h1>
-        <p>{children}</p>
-      </div>
+      <main className="page-frame" data-width="narrow">
+        <p className="page-kicker">{kicker}</p>
+        <h1 className="page-title">{title}</h1>
+        <p className={styles.text}>{children}</p>
+        <p className={styles.actions}>
+          <Link to="/" className={styles.primary}>
+            ← Your stories
+          </Link>
+          {api.connected ? (
+            <Link to="/new" className={styles.secondary}>
+              Browse a repository
+            </Link>
+          ) : null}
+        </p>
+      </main>
     </>
   );
 }

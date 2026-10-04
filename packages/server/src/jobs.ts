@@ -1,6 +1,6 @@
 // One analysis job per story request: in memory, cancellable, replayable events (Epic 02).
 import { randomUUID } from "node:crypto";
-import type { PipelineEvent } from "@himyc/pipeline";
+import { DEFAULT_LIMITS, type PipelineEvent } from "@himyc/pipeline";
 import {
   type ApiError,
   type CreateStoryRequest,
@@ -9,8 +9,10 @@ import {
   type JobEvent,
   type JobInfo,
   type JobStatus,
+  type ModelChoice,
+  type SourceRef,
 } from "@himyc/schema";
-import type { Engine, GenerateOptions, PreparedChange } from "./engine";
+import { changeOf, type Engine, type GenerateOptions, type PreparedChange } from "./engine";
 
 export interface Job {
   readonly id: string;
@@ -18,6 +20,16 @@ export interface Job {
   readonly createdAt: string;
   status: JobStatus;
   storyId?: string;
+  /** The change: as asked for, then as resolved. */
+  source?: SourceRef;
+  /** "bovi@85b44e2" and its subject, once the change is read. */
+  change?: { label: string; subject?: string };
+  /** The commit the change ends at, once read. */
+  headSha?: string;
+  /** The model and effort choice the run was started with. */
+  models?: ModelChoice;
+  /** The browser's request (runs started by the CLI have none); a retry starts from it. */
+  readonly request?: CreateStoryRequest;
   readonly events: JobEvent[];
   readonly done: Promise<void>;
 }
@@ -28,10 +40,54 @@ interface JobState extends Job {
   consent?: (accepted: boolean) => void;
 }
 
+/** An error as the API sends it; `details` pass through when they are a plain object. */
 export function toApiError(e: unknown): ApiError {
-  if (isEngineError(e))
-    return { code: e.code, message: e.message, ...(e.hint ? { hint: e.hint } : {}) };
+  if (isEngineError(e)) {
+    const d = e.details;
+    const details =
+      d &&
+      typeof d === "object" &&
+      !Array.isArray(d) &&
+      Object.getPrototypeOf(d) === Object.prototype
+        ? { details: d as Record<string, unknown> }
+        : {};
+    return { code: e.code, message: e.message, ...(e.hint ? { hint: e.hint } : {}), ...details };
+  }
   return { code: "INTERNAL", message: "Something went wrong inside the engine." };
+}
+
+const count = (n: number) => n.toLocaleString("en");
+
+/**
+ * The browser's words for an error of a run it started (the pipeline's and the
+ * CLI's wording stays as it is): a change too big to tell names its size and
+ * what to do, and a stopped run says who stopped it.
+ */
+export function forBrowser(e: unknown, stopped: boolean): unknown {
+  if (isEngineError(e, "CHANGE_TOO_LARGE")) {
+    const d = (e.details ?? {}) as { lines?: number; units?: number };
+    const limit = DEFAULT_LIMITS.maxRelevantLines;
+    const lines = typeof d.lines === "number" ? d.lines : undefined;
+    const units = typeof d.units === "number" ? d.units : undefined;
+    return new EngineError(
+      "CHANGE_TOO_LARGE",
+      lines !== undefined
+        ? `This change has ${count(lines)} story-relevant lines${units !== undefined ? ` in ${count(units)} ${units === 1 ? "change" : "changes"}` : ""} — stories work best below ${count(limit)}.`
+        : `This change is larger than stories work best with (${count(limit)} lines).`,
+      {
+        hint: "Telling it anyway takes longer and uses more of your plan. A smaller range of commits makes a tighter story.",
+        details: {
+          ...(lines !== undefined ? { lines } : {}),
+          ...(units !== undefined ? { units } : {}),
+          limit,
+        },
+      },
+    );
+  }
+  // (a run stopped while it waited for consent keeps its "Not sent")
+  if (stopped && !(isEngineError(e, "CANCELLED") && e.details))
+    return new EngineError("CANCELLED", "Stopped by you.");
+  return e;
 }
 
 export class JobRunner {
@@ -39,35 +95,78 @@ export class JobRunner {
 
   constructor(private readonly engine: Engine) {}
 
-  /** A request from the UI: resolve, ask for consent if needed, then generate. */
-  start(req: CreateStoryRequest): Job {
-    return this.launch(req.input, async (job) => {
-      const prepared = await this.engine.prepare(req.source ?? req.input, (phase, detail) =>
-        this.emit(job, { type: "source", phase, ...(detail ? { detail } : {}) }),
-      );
-      const status = await this.engine.checkRunner();
-      this.identify(job, this.engine.storyId(prepared, req.models));
-      if (!this.engine.hasConsent(prepared)) {
-        if (!req.consent) {
-          job.status = "needs-consent";
-          this.emit(job, {
-            type: "consent",
-            preview: this.engine.preview(prepared, status, req.investigation !== false),
-          });
-          const accepted = await new Promise<boolean>((resolve) => {
-            job.consent = resolve;
-            job.abort.signal.addEventListener("abort", () => resolve(false), { once: true });
-          });
-          job.consent = undefined;
-          if (!accepted) throw new EngineError("CANCELLED", "Cancelled. Nothing was sent.");
-        }
-        this.engine.recordConsent(prepared);
+  /**
+   * A request from the browser: resolve, ask for consent if needed, then
+   * generate. `source` is the change `checkRequest` already resolved, if any.
+   */
+  start(req: CreateStoryRequest, source?: SourceRef): Job {
+    const fields = {
+      request: req,
+      ...(source || req.source ? { source: source ?? req.source } : {}),
+      ...(req.models ? { models: req.models } : {}),
+    };
+    return this.launch(req.input, fields, async (job) => {
+      try {
+        await this.run(job, req);
+      } catch (e) {
+        throw forBrowser(e, job.abort.signal.aborted);
       }
-      await this.generate(job, prepared, {
-        ...(req.models ? { models: req.models } : {}),
-        ...(req.investigation !== undefined ? { investigation: req.investigation } : {}),
-        ...(req.allowLarge ? { allowLarge: true } : {}),
-      });
+    });
+  }
+
+  /**
+   * Starts a browser-started run again from its request: consent is remembered
+   * per repository, and the stages already answered come from the cache.
+   * `undefined` for an unknown job, `null` for one the CLI started or one still running.
+   */
+  retry(id: string, opts: { allowLarge?: boolean } = {}): Job | null | undefined {
+    const job = this.jobs.get(id);
+    if (!job) return undefined;
+    if (!job.request || (job.status !== "done" && job.status !== "failed")) return null;
+    const { allowLarge: _, ...req } = job.request;
+    const allowLarge = opts.allowLarge ?? job.request.allowLarge;
+    return this.start({ ...req, ...(allowLarge ? { allowLarge: true } : {}) }, job.source);
+  }
+
+  /** Forgets a finished run (its card leaves the library). False while it runs. */
+  dismiss(id: string): boolean | undefined {
+    const job = this.jobs.get(id);
+    if (!job) return undefined;
+    if (job.status !== "done" && job.status !== "failed") return false;
+    this.jobs.delete(id);
+    return true;
+  }
+
+  private async run(job: JobState, req: CreateStoryRequest) {
+    const prepared = await this.engine.prepare(job.source ?? req.input, (phase, detail) =>
+      this.emit(job, { type: "source", phase, ...(detail ? { detail } : {}) }),
+    );
+    this.resolved(job, prepared);
+    const status = await this.engine.checkRunner();
+    this.identify(job, this.engine.storyId(prepared, req.models));
+    if (!this.engine.hasConsent(prepared)) {
+      if (!req.consent) {
+        job.status = "needs-consent";
+        this.emit(job, {
+          type: "consent",
+          preview: this.engine.preview(prepared, status, req.investigation !== false, req.models),
+        });
+        const accepted = await new Promise<boolean>((resolve) => {
+          job.consent = resolve;
+          job.abort.signal.addEventListener("abort", () => resolve(false), { once: true });
+        });
+        job.consent = undefined;
+        if (!accepted)
+          throw new EngineError("CANCELLED", "Not sent — nothing left this computer.", {
+            details: { declined: true },
+          });
+      }
+      this.engine.recordConsent(prepared);
+    }
+    await this.generate(job, prepared, {
+      ...(req.models ? { models: req.models } : {}),
+      ...(req.investigation !== undefined ? { investigation: req.investigation } : {}),
+      ...(req.allowLarge ? { allowLarge: true } : {}),
     });
   }
 
@@ -77,7 +176,9 @@ export class JobRunner {
     opts: Omit<GenerateOptions, "signal"> = {},
     input = prepared.repoKey,
   ): Job {
-    return this.launch(input, async (job) => {
+    const fields = { ...(opts.models ? { models: opts.models } : {}) };
+    return this.launch(input, fields, async (job) => {
+      this.resolved(job, prepared);
       this.identify(job, this.engine.storyId(prepared, opts.models));
       await this.generate(job, prepared, opts);
     });
@@ -93,9 +194,11 @@ export class JobRunner {
 
   /** The running (or consent-waiting) job that will produce this story. */
   forStory(storyId: string): Job | undefined {
-    return [...this.jobs.values()].find(
+    const live = [...this.jobs.values()].filter(
       (j) => j.storyId === storyId && j.status !== "done" && j.status !== "failed",
     );
+    // one actually telling it comes before one left waiting for consent
+    return live.findLast((j) => j.status !== "needs-consent") ?? live.at(-1);
   }
 
   consent(id: string, accepted: boolean): boolean {
@@ -125,13 +228,18 @@ export class JobRunner {
     return () => job.listeners.delete(fn);
   }
 
-  private launch(input: string, body: (job: JobState) => Promise<void>): Job {
+  private launch(
+    input: string,
+    fields: Pick<Job, "request" | "source" | "models">,
+    body: (job: JobState) => Promise<void>,
+  ): Job {
     let finish!: () => void;
     const job: JobState = {
       id: randomUUID(),
       input,
       createdAt: new Date().toISOString(),
       status: "preparing",
+      ...fields,
       events: [],
       listeners: new Set(),
       abort: new AbortController(),
@@ -149,6 +257,12 @@ export class JobRunner {
         .finally(finish),
     );
     return job;
+  }
+
+  private resolved(job: JobState, prepared: PreparedChange) {
+    job.source = prepared.raw.source;
+    job.change = changeOf(prepared);
+    if (prepared.raw.meta.headSha) job.headSha = prepared.raw.meta.headSha;
   }
 
   private identify(job: JobState, storyId: string) {
@@ -189,6 +303,8 @@ function info(j: Job): JobInfo {
     status: j.status,
     createdAt: j.createdAt,
     ...(j.storyId ? { storyId: j.storyId } : {}),
+    ...(j.source ? { source: j.source } : {}),
+    ...(j.models ? { models: j.models } : {}),
   };
 }
 

@@ -1,22 +1,30 @@
+/* "New story" sits in the shared page frame (base.css .page-frame, narrow). */
 .page {
-  max-width: 56rem;
-  margin: 0 auto;
-  padding: var(--s-8) var(--s-6) var(--s-9);
+  min-width: 0;
 }
 
-.kicker {
+/* room for the slim bar while it shows */
+.page[data-bar] {
+  padding-bottom: calc(var(--s-9) + 3.5rem);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-4);
+}
+
+.back {
   font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--mark-ink);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 0.25em;
 }
 
-.title {
-  margin-top: var(--s-3);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  line-height: var(--leading-tight);
+.back:hover {
+  color: var(--ink);
 }
 
 .step {
@@ -61,11 +69,19 @@
   color: var(--ink-2);
 }
 
-.small {
+.label {
   font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* plain words for an empty list: --ink-2 sans, no kicker */
+.empty {
+  margin-top: var(--s-3);
+  max-width: var(--measure);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.6;
   color: var(--ink-2);
 }
 
@@ -77,9 +93,40 @@
   margin: var(--s-2) 0 0;
   padding: 0;
   list-style: none;
+}
+
+/* a recent repository: its name in bold, its path dim, left-aligned */
+.recent-repo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-3);
+  width: 100%;
+  padding: var(--s-1) 0;
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.recent-repo strong {
+  font-weight: 600;
+}
+
+.recent-path {
+  min-width: 0;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
-  line-height: 2;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  font-variant-ligatures: none;
+}
+
+.recent-repo:hover strong {
+  color: var(--mark-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--mark);
+  text-underline-offset: 0.25em;
 }
 
 .path-form {
@@ -105,7 +152,7 @@
 
 .input:focus {
   outline: none;
-  border-bottom: 2px solid var(--mark);
+  border-bottom: 2px solid var(--focus);
   margin-bottom: -1px;
 }
 
@@ -144,6 +191,7 @@
   font-size: 0.8rem;
   text-align: left;
   color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 
 .dirs li[data-repo] .dir {
@@ -164,7 +212,8 @@
 
 .tabs {
   display: flex;
-  gap: var(--s-5);
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
   margin-top: var(--s-4);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
@@ -202,6 +251,13 @@
   max-width: 100%;
 }
 
+.inline select option,
+.select select option,
+.select select optgroup {
+  background: var(--paper);
+  color: var(--ink);
+}
+
 .commits {
   margin: var(--s-3) 0 var(--s-3);
   padding: 0;
@@ -210,17 +266,35 @@
 }
 
 .commits li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
   border-bottom: var(--rule-w) solid var(--rule);
 }
 
 .commit {
+  flex: 1 1 auto;
+  min-width: 0;
   display: grid;
   grid-template-columns: 6.5rem minmax(0, 1fr);
   gap: 0 var(--s-4);
-  width: 100%;
   padding: var(--s-2) 0 var(--s-2) var(--s-2);
   text-align: left;
   border-left: 2px solid transparent;
+}
+
+.sha {
+  grid-row: span 2;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.subject {
+  font-size: 1.02rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .commit:hover .subject {
@@ -237,18 +311,43 @@
   opacity: 0.6;
 }
 
-.sha {
-  grid-row: span 2;
-  font-size: 0.78rem;
-  color: var(--ink-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* a commit that already has a story */
+.told {
+  flex: none;
+  padding-right: var(--s-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--mark-ink);
+  text-decoration-color: var(--mark);
+  text-underline-offset: 0.25em;
+  white-space: nowrap;
 }
 
-.subject {
-  font-size: 1.02rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+/* phones: the SHA above the subject, so subjects get the full width */
+@media (max-width: 720px) {
+  .commits li {
+    flex-wrap: wrap;
+    gap: 0 var(--s-3);
+  }
+  .commit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sha {
+    grid-row: auto;
+  }
+  .told {
+    padding: 0 0 var(--s-2) calc(var(--s-2) + 2px);
+  }
+}
+
+.check {
+  display: flex;
+  gap: var(--s-2);
+  align-items: baseline;
+  margin-top: var(--s-4);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
 }
 
 .range-form {
@@ -268,14 +367,22 @@
   align-items: baseline;
 }
 
-.check {
-  display: flex;
-  gap: var(--s-2);
-  align-items: baseline;
-  margin-top: var(--s-4);
+.range-form .check {
+  margin-top: 0;
+}
+
+.reason {
+  flex-basis: 100%;
+  min-height: 1.4em;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.go .reason {
+  display: block;
+  margin-top: var(--s-2);
 }
 
 .models {
@@ -287,7 +394,7 @@
 
 .model-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14rem 9rem;
+  grid-template-columns: minmax(0, 1fr) 16rem 9rem;
   gap: var(--s-3) var(--s-5);
   align-items: baseline;
   padding: var(--s-3) 0;
@@ -347,19 +454,20 @@
 
 .link {
   color: var(--ink-2);
-  text-decoration-color: var(--rule);
+  text-decoration-color: var(--ink-3);
   font-size: var(--text-sm);
 }
 
 .link:hover,
-.primary:hover {
+.primary:hover:not(:disabled) {
   text-decoration-thickness: 2px;
   color: var(--mark-ink);
 }
 
 .primary:disabled {
   color: var(--ink-3);
-  cursor: progress;
+  text-decoration-color: var(--rule);
+  cursor: not-allowed;
 }
 
 .error {
@@ -367,4 +475,82 @@
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--diff-del-ink);
+  overflow-wrap: anywhere;
+}
+
+/* ── the slim bar: the pick and the button, while step 3 is out of view ──
+   A rule above, the paper below: no shadow, no card. */
+.bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 9;
+  background: var(--paper);
+  border-top: var(--rule-w) solid var(--rule);
+}
+
+.bar-inner {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2) var(--s-6);
+  max-width: calc(var(--page-narrow) + 2 * var(--s-6));
+  padding: var(--s-3) var(--s-6);
+}
+
+.bar-what {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-4);
+}
+
+/* the pick gives way first: the models (or why it can't be told) stay readable */
+.bar-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+
+.bar-models {
+  flex: 0 0 auto;
+  max-width: 60%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.bar-actions {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-5);
+}
+
+@media (max-width: 700px) {
+  .bar-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s-1);
+    padding: var(--s-2) var(--s-4) var(--s-3);
+  }
+  /* phones: the pick on one line, the models on the next, then the buttons */
+  .bar-what {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .bar-models {
+    max-width: none;
+  }
+  .bar-actions {
+    justify-content: space-between;
+  }
 }

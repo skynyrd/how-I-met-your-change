@@ -29,8 +29,7 @@ test("models are named with their version: picker, progress, doctor", async ({ p
   const repo = makeRepo();
   await page.goto(`/new#token=${ENGINE_TOKEN}`);
   await page.getByRole("textbox", { name: "Folder" }).fill(repo);
-  await page.getByRole("button", { name: "Open" }).click();
-  await page.getByRole("button", { name: "Use it" }).click();
+  await page.getByRole("button", { name: "Open" }).click(); // a repository opens at its history
   await page
     .getByRole("list", { name: "Commits" })
     .getByRole("button", { name: /Read two values/ })
@@ -40,12 +39,34 @@ test("models are named with their version: picker, progress, doctor", async ({ p
   const main = page.getByLabel("Analysis and writing: model");
   await expect(main.locator("option").first()).toHaveText("Default · Opus 5.5");
   await expect(main.locator('option[value="opus"]')).toHaveText("Opus 5.5 · always the latest");
-  await expect(main.locator('option[value="claude-sonnet-5-5"]')).toHaveText("Sonnet 5.5");
+  // a pinned version shows its exact id, so it never looks like an alias
+  await expect(main.locator('option[value="claude-sonnet-5-5"]')).toHaveText(
+    "Sonnet 5.5 — claude-sonnet-5-5",
+  );
+  // both groups in one order: Opus, Sonnet, Haiku, Fable
+  expect(await main.locator("optgroup").nth(0).locator("option").allTextContents()).toEqual([
+    "Opus 5.5 · always the latest",
+    "Sonnet 5.5 · always the latest",
+    "Haiku 4.5 · always the latest",
+    "Fable 5.1 · always the latest",
+  ]);
+  expect(
+    await main
+      .locator("optgroup")
+      .nth(1)
+      .locator("option")
+      .evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value)),
+  ).toEqual([
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-4-5-20251001",
+    "claude-fable-5-1",
+  ]);
   await expect(page.getByLabel("Sorting the changes: model").locator("option").first()).toHaveText(
     "Default · Haiku 4.5",
   );
 
-  await page.getByRole("button", { name: "Tell the story →" }).click();
+  await page.getByRole("button", { name: "Tell the story →" }).first().click();
   await page
     .getByRole("region", { name: "Before anything is sent" })
     .getByRole("button", { name: "Send and tell the story" })

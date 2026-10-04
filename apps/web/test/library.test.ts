@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ChangeStory, DiffBundle, type LibraryItem, libraryItem } from "@himyc/schema";
 import { describe, expect, it } from "vitest";
 import { StoryModel } from "../src/data/model";
+import { ApiRequestError, errorText, STALE_LINK } from "../src/data/source";
 import {
   countParts,
   dateText,
@@ -12,6 +13,7 @@ import {
   plainTitle,
   reposOf,
 } from "../src/home/library";
+import { defaultRange, modelsLine, rel, toldCommits } from "../src/new/browse";
 import { buildSteps } from "../src/story/walkthrough";
 
 const item = (id: string, repo: string, title: string, extra: Partial<LibraryItem> = {}) =>
@@ -95,5 +97,105 @@ describe("library cards and filters", () => {
         buildSteps(new StoryModel(story, bundle)).length,
       );
     }
+  });
+
+  it("titles a running card's models without calls", () => {
+    expect(
+      modelsTitle(
+        item("1", "bovi", "x", { models: [{ model: "opus", label: "Opus 5.5", stages: 0 }] }),
+      ),
+    ).toBe("Opus 5.5 (opus)");
+  });
+});
+
+describe("browsing a repository for a new story", () => {
+  it("says how long ago, in words that agree with their number", () => {
+    const now = Date.parse("2026-10-04T12:00:00Z");
+    const ago = (s: number) => new Date(now - s * 1000).toISOString();
+    expect(rel(ago(30), now)).toBe("1 minute ago");
+    expect(rel(ago(5 * 60), now)).toBe("5 minutes ago");
+    expect(rel(ago(3600), now)).toBe("1 hour ago");
+    expect(rel(ago(3 * 3600), now)).toBe("3 hours ago");
+    expect(rel(ago(86400), now)).toBe("1 day ago");
+    expect(rel(ago(4 * 86400), now)).toBe("4 days ago");
+    expect(rel("2026-08-01T00:00:00Z", now)).toBe("1 Aug 2026");
+  });
+
+  it("offers the branch since it left the default branch, else the last commit", () => {
+    expect(defaultRange({ branch: "proto-v2", defaultBranch: "main" })).toEqual({
+      base: "main",
+      head: "proto-v2",
+      mergeBase: true,
+    });
+    for (const r of [
+      { branch: "main", defaultBranch: "main" },
+      { branch: null, defaultBranch: "main" },
+      { branch: "work", defaultBranch: null },
+    ])
+      expect(defaultRange(r)).toEqual({ base: "HEAD~1", head: "HEAD", mergeBase: false });
+  });
+
+  it("finds the stories already told about a repository's commits", () => {
+    const local = (id: string, label: string, extra: Partial<LibraryItem> = {}) =>
+      item(id, "bovi", "x", {
+        sourceKind: "commit",
+        sourceLabel: label,
+        repo: { name: "bovi", full: "/Users/me/bovi", kind: "local" },
+        ...extra,
+      });
+    const told = toldCommits(
+      [
+        local("new", "commit 85b44e2"),
+        local("old", "commit 85b44e2"), // older: the newest story wins
+        local("pr", "commit 1234567 · PR #12"),
+        local("run", "commit 7654321", { jobId: "j", status: "running" }),
+        local("bad", "commit 0000000", { status: "failed" }),
+        local("elsewhere", "commit abcdef0", {
+          repo: { name: "bovi", full: "/Users/me/other/bovi", kind: "local" },
+        }),
+        local("range", "main...feature", { sourceKind: "range" }),
+      ],
+      "/Users/me/bovi/",
+    );
+    expect([...told].map(([sha, i]) => [sha, i.id])).toEqual([
+      ["85b44e2", "new"],
+      ["1234567", "pr"],
+    ]);
+  });
+
+  it("names the models a story would be told with", () => {
+    const models = [
+      { id: "opus", label: "Opus 5.5", note: "always the latest" },
+      { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+    ];
+    expect(modelsLine({}, models)).toBe("Opus 5.5 · Haiku");
+    expect(
+      modelsLine({ main: { model: "claude-sonnet-5-5", effort: "high" }, light: {} }, models),
+    ).toBe("Sonnet 5.5 high · Haiku");
+  });
+});
+
+describe("errorText", () => {
+  it("says how to get a fresh link instead of the engine's token message", () => {
+    const stale = new ApiRequestError(401, {
+      code: "FORBIDDEN",
+      message: "Missing or wrong access token",
+    });
+    expect(errorText(stale)).toBe(STALE_LINK);
+    expect(STALE_LINK).toContain("pnpm himyc open");
+  });
+
+  it("keeps every other message as it is", () => {
+    const noToken = new ApiRequestError(401, {
+      code: "NO_TOKEN",
+      message: "Open stories through the link himyc prints.",
+    });
+    expect(errorText(noToken)).toBe("Open stories through the link himyc prints.");
+    const missing = new ApiRequestError(400, {
+      code: "SOURCE_NOT_FOUND",
+      message: "No folder at /x",
+    });
+    expect(errorText(missing)).toBe("No folder at /x");
+    expect(errorText(new Error("Failed to fetch"))).toBe("Failed to fetch");
   });
 });

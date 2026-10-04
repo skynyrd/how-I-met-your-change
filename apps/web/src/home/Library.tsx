@@ -50,7 +50,8 @@ export function Library({
   const remove = onDelete
     ? async (item: StoryListItem) => {
         await onDelete(item);
-        setSaid(`Deleted “${plainTitle(item.title)}”.`);
+        // a failed run saved no story: it is dismissed, nothing is deleted
+        setSaid(`${item.jobId ? "Dismissed" : "Deleted"} “${plainTitle(item.title)}”.`);
         heading.current?.focus();
       }
     : undefined;
@@ -143,7 +144,11 @@ export function Library({
           <button
             type="button"
             className={styles.inlineButton}
-            onClick={() => setParams(new URLSearchParams(), { replace: true })}
+            onClick={() => {
+              setParams(new URLSearchParams(), { replace: true, preventScrollReset: true });
+              // the button goes away with the empty state: keep focus on the list's heading
+              heading.current?.focus();
+            }}
           >
             Show all stories
           </button>
