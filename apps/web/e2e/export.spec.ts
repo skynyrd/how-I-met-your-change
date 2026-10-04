@@ -276,10 +276,9 @@ test("an offline page carries its theme's fonts, and only those (Nord: one file 
   const { page: off, errors } = await openOffline(context, file, "#c-C3");
   await expect(off.getByRole("figure", { name: "src/payments/service.ts" })).toBeVisible();
   await expect(off.locator("html")).toHaveAttribute("data-theme", "nord");
-  // Nord has fonts of its own: the menu offers it alone
-  await off.getByRole("button", { name: /^Theme · / }).click();
-  await expect(off.getByRole("menuitemradio")).toHaveCount(1);
-  await off.keyboard.press("Escape");
+  // Nord has fonts of its own: it is the only theme on offer, a label rather than a menu
+  await expect(off.getByRole("button", { name: /^Theme · / })).toHaveCount(0);
+  await expect(off.getByText("Theme · Nord", { exact: true })).toBeVisible();
   // the body text is set in the embedded face, loaded from the file itself
   await expect
     .poll(() =>

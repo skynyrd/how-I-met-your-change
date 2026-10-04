@@ -129,6 +129,14 @@ export function ThemeMenu() {
     }
   };
 
+  // one theme on offer (an offline page whose fonts only one theme shares): nothing to choose
+  if (entries.length === 1)
+    return (
+      <div className={styles.wrap}>
+        <span className={`${styles.button} ${styles.fixed}`}>Theme · {current.name}</span>
+      </div>
+    );
+
   return (
     <div className={styles.wrap} ref={root}>
       <button

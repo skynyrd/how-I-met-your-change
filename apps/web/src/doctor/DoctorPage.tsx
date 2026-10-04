@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ApiDataSource } from "../data/source";
 import { callModel } from "../new/modelNames";
 import { TopBar } from "../shell/TopBar";
+import { usePageTitle } from "../ui/hooks";
 import styles from "./DoctorPage.module.css";
 
 const secs = (ms?: number) =>
@@ -11,23 +12,38 @@ const secs = (ms?: number) =>
 /** Recent calls shown before "Show all". */
 const FIRST_CALLS = 12;
 
-/** "present_C2" (the log file's stage) → "Writing step C2". */
+/** "present_C2" (the log file's stage) → "Writing a step", with the step's ID as its title. */
 const STAGE_NAMES: Record<string, string> = {
   triage: "Sorting the changes",
   classify: "Sorting the changes",
   investigate: "Looking around the repository",
   structure: "Finding the concepts",
   narrative: "Problem and solution",
-  present: "Writing step",
+  present: "Writing a step",
   synthesis: "Putting it together",
   question: "Answering a question",
 };
-function stageName(stage: string): string {
+function stageName(stage: string): { name: string; title?: string } {
   const [head = stage, rest] = stage.split(/_(.+)/);
   const name = STAGE_NAMES[head];
-  if (!name) return stage;
-  return head === "present" && rest ? `${name} ${rest}` : name;
+  if (!name) return { name: stage };
+  return head === "present" && rest ? { name, title: `Concept ${rest}` } : { name };
 }
+
+/** When a call started, relative to now: "just now", "12 min ago", "3 h ago", "Oct 2". */
+function ago(iso: string, now: number): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "—";
+  const min = Math.round(Math.max(0, now - t) / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  if (min < 24 * 60) return `${Math.round(min / 60)} h ago`;
+  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+const fullTime = (iso: string) => {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? undefined : new Date(t).toLocaleString();
+};
 
 /** A call ended because its run was stopped ("Stop", "Cancel"): nothing went wrong. */
 const stoppedByYou = (c: DoctorReport["recentCalls"][number]) =>
@@ -51,9 +67,8 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
   useEffect(() => {
     if (api.connected) check();
   }, [api, check]);
-  useEffect(() => {
-    document.title = "Doctor — How I Met Your Change";
-  }, []);
+  usePageTitle("Doctor");
+  const now = Date.now();
 
   const calls = report
     ? allCalls
@@ -127,6 +142,7 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
                     <thead>
                       <tr>
                         <th scope="col">Step</th>
+                        <th scope="col">When</th>
                         <th scope="col">Model</th>
                         <th scope="col">Started after</th>
                         <th scope="col">Took</th>
@@ -136,7 +152,11 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
                     <tbody>
                       {calls.map((c) => (
                         <tr key={c.file} data-outcome={stoppedByYou(c) ? "stopped" : c.outcome}>
-                          <td>{stageName(c.stage)}</td>
+                          <td title={stageName(c.stage).title}>{stageName(c.stage).name}</td>
+                          {/* "12 min ago" stays on one line */}
+                          <td title={fullTime(c.startedAt)}>
+                            {ago(c.startedAt, now).replace(/ /g, "\u00a0")}
+                          </td>
                           {/* "Sonnet 5.5" never splits across lines in a narrow table */}
                           <td>{callModel(c).replace(/^(\S+) (\d)/, "$1 $2")}</td>
                           <td>

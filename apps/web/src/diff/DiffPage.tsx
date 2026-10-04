@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { StoryModel } from "../data/model";
-import { ColumnProbe, DiffFile, WRAP_HINT_COLS } from "./DiffFile";
+import { ColumnProbe, DiffFile, StepNumerals, WRAP_HINT_COLS } from "./DiffFile";
 import styles from "./DiffPage.module.css";
 import { land } from "./land";
 import { useNarrow, useWrapLines } from "./wrap";
@@ -178,12 +178,12 @@ export function DiffPage({ model, basePath }: { model: StoryModel; basePath: str
                           {f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : ""}
                         </span>
                       </a>
-                      <span className={styles.fnums}>
-                        {r.conceptIds
-                          .map((c) => model.chapterOfConcept(c)?.numeral)
-                          .filter(Boolean)
-                          .join(" ")}
-                      </span>
+                      <StepNumerals
+                        model={model}
+                        conceptIds={r.conceptIds}
+                        sep=" "
+                        className={styles.fnums}
+                      />
                     </li>
                   );
                 })}
@@ -209,7 +209,7 @@ export function DiffPage({ model, basePath }: { model: StoryModel; basePath: str
           </span>
           <button
             type="button"
-            className={styles.wrap}
+            className={`control ${styles.wrap}`}
             aria-pressed={wrap}
             onClick={() => setWrap(!wrap)}
             title={wrap ? "Long lines wrap under their indent" : "Long lines scroll sideways"}

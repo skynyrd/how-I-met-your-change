@@ -2,6 +2,7 @@ import { type ApiError, type EgressPreview, type JobEvent, modelLabel } from "@h
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { type ApiDataSource, ApiRequestError, errorText, type JobDetail } from "../data/source";
+import { usePageTitle } from "../ui/hooks";
 import styles from "./RunningStory.module.css";
 
 /** Stages as sentences (Epic 15 "waiting is part of the story"); same copy as the CLI. */
@@ -315,6 +316,30 @@ export function RunningStory({
     (st) => st.state === "current" && st.activity === "silent",
   );
   const ending = s.error ? endingOf(s.error) : null;
+  const change = job?.change ?? s.consent?.change;
+  // the tab says what this run is doing, and to which change
+  const named = s.headline
+    ? stripTicks(s.headline)
+    : (change?.subject ?? change?.label ?? input ?? job?.input ?? "a change");
+  usePageTitle(
+    lost === "gone"
+      ? "An earlier run"
+      : lost === "stale"
+        ? "Reader link expired"
+        : `${
+            s.consent
+              ? "Before sending"
+              : ending === "too-large"
+                ? "Waiting for your OK"
+                : ending === "declined"
+                  ? "Not sent"
+                  : ending === "stopped"
+                    ? "Stopped"
+                    : ending
+                      ? "Could not be told"
+                      : "Telling"
+          }: ${named}`,
+  );
 
   if (lost)
     return (
@@ -353,7 +378,6 @@ export function RunningStory({
           : ending
             ? "Could not be told"
             : "Telling the story of";
-  const change = job?.change ?? s.consent?.change;
 
   return (
     <main className={`page-frame ${styles.page}`} data-width="narrow" aria-busy={running}>
@@ -466,9 +490,9 @@ export function RunningStory({
                   ) : st.detail && st.state !== "pending" ? (
                     <p className={styles.detail}>{st.detail}</p>
                   ) : null}
-                  {st.state === "current" && st.reads.length ? (
+                  {st.state === "current" && earlierReads(st).length ? (
                     <ul className={styles.reads}>
-                      {st.reads.slice(-5).map((r, i) => (
+                      {earlierReads(st).map((r, i) => (
                         <li key={i}>{r}</li>
                       ))}
                     </ul>
@@ -772,3 +796,7 @@ function Consent({
 
 const plural = (n: number, w: string) => `${n.toLocaleString("en")} ${w}${n === 1 ? "" : "s"}`;
 const stripTicks = (s: string) => s.replace(/`/g, "");
+
+/** The last few reads, without the latest when it is the live summary (it is shown once). */
+const earlierReads = (st: { reads: string[]; summary?: string | undefined }) =>
+  (st.reads.at(-1) === st.summary ? st.reads.slice(0, -1) : st.reads).slice(-5);

@@ -152,17 +152,9 @@
 }
 
 /* a plain toggle, like the filters: underlined in the accent when on */
+/* Wrap lines: a toggle, styled by base.css .control */
 .wrap {
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--ink-3);
-  border-bottom: 1px solid transparent;
-}
-
-.wrap[aria-pressed="true"] {
-  color: var(--ink);
-  border-bottom-color: var(--mark);
+  flex: none;
 }
 
 .add {

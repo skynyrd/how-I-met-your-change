@@ -112,12 +112,13 @@ export function DiffFile({
           <span className={styles.add}>+{file.additions}</span>
           <span className={styles.del}>−{file.deletions}</span>
           <span className={styles.role}>
-            {role.tier === "other"
-              ? `other · ${group?.category ?? "change"}`
-              : role.conceptIds
-                  .map((c) => model.chapterOfConcept(c)?.numeral)
-                  .filter(Boolean)
-                  .join(" · ") || role.tier}
+            {role.tier === "other" ? (
+              `other · ${group?.category ?? "change"}`
+            ) : role.conceptIds.some((c) => model.chapterOfConcept(c)) ? (
+              <StepNumerals model={model} conceptIds={role.conceptIds} sep=" · " />
+            ) : (
+              role.tier
+            )}
           </span>
         </span>
       </header>
@@ -334,6 +335,42 @@ const HunkView = memo(function HunkView({
     </>
   );
 });
+
+/**
+ * The story steps a file belongs to, as their numerals ("03"): each says
+ * which step it is when hovered, and to a screen reader.
+ */
+export function StepNumerals({
+  model,
+  conceptIds,
+  sep,
+  className,
+}: {
+  model: StoryModel;
+  conceptIds: readonly string[];
+  sep: string;
+  className?: string;
+}) {
+  const chapters = conceptIds.flatMap((c) => {
+    const ch = model.chapterOfConcept(c);
+    return ch ? [ch] : [];
+  });
+  if (!chapters.length) return null;
+  return (
+    <span
+      className={className}
+      title={chapters.map((ch) => `Step ${ch.numeral} · ${ch.title}`).join("\n")}
+    >
+      {chapters.map((ch, i) => (
+        <Fragment key={ch.numeral}>
+          {i ? sep : null}
+          <span className="visually-hidden">Step </span>
+          {ch.numeral}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
 
 /** Wrapped lines longer than this offer break points (`<wbr>`), at most. */
 export const WRAP_HINT_COLS = 60;

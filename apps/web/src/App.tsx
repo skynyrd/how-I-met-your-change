@@ -26,6 +26,7 @@ import { RunningStory } from "./run/RunningStory";
 import { TopBar } from "./shell/TopBar";
 import { SpecimenPage } from "./specimen/SpecimenPage";
 import { StoryStepper } from "./story/StoryStepper";
+import { usePageTitle } from "./ui/hooks";
 
 const fixtures = new FixtureDataSource();
 
@@ -230,6 +231,7 @@ function Message({
   title: string;
   children: ReactNode;
 }) {
+  usePageTitle(kicker);
   return (
     <>
       <TopBar />

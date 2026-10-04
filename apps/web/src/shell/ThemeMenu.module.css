@@ -16,6 +16,13 @@
   color: var(--ink);
 }
 
+/* the only theme on offer: a label, not a control */
+.fixed,
+.fixed:hover {
+  display: inline-block;
+  color: var(--ink-3);
+}
+
 /* small phones: a long name ("Catppuccin Mocha") ends in … rather than pushing the bar
    wider than the window; the whole name stays in the button's text */
 @media (max-width: 480px) {

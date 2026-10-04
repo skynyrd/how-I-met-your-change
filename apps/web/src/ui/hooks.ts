@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { THEMES, themeFamilies } from "../design/themes";
 
+const APP_NAME = "How I Met Your Change";
+
+/** The tab's title: "<what this page is> — How I Met Your Change", or the name alone. */
+export function usePageTitle(title: string | null | undefined) {
+  useEffect(() => {
+    document.title = title ? `${title} — ${APP_NAME}` : APP_NAME;
+  }, [title]);
+}
+
 export function useMedia(query: string): boolean {
   const [match, setMatch] = useState(() => globalThis.matchMedia?.(query).matches ?? false);
   useEffect(() => {
