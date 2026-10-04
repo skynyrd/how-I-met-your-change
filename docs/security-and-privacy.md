@@ -1,0 +1,78 @@
+# Security and privacy
+
+## What leaves your machine
+
+Only the model calls, made by your own Claude Code, send anything — to
+Anthropic, under your Claude account and its privacy settings. They contain:
+
+- the diff of the units that matter (never lockfiles, generated or vendored
+  files, minified files or binaries),
+- the change's title, description, commit messages and linked issues,
+- a README excerpt,
+- files the model chooses to read during investigation or when answering a
+  question (read-only, budgeted, and listed afterwards).
+
+Before the first call for a repository you see an **egress preview** of
+exactly this and must accept it (`--yes` accepts in scripts). Questions use
+the same acceptance; a story whose repository was never accepted can't be
+asked about.
+
+GitHub is contacted only for GitHub sources (API metadata and a git fetch).
+Fonts and the reader are served locally; nothing is loaded from the internet
+in the browser.
+
+## Credentials
+
+- Claude: never read, stored or forwarded. The engine runs `claude`, which uses
+  its own login.
+- GitHub: read from `GITHUB_TOKEN`/`GH_TOKEN` or `gh auth token` at the moment
+  it's needed, passed per git command as a header, never written to git config
+  or remotes, and redacted from errors and logs. It is not passed to `claude`.
+
+## The local server
+
+`himyc` serves the reader and its API on **127.0.0.1 only**, on a random port.
+
+- **Per-launch token.** Every `/api` request needs a bearer token generated at
+  launch. The browser receives it in the URL fragment of the link `himyc`
+  opens (fragments are never sent to a server), keeps it in this tab's session
+  storage so reloads work, and removes it from the address bar. Live progress
+  and answers are read with `fetch` so the token travels in a header, never in
+  a URL.
+- **DNS rebinding.** The `Host` header must be `127.0.0.1:<port>` or
+  `localhost:<port>`.
+- **Cross-site requests.** A browser `Origin` must be the reader's own;
+  `Sec-Fetch-Site: cross-site` is refused. There are no CORS allowances.
+- **Headers.** A strict Content-Security-Policy (scripts from the reader only,
+  no inline scripts, no framing, no remote connections), `nosniff`,
+  `no-referrer`.
+- **Input checks.** Story IDs are validated before touching the file system;
+  revisions that look like git options (`--output=…`) are refused; request
+  bodies are schema-validated.
+- **Rendering.** Model output is never inserted as HTML: story text is parsed
+  into a small rich-text AST and answers into a safe Markdown subset, both
+  rendered as React elements.
+
+## Running git and Claude Code
+
+- git runs with repository hooks disabled and without checking anything out
+  into your working tree; the local source is read-only.
+- Claude Code runs in an empty temporary directory, with no built-in tools, a
+  replaced system prompt, an environment allowlist, and a startup check that
+  kills the call if anything unexpected was loaded. See
+  [How Claude is run](claude-code.md).
+
+## What is stored
+
+In your data directory (private permissions):
+
+| Path | Contents |
+|---|---|
+| `stories/<id>/story.json`, `bundle.json` | the story and the diff it was made from |
+| `stories/<id>/questions.json` | your questions and Claude's answers |
+| `stages/` | cached stage results (they contain story text and IDs) |
+| `repos/` | blobless clones of GitHub repositories |
+| `logs/` | one diagnostics log per Claude Code call — timings, event types, stderr; no code, no answers |
+| `settings.json` | consent per repository, recently used repositories |
+
+Delete a story's folder (or the whole data directory) to remove it.

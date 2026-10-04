@@ -7,8 +7,8 @@ separated, everything else that changed.
 
 It is a change-understanding tool, **not** an AI code reviewer.
 
-> Status: early implementation. See [`.plan/`](.plan/00-overview.md) for the
-> product definition, architecture and epics.
+> Status: early implementation. **How it works:** [`docs/`](docs/README.md).
+> The product definition, architecture and epics are in [`.plan/`](.plan/00-overview.md).
 
 ## Development
 

@@ -1,0 +1,76 @@
+# Development
+
+Read [`AGENTS.md`](../AGENTS.md) and [`.plan/00-overview.md`](../.plan/00-overview.md)
+first — the plan's epics and decision log explain why things are the way they
+are.
+
+## Commands
+
+```sh
+pnpm install
+pnpm check          # typecheck + Biome lint/format + dependency rules + unit/integration tests
+pnpm build:web      # build the reader
+pnpm e2e            # Playwright + axe (fixture mode and the real engine)
+pnpm dev:web        # the reader with hot reload (reference stories need no engine)
+pnpm fixtures:build # regenerate packages/fixtures/data after editing a reference story
+```
+
+Working on the reader against a live engine: run
+`pnpm himyc open --dev --port 5174` and `pnpm dev:web` side by side, then open
+the link `himyc` prints — Vite proxies `/api` to the engine.
+
+`pnpm e2e` needs Playwright's Chromium
+(`pnpm --filter @himyc/web exec playwright install chromium`), or set
+`CHROMIUM` to a browser binary you already have.
+
+## Tests without a model
+
+No test calls a real model.
+
+- **`FakeRunner`** (`packages/models`) answers pipeline calls in-process.
+- **The fake `claude`** (`packages/fixtures/bin/smart-fake-claude.mjs`,
+  exported as `SMART_FAKE_CLAUDE`) is an executable that behaves like
+  `claude -p --output-format stream-json`: it parses the labelled diff in the
+  prompt, answers every stage with valid JSON, calls the MCP tools over real
+  HTTP, streams thinking and partial JSON, and answers questions in plain
+  text. Point the engine at it with `HIMYC_CLAUDE_BIN`; `HIMYC_FAKE_DELAY_MS`
+  slows it down to watch progress, `HIMYC_FAKE_LOG` records its calls.
+- **Reference stories** (`packages/fixtures/src/stories`) are hand-written
+  stories built against real fixture repositories, so every ID is genuine. The
+  reader's tests and screenshots use them (`/fixture/retry-idempotency`,
+  `/fixture/pagination-fix`).
+
+What the suites cover:
+
+| Suite | Covers |
+|---|---|
+| `packages/*/test` | schema and validators, diff parsing and signals, git sources, the Claude Code runner (with a fake CLI), pipeline end to end, progress parsing, the server (security, jobs, questions, browser) |
+| `apps/cli/test` | `himyc` end to end with the fake `claude` |
+| `apps/web/test` | the walkthrough model (split rows, note order and anchoring), themes (contrast on every background, fonts present) |
+| `apps/web/e2e` | the stepper, notes and keyboard, Diff links, mobile, the real engine (consent, progress, story, questions), axe in every theme |
+
+`scripts/shots.mjs <url> <dir>` takes screenshots of the main views for visual
+review.
+
+## Adding a theme
+
+1. Add a `ThemeDef` to `apps/web/src/design/themes.ts`: palette, syntax
+   colors, and a serif/sans/mono trio.
+2. Install the fonts from Fontsource (`@fontsource-variable/<name>` or
+   `@fontsource/<name>`; open licenses only) and import their CSS in
+   `apps/web/src/design/fonts.ts`.
+3. Run `pnpm check`: the theme test fails if a font isn't imported or the font
+   trio isn't unique; colors that don't reach WCAG AA are adjusted
+   automatically (`ensureContrast`), and the test confirms the result.
+4. Add the theme's id to the axe loop in `apps/web/e2e/a11y.spec.ts`.
+
+## Changing a prompt
+
+Prompts are in `packages/pipeline/src/prompts.ts`. Bump `PROMPT_VERSION` on any
+change — it is part of the stage cache key, so only affected stages re-run.
+
+## Changing the story contract
+
+`packages/schema` is the contract between the engine and the reader. A
+breaking change bumps `STORY_SCHEMA_VERSION`, updates the fixtures
+(`pnpm fixtures:build`) and is noted in `.plan/decisions.md`.
