@@ -63,7 +63,7 @@ and must be frugal (Epic 14 D14.6).
 - Fallbacks (developer convenience, also used in tests): `GITHUB_TOKEN` /
   `GH_TOKEN` env and `gh auth token`.
 
-### Q6 🟢 Navigation → **chapters + scrollytelling** with a sticky code/diagram stage and chapter rail; long-form fallback on narrow screens.
+### Q6 🟢 Navigation → **horizontal stepper** (revised 2026-10-04 by the owner, superseding chapters + scrollytelling): one step at a time; code steps show the change as git-diff blocks (before | after) with an ordered walkthrough of numbered tooltips on the after side; ←/→ walk the notes, then the steps.
 
 ### Q7 🟢 Persistence & sharing → **local library + export as a self-contained HTML file**
 - Library: past stories reopen instantly and can be regenerated with another
@@ -131,3 +131,8 @@ and must be frugal (Epic 14 D14.6).
 | 2026-10-03 | impl | SSE is read with `fetch` streaming so the token travels in an `Authorization` header; the UI keeps the token in `sessionStorage` for the tab and strips it from the URL | No tokens in URLs or cookies; reload keeps working (Epic 13 asked us to pick one) |
 | 2026-10-03 | impl | Story ids come from `storyIdFor(source, shas, profile)` (exported by the pipeline), so the reader can open `/s/:id` before the analysis finishes | |
 | 2026-10-03 | impl | The smart fake `claude` lives in `packages/fixtures/bin` (`SMART_FAKE_CLAUDE`) and drives CLI, server and browser end-to-end tests | One test double for the whole engine |
+| 2026-10-04 | Q6 | **Stepper + diff blocks replace scrollytelling** (owner: "didn't like the blog format at all") | Steps = chapters; concept steps show their hunks split before/after; notes = `presentation.annotations` (the model's walkthrough, prompt v2) or, for older stories, prose that cites code; the scrolling page, sticky stage and frame planner were removed |
+| 2026-10-04 | impl | Present prompt v2: annotations are the step's walkthrough — 2–6 ordered notes on new-side changed lines, ≤ 160 chars | They become the numbered tooltips; prompt bump re-runs only the present stage |
+| 2026-10-04 | impl | Claude Code runner reports activity (launching/started/thinking/writing/using-tool/queued/silent) and partial structured output; a 45 s silence watchdog; one diagnostics log per call (no prompts or answers) | A local commit "stuck on sorting" gave no signal; now the UI and `himyc doctor` show whether Claude Code started, is thinking, or is silent |
+| 2026-10-04 | impl | Effort per role (`--effort low…max`) in profiles, story ids and the stage cache; UI groups "analysis and writing" vs "sorting" | Owner asked for e.g. Opus 5.5 at xhigh for the analysis |
+| 2026-10-04 | impl | Repository browser (directory names, branches, log) is read-only and token-protected; revisions that look like git options are refused everywhere | Browser-started stories send a structured `SourceRef`, not a parsed string |

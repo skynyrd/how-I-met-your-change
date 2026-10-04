@@ -33,41 +33,23 @@ async function shot(
   await page.close();
 }
 
-await shot("title", "/fixture/retry-idempotency");
-await shot("problem", "/fixture/retry-idempotency", { scrollTo: "#problem" });
-await shot("problem-step2", "/fixture/retry-idempotency", { scrollTo: '[data-step="problem:1"]' });
-await shot("solution", "/fixture/retry-idempotency", { scrollTo: '[data-step="solution:1"]' });
-await shot("c1", "/fixture/retry-idempotency", { scrollTo: "#c-C1" });
-await shot("c2", "/fixture/retry-idempotency", { scrollTo: '[data-step="c-C2:1"]' });
-await shot("c3", "/fixture/retry-idempotency", { scrollTo: '[data-step="c-C3:0"]' });
-await shot("c4-end", "/fixture/retry-idempotency", { scrollTo: '[data-step="c-C4:end"]' });
-await shot("fits", "/fixture/retry-idempotency", { scrollTo: "#fits" });
-await shot("answers", "/fixture/retry-idempotency", { scrollTo: '[data-step="fits:end"]' });
-await shot("other", "/fixture/retry-idempotency", {
-  scrollTo: "#other",
+await shot("problem", "/fixture/retry-idempotency");
+await shot("solution", "/fixture/retry-idempotency#solution");
+await shot("c1", "/fixture/retry-idempotency#c-C1");
+await shot("c3", "/fixture/retry-idempotency#c-C3");
+await shot("c3-note2", "/fixture/retry-idempotency#c-C3", {
   after: async (p) => {
-    await p.locator("#other button[aria-expanded='false']").first().click();
+    await p.keyboard.press("ArrowRight");
     await p.waitForTimeout(500);
   },
 });
-await shot("dark-c3", "/fixture/retry-idempotency", {
-  dark: true,
-  scrollTo: '[data-step="c-C3:1"]',
-});
-await shot("dark-title", "/fixture/retry-idempotency", { dark: true });
+await shot("fits", "/fixture/retry-idempotency#fits");
+await shot("other", "/fixture/retry-idempotency#other");
+await shot("dark-c3", "/fixture/retry-idempotency#c-C3", { dark: true });
 await shot("diff", "/fixture/retry-idempotency/diff#ref=R7");
-await shot("pagination", "/fixture/pagination-fix", { scrollTo: "#c-C1" });
-await shot("pagination-problem", "/fixture/pagination-fix", { scrollTo: "#problem" });
-await shot("pagination-affected", "/fixture/pagination-fix", {
-  scrollTo: '[data-step="problem:end"]',
-});
+await shot("pagination", "/fixture/pagination-fix#c-C1");
 await shot("partial", "/fixture/retry-idempotency-partial");
-await shot("mobile", "/fixture/retry-idempotency", {
-  width: 390,
-  height: 844,
-  scrollTo: '[data-step="c-C1:0"]',
-});
-await shot("mobile-title", "/fixture/retry-idempotency", { width: 390, height: 844 });
+await shot("mobile", "/fixture/retry-idempotency#c-C3", { width: 390, height: 844 });
 await shot("home", "/");
 await shot("specimen", "/specimen", { full: true });
 

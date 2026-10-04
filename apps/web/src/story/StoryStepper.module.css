@@ -1,0 +1,364 @@
+/* ── header ─────────────────────────────────────────────── */
+.header {
+  max-width: 92rem;
+  margin: 0 auto;
+  padding: var(--s-6) var(--s-6) var(--s-4);
+}
+
+.dateline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-4);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.dateline span + span::before {
+  content: "·";
+  margin-right: var(--s-4);
+  color: var(--ink-3);
+}
+
+.headline {
+  margin-top: var(--s-3);
+  max-width: 40ch;
+  font-size: clamp(1.5rem, 2.6vw, var(--text-2xl));
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.notice {
+  margin-top: var(--s-3);
+  padding-left: var(--s-3);
+  border-left: 2px solid var(--mark);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* ── the stepper ────────────────────────────────────────── */
+.stepper-wrap {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 5;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(6px);
+  border-top: var(--rule-w) solid var(--rule);
+  border-bottom: var(--rule-w) solid var(--rule);
+}
+
+.stepper {
+  display: flex;
+  max-width: 92rem;
+  margin: 0 auto;
+  padding: 0 var(--s-6);
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.stepper li {
+  position: relative;
+  flex: 1 0 auto;
+  min-width: 8.5rem;
+  max-width: 15rem;
+}
+
+/* the line that connects the steps */
+.stepper li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: var(--rule);
+}
+
+.stepper li[data-state="done"]::before {
+  background: var(--ink-3);
+}
+
+.stepper li[data-state="current"]::before {
+  background: var(--mark);
+}
+
+.stepper button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-2);
+  align-items: baseline;
+  width: 100%;
+  padding: var(--s-3) var(--s-4) var(--s-3) 0;
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.stepper li[data-state="current"] button {
+  color: var(--ink);
+}
+
+.stepper button:hover {
+  color: var(--ink);
+}
+
+.step-num {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.stepper li[data-state="current"] .step-num {
+  color: var(--mark-ink);
+  font-weight: 600;
+}
+
+.step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── one step ───────────────────────────────────────────── */
+.step {
+  max-width: 92rem;
+  min-height: 60vh;
+  margin: 0 auto;
+  padding: var(--s-6) var(--s-6) var(--s-5);
+  animation: step-in var(--dur-3) var(--ease-out);
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+}
+
+@media (min-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr);
+    gap: var(--s-7);
+    align-items: start;
+  }
+  .layout:not([data-has-code]) {
+    grid-template-columns: minmax(18rem, 32rem) minmax(0, 1fr);
+  }
+  .text {
+    position: sticky;
+    top: calc(var(--topbar-h) + 3.5rem + var(--s-5));
+  }
+}
+
+.text {
+  min-width: 0;
+}
+
+.visual {
+  min-width: 0;
+}
+
+.full {
+  margin: 0 calc(-1 * var(--s-6));
+}
+
+.kicker {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--mark-ink);
+}
+
+.title {
+  margin-top: var(--s-2);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+.lede {
+  margin-top: var(--s-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.lede [data-evidence="undocumented"] {
+  color: var(--mark-ink);
+}
+
+.thesis {
+  margin-top: var(--s-3);
+  font-size: var(--text-lg);
+  line-height: 1.45;
+  font-style: italic;
+  color: var(--ink-2);
+}
+
+.prose {
+  margin-top: var(--s-3);
+  font-size: 1.05rem;
+}
+
+.label {
+  margin-top: var(--s-5);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.learned {
+  margin-top: var(--s-5);
+  padding-top: var(--s-3);
+  border-top: var(--rule-w) solid var(--rule);
+  font-style: italic;
+  color: var(--ink-2);
+}
+
+/* the walkthrough, as a list beside the code */
+.note-list {
+  margin: var(--s-5) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--rule-w) solid var(--rule);
+}
+
+.note-list li {
+  border-bottom: var(--rule-w) solid var(--rule);
+}
+
+.note-list button {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: var(--s-2);
+  width: 100%;
+  padding: var(--s-2) 0;
+  text-align: left;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.note-list li[data-active] button {
+  color: var(--ink);
+}
+
+.note-num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.15rem;
+  border-radius: 50%;
+  font-family: var(--font-sans);
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--mark-ink);
+  border: 1px solid var(--mark);
+}
+
+.note-list li[data-active] .note-num {
+  color: var(--paper);
+  background: var(--mark);
+}
+
+/* ── pager ──────────────────────────────────────────────── */
+.pager {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-4);
+  max-width: 92rem;
+  margin: 0 auto;
+  padding: var(--s-3) var(--s-6);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(6px);
+  border-top: var(--rule-w) solid var(--rule);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+
+.pager button {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.3em;
+}
+
+.pager button:disabled {
+  color: var(--ink-3);
+  text-decoration: none;
+  cursor: default;
+}
+
+.pager .next {
+  color: var(--mark-ink);
+  font-weight: 500;
+  text-decoration-color: var(--mark);
+}
+
+.position {
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.colophon {
+  max-width: 92rem;
+  margin: 0 auto;
+  padding: var(--s-4) var(--s-6) var(--s-7);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.keys {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.keys kbd {
+  font-family: var(--font-sans);
+  padding: 0 0.3em;
+  border: var(--rule-w) solid var(--rule);
+  border-radius: 2px;
+}
+
+@media (max-width: 600px) {
+  .header,
+  .step,
+  .pager,
+  .colophon {
+    padding-left: var(--s-4);
+    padding-right: var(--s-4);
+  }
+  .stepper {
+    padding: 0 var(--s-4);
+  }
+  .position {
+    display: none;
+  }
+}

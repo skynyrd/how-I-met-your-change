@@ -58,11 +58,15 @@ test("tell a story from the browser: consent, progress, then the story", async (
   await expect(progress.locator('li[data-state="current"]').first()).toBeVisible();
 
   await expect(page).toHaveURL(/\/s\/[0-9a-f]{16}$/, { timeout: 30_000 });
-  await expect(page.locator("section[data-kind='problem']")).toBeVisible();
+  await expect(page.locator("main[data-kind='problem']")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Steps" })
+    .getByRole("button", { name: /Other changes/ })
+    .click();
   await expect(page.locator("#other")).toContainText("yarn.lock");
 
   await page.reload(); // the token survives a reload of this tab
-  await expect(page.locator("section[data-kind='problem']")).toBeVisible();
+  await expect(page.locator("main[data-kind='other']")).toBeVisible();
   await page.getByRole("link", { name: "Diff" }).click();
   await expect(page.getByRole("navigation", { name: "Changed files" })).toContainText("a.ts");
 

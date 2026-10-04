@@ -2,7 +2,7 @@
  * Prompt assets (Epic 07 D7.6). Versioned: bump PROMPT_VERSION on any change
  * so stage caches invalidate and eval reports stay comparable.
  */
-export const PROMPT_VERSION = "1";
+export const PROMPT_VERSION = "2";
 
 export const PREAMBLE = `You are the analysis engine of "How I Met Your Change", a tool that turns a Git change (a commit or pull request) into an interactive explanation a developer reads like a well-edited technical feature: the problem, the solution, the important concepts in teaching order, how it all fits together, and — clearly separated — everything else that changed.
 
@@ -99,12 +99,12 @@ export const PRESENT = `TASK: write ONE step of the walkthrough: the concept nam
 - refs: the code references you use (ids R1, R2…). Prefer side "new"; use "old" to show what was removed. emphasis: the few lines (≤ 8) that matter most. role: primary, supporting, context or test. label: a 2–5 word caption.
 - layout — pick what serves this concept:
   - prose-then-excerpt: the default.
-  - code-stage: the code IS the explanation; annotations carry the prose (give 2–5 annotations).
+  - code-stage: the code IS the explanation; annotations carry the prose.
   - before-after-code: the point is how one piece of code changed (one ref old, one ref new).
   - ref-tour: the concept spans several places; set tourOrder to walk them in order.
   - diagram-then-excerpt: a small diagram first, then code.
   - diagram-only: only when code adds nothing (rare).
-- annotations: short notes (≤ 90 chars) attached to specific diff lines (line ids), for code-stage or to mark subtle lines.
+- annotations: the WALKTHROUGH of this step's diff. The reader sees the change as git diff blocks (before | after) and these notes as numbered tooltips on the after side, read in your order. Give 2–6 notes, each attached to a changed line of the NEW side (a "+" line id) where possible. Each note (≤ 160 chars) says what that line or block does and why, building on the previous note — together they should explain the change without the reader needing the prose.
 - claims: evidence for the important statements; reference them with {{claim:P1}}.
 - suggestedQuestions: 0–3 questions a curious reader might ask about this step.`;
 

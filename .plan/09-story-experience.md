@@ -164,6 +164,15 @@ long-form automatically.
 - Very small stories (1 concept) shouldn't feel empty. Apply the
   scale-down layout from Epic 01/07.
 
+## Revision 2026-10-04 (owner)
+
+The scrolling article was replaced by a **horizontal stepper**: one step at a time, the change shown as git-diff blocks (before | after) with numbered tooltips on the after side, ordered as a walkthrough. Items below that describe the scrolling layout (sticky stage, rail, reading line, scene layouts) are superseded; their checkmarks record what existed before the revision. New follow-ups:
+
+- [ ] Persist the current step and note per story (local)
+- [ ] Render chapters as they arrive while a story is generated
+- [ ] Expand context around a hunk inside a step
+- [ ] A `?` overlay listing the keys
+
 ## TODO
 
 ### Structure & routing

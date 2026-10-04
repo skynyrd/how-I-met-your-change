@@ -11,7 +11,7 @@ import { NewStoryPage } from "./new/NewStoryPage";
 import { RunningStory } from "./run/RunningStory";
 import { TopBar } from "./shell/TopBar";
 import { SpecimenPage } from "./specimen/SpecimenPage";
-import { StoryPage } from "./story/StoryPage";
+import { StoryStepper } from "./story/StoryStepper";
 
 const fixtures = new FixtureDataSource();
 
@@ -122,7 +122,7 @@ function StoryRoute({
     <>
       <TopBar source={describeSource(model.story.source, { short: true })} basePath={basePath} />
       {view === "story" ? (
-        <StoryPage model={model} basePath={basePath} />
+        <StoryStepper model={model} basePath={basePath} />
       ) : (
         <DiffPage model={model} basePath={basePath} />
       )}

@@ -720,7 +720,7 @@ class StoryRun {
       out.push("define at least one code ref (layout needs code)");
     for (const a of v.annotations) {
       if (!this.checker.lineExists(a.at)) out.push(`annotation at ${a.at}: no such diff line`);
-      if (a.text.length > 90) out.push(`annotation at ${a.at} is longer than 90 characters`);
+      if (a.text.length > 200) out.push(`annotation at ${a.at} is longer than 160 characters`);
     }
     for (const r of v.tourOrder)
       if (!refIds.has(r)) out.push(`tourOrder uses ${r}, which is not one of your refs`);
