@@ -145,7 +145,48 @@ test("the library: cards per repository, filters, delete, and a story in progres
   );
   await pending.filter({ hasText: nameD }).getByRole("link").click();
   await expect(page.getByRole("region", { name: "Before anything is sent" })).toBeVisible();
-  await request.post(`/api/jobs/${waiting}/cancel`, { headers: auth });
+
+  // once it is told, its card turns into the finished story without a reload
+  await page.goBack();
+  const told = cardsOf(nameD);
+  await expect(told).toContainText("Waiting for your OK");
+  const ok = await request.post(`/api/jobs/${waiting}/consent`, {
+    headers: auth,
+    data: { accept: true },
+  });
+  expect(ok.status()).toBeLessThan(300);
+  await expect(told).toContainText("Complete", { timeout: 60_000 });
+  await expect(told.getByRole("link")).toHaveAttribute("href", /^\/s\//);
+});
+
+test("the library on a phone: long repository names stay inside the screen", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  // more than six repositories (the filter becomes a menu), one with a long folder name
+  const long = makeRepo("himyc-lib-a-repository-folder-name-far-too-long-for-a-phone-screen-");
+  await Promise.all(
+    [long, `${long}@HEAD~1`, ...[1, 2, 3, 4, 5, 6].map(() => makeRepo("himyc-lib-phone-"))].map(
+      async (input) => storyOf(request, await tell(request, input)),
+    ),
+  );
+  await page.setViewportSize({ width: 360, height: 780 });
+  await withToken(page);
+  await expect(
+    page.getByRole("search", { name: "Filter your stories" }).getByRole("combobox"),
+  ).toBeVisible();
+  const card = page
+    .getByRole("region", { name: /Your stories/ })
+    .getByRole("listitem")
+    .filter({ hasText: "far-too-long" })
+    .first();
+  await expect(card).toBeVisible();
+  await expect(page.getByRole("search", { name: "Filter your stories" })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - 360);
+  expect(overflow).toBeLessThanOrEqual(0);
+  const box = await card.boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(360);
 });
 
 test("the library stays readable in every theme", async ({ page, request }) => {

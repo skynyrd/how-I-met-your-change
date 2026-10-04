@@ -74,6 +74,10 @@
 }
 
 .chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0.22rem 0.6rem;
   border: 1px solid var(--rule);
   border-radius: 3px;
@@ -105,17 +109,23 @@
   display: inline-flex;
   align-items: baseline;
   gap: var(--s-2);
+  min-width: 0;
+  max-width: 100%;
   color: var(--ink-2);
 }
 
+/* sized by the box, not by its longest repository name (phones stay one screen wide) */
 .repo-select select {
+  flex: 0 1 18rem;
+  width: 18rem;
+  min-width: 0;
   font: inherit;
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: 3px;
   padding: 0.22rem 0.4rem;
-  max-width: 100%;
+  text-overflow: ellipsis;
 }
 
 .search {
@@ -222,6 +232,14 @@
   line-height: 1.5;
 }
 
+/* the badges sit above the card's stretched link: their tooltips (the full
+   path, the full source) show on hover, and their text can be selected */
+.badges > *,
+.models {
+  position: relative;
+  z-index: 1;
+}
+
 .badges {
   display: flex;
   flex-wrap: wrap;
@@ -255,6 +273,8 @@
 }
 
 .status {
+  position: relative; /* above the card's link, so its tooltip shows */
+  z-index: 1;
   flex: none;
   padding: 0.05rem 0.45rem;
   border: 1px solid transparent;
@@ -347,6 +367,8 @@
 }
 
 .models {
+  width: fit-content;
+  max-width: 100%;
   color: var(--ink);
   font-weight: 500;
 }

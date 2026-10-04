@@ -18,7 +18,16 @@ test("reference stories are cards: badges, status, models, counts; one link each
   await expect(pr).toContainText("Partial");
   await expect(pr).toContainText("Hand-written");
   await expect(pr).toContainText(/11 files · 7 steps · 2 warnings/);
-  await expect(pr.getByTitle("github.com/acme/shop")).toBeVisible();
+  // the badge's tooltip (the full location) is reachable: the badge sits above the card's link
+  const badge = pr.getByTitle("github.com/acme/shop");
+  await expect(badge).toBeVisible();
+  const at = await badge.boundingBox();
+  expect(
+    await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest("[title]")?.getAttribute("title"),
+      { x: at!.x + at!.width / 2, y: at!.y + at!.height / 2 },
+    ),
+  ).toBe("github.com/acme/shop");
 
   // the card is one link, named by its headline (code marks dropped)
   const fix = cards.filter({ hasText: "catalog" });

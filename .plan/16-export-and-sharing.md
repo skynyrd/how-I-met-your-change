@@ -80,7 +80,9 @@ collaboration.
       create, update and delete
       _`@himyc/store`: one card per story (`libraryItem()` in `@himyc/schema`), valid while
       story.json's mtime+size is unchanged; stories saved by older versions are read once and
-      added; a damaged index is rebuilt. Only the index is read while nothing changed._
+      added; a damaged index is rebuilt. Only the index is read while nothing changed.
+      Cards are rebuilt when `LIBRARY_CARD_VERSION` changes; unreadable stories are remembered
+      (as `null`) so they aren't re-read on every listing._
 - [x] `GET /api/stories` (list, filters: repo, source kind, status) and
       `DELETE /api/stories/:id`
       _Cards carry repo, source kind + label, change and story dates, status, models (served
@@ -91,6 +93,8 @@ collaboration.
 - [x] Home page cards (with Epic 15): headline, repository badge, PR/commit/branch/range,
       dates, status (partial/failed/running distinct), models with versions, counts; the
       card opens the story; filter by repository and headline; delete with a confirmation
+      _While a story is being told the page looks again every 4 s, so its card becomes the
+      finished story without a reload._
 - [ ] Regenerate a story with another profile from its card
 - [ ] Server-side filters/paging, if libraries grow to hundreds of stories
 - [ ] "Regenerate" creates a new story version linked to the previous one,

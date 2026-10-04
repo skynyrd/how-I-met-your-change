@@ -249,13 +249,25 @@ export function librarySource(
  * sorted changes (triage).
  */
 export function libraryModels(stages: ChangeStory["provenance"]["stages"]): LibraryModel[] {
+  // a stage that didn't report what answered (a cached one, say) ran on what the
+  // same request was served elsewhere in the story: "opus" → "claude-opus-5-5",
+  // so the card says "Opus 5.5", not "Opus 5.5 · Opus" (only when unambiguous)
+  const served = new Map<string, Set<string>>();
+  for (const s of stages)
+    if (s.servedModel && s.runner !== "human")
+      served.set(s.model, (served.get(s.model) ?? new Set()).add(s.servedModel));
+  const servedFor = (model: string) => {
+    const set = served.get(model);
+    return set?.size === 1 ? [...set][0] : undefined;
+  };
   const by = new Map<
     string,
     LibraryModel & { kinds: Set<string>; first: number; effortSet: Set<string> }
   >();
   stages.forEach((s, i) => {
     const human = s.runner === "human";
-    const key = human ? "human" : (s.servedModel ?? s.model);
+    const servedModel = human ? undefined : (s.servedModel ?? servedFor(s.model));
+    const key = human ? "human" : (servedModel ?? s.model);
     let m = by.get(key);
     if (!m) {
       m = {
@@ -266,7 +278,7 @@ export function libraryModels(stages: ChangeStory["provenance"]["stages"]): Libr
         first: i,
         effortSet: new Set(),
       };
-      if (s.servedModel && !human) m.servedModel = s.servedModel;
+      if (servedModel) m.servedModel = servedModel;
       by.set(key, m);
     }
     m.stages++;
@@ -291,6 +303,12 @@ function stepCount(s: ChangeStory): number {
     1 // other changes
   );
 }
+
+/**
+ * Bump whenever `libraryItem()` would build a different card from the same
+ * story: the engine's index (`stories/index.json`) keeps cards until it does.
+ */
+export const LIBRARY_CARD_VERSION = 2;
 
 /**
  * A story's library card, from the story and (when at hand) the diff stats.

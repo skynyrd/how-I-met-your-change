@@ -1,7 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ChangeStory, type DiffBundle, LibraryItem } from "@himyc/schema";
+import {
+  type ChangeStory,
+  type DiffBundle,
+  LIBRARY_CARD_VERSION,
+  LibraryItem,
+} from "@himyc/schema";
 import { describe, expect, it } from "vitest";
 import { Store } from "../src";
 
@@ -114,7 +119,8 @@ describe("the library index (Epic 16 D16.6)", () => {
     store.deleteStory(ID(1));
     expect(store.listStories().map((s) => s.id)).toEqual([ID(3)]);
     const index = JSON.parse(readFileSync(join(store.root, "stories", "index.json"), "utf8"));
-    expect(Object.keys(index.items)).toEqual([ID(3)]);
+    expect(Object.keys(index.items).sort()).toEqual([ID(3), "junk"]);
+    expect(index.items.junk.item).toBeNull(); // remembered as unreadable, not read every time
   });
 
   it("recovers from a damaged index", () => {
@@ -122,5 +128,30 @@ describe("the library index (Epic 16 D16.6)", () => {
     store.saveStory(story(1), bundle(3));
     writeFileSync(join(store.root, "stories", "index.json"), "{oops");
     expect(store.listStories().map((s) => s.id)).toEqual([ID(1)]);
+  });
+
+  it("rebuilds cards made by another version of libraryItem()", () => {
+    const store = new Store(mkdtempSync(join(tmpdir(), "himyc-lib-")));
+    store.saveStory(story(1), bundle(3));
+    const path = join(store.root, "stories", "index.json");
+    const index = JSON.parse(readFileSync(path, "utf8"));
+    expect(index.version).toBe(LIBRARY_CARD_VERSION);
+    index.version = LIBRARY_CARD_VERSION - 1;
+    index.items[ID(1)].item.title = "an old card";
+    writeFileSync(path, JSON.stringify(index));
+    expect(store.listStories()[0]!.title).toBe("Change number 1");
+  });
+
+  it("doesn't read a story it can't understand on every listing", () => {
+    const store = new Store(mkdtempSync(join(tmpdir(), "himyc-lib-")));
+    store.saveStory(story(1), bundle(3));
+    const dir = join(store.root, "stories", ID(2));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "story.json"), JSON.stringify({ headline: "no provenance" }));
+    expect(store.listStories().map((s) => s.id)).toEqual([ID(1)]);
+    const path = join(store.root, "stories", "index.json");
+    const before = statSync(path).mtimeMs;
+    expect(store.listStories().map((s) => s.id)).toEqual([ID(1)]);
+    expect(statSync(path).mtimeMs).toBe(before); // nothing new: the index isn't rewritten
   });
 });

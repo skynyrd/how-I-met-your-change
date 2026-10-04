@@ -63,12 +63,13 @@ export function StoryCard({
     else if (asked.current) del.current?.focus();
   }, [confirming]);
 
-  const running = item.status === "running";
-  const changed = item.changedAt && !running ? dateText(item.changedAt, now) : "";
+  // a run of this session (being told, or failed before a story was saved)
+  const live = !!item.jobId;
+  const changed = item.changedAt && !live ? dateText(item.changedAt, now) : "";
   const told = dateText(item.generatedAt, now, true);
   const dates = [
     changed ? `Changed ${changed}` : "",
-    told ? `${running ? "Started" : "Told"} ${told}` : "",
+    told ? `${live ? "Started" : "Told"} ${told}` : "",
   ].filter(Boolean);
 
   const remove = async () => {
@@ -114,11 +115,13 @@ export function StoryCard({
       {item.note ? <p className={styles.note}>{item.note}</p> : null}
 
       <div className={styles.facts}>
-        {running ? (
+        {live ? (
           <p>
             {item.needsConsent
               ? "Open it to review what would be sent."
-              : "Open it to follow along."}
+              : item.status === "failed"
+                ? "Open it to see what went wrong."
+                : "Open it to follow along."}
           </p>
         ) : (
           <>
@@ -127,7 +130,15 @@ export function StoryCard({
           </>
         )}
         {confirming ? (
-          <fieldset className={styles.confirm}>
+          <fieldset
+            className={styles.confirm}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && !busy) {
+                e.stopPropagation();
+                setConfirming(false);
+              }
+            }}
+          >
             <legend>Delete this story and its saved questions?</legend>
             <span className={styles.confirmActions}>
               <button
@@ -158,7 +169,7 @@ export function StoryCard({
         ) : (
           <div className={styles.foot}>
             <Parts parts={dates} className={styles.dates} />
-            {onDelete && !running ? (
+            {onDelete && !item.jobId ? (
               <button
                 type="button"
                 ref={del}

@@ -96,6 +96,24 @@ describe("library cards", () => {
     expect(models[1]!.efforts).toBeUndefined();
     // without a reported model the alias is all there is
     expect(libraryModels([stage("structure", "sonnet")])[0]!.label).toBe("Sonnet");
+    // … unless the same request was served elsewhere in the story (a cached stage)
+    const cached = libraryModels([
+      stage("structure", "opus", { cached: true }),
+      stage("narrative", "opus", { servedModel: "claude-opus-5-5" }),
+      stage("triage", "haiku", { servedModel: "claude-haiku-4-5-20251001" }),
+    ]);
+    expect(cached.map((m) => [m.label, m.servedModel, m.stages])).toEqual([
+      ["Opus 5.5", "claude-opus-5-5", 2],
+      ["Haiku 4.5", "claude-haiku-4-5-20251001", 1],
+    ]);
+    // … and only when that is unambiguous
+    expect(
+      libraryModels([
+        stage("structure", "opus"),
+        stage("narrative", "opus", { servedModel: "claude-opus-5-5" }),
+        stage("synthesis", "opus", { servedModel: "claude-opus-5-1" }),
+      ]).map((m) => m.label),
+    ).toEqual(["Opus", "Opus 5.5", "Opus 5.1"]);
     expect(libraryModels([{ ...stage("hand-written", "—"), runner: "human" }])[0]!.label).toBe(
       "Hand-written",
     );

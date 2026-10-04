@@ -12,7 +12,13 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, posix, win32 } from "node:path";
-import { ChangeStory, DiffBundle, type LibraryItem, libraryItem } from "@himyc/schema";
+import {
+  ChangeStory,
+  DiffBundle,
+  LIBRARY_CARD_VERSION,
+  type LibraryItem,
+  libraryItem,
+} from "@himyc/schema";
 
 /** Platform data directory (XDG / macOS / Windows), overridable via HIMYC_DATA_DIR. */
 export function dataDir(
@@ -80,8 +86,9 @@ export class Store {
     const dir = this.storyDir(story.id);
     writeJson(join(dir, "bundle.json"), bundle);
     writeJson(join(dir, "story.json"), story);
-    const item = this.indexEntry(story.id, story, bundle);
-    if (item) this.updateIndex(story.id, { stamp: stampOf(join(dir, "story.json"))!, item });
+    const stamp = stampOf(join(dir, "story.json"));
+    if (stamp)
+      this.updateIndex(story.id, { stamp, item: this.indexEntry(story.id, story, bundle) ?? null });
     return dir;
   }
 
@@ -113,12 +120,12 @@ export class Store {
         continue;
       }
       changed = true;
-      const item = this.indexEntry(id);
-      if (item) next.items[id] = { stamp, item };
+      // a story this version can't read is remembered too (null), so it isn't read every time
+      next.items[id] = { stamp, item: this.indexEntry(id) ?? null };
     }
     if (changed || Object.keys(index.items).some((id) => !next.items[id])) this.writeIndex(next);
     return Object.values(next.items)
-      .map((e) => e.item)
+      .flatMap((e) => (e.item ? [e.item] : []))
       .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
   }
 
@@ -157,7 +164,7 @@ export class Store {
     }
   }
 
-  private updateIndex(id: string, entry?: { stamp: string; item: LibraryItem }) {
+  private updateIndex(id: string, entry?: LibraryIndex["items"][string]) {
     const index = this.readIndex();
     if (entry) index.items[id] = entry;
     else delete index.items[id];
@@ -212,7 +219,8 @@ export class Store {
   }
 }
 
-const INDEX_VERSION = 1;
+/** Cards built by another version of `libraryItem()` are built again. */
+const INDEX_VERSION = LIBRARY_CARD_VERSION;
 
 /** Changes whenever the file is rewritten (mtime alone can be coarse on some file systems). */
 function stampOf(path: string): string | undefined {
@@ -224,10 +232,13 @@ function stampOf(path: string): string | undefined {
   }
 }
 
-/** `stories/index.json`: one card per story, valid while its story.json is unchanged. */
+/**
+ * `stories/index.json`: one card per story, valid while its story.json is
+ * unchanged (`null` for a story that couldn't be read).
+ */
 interface LibraryIndex {
   version: number;
-  items: Record<string, { stamp: string; item: LibraryItem }>;
+  items: Record<string, { stamp: string; item: LibraryItem | null }>;
 }
 
 export interface Settings {

@@ -22,10 +22,18 @@ function saved(store: Store, id: string, generatedAt: string) {
 }
 
 /** Just enough of a JobRunner: two stories being told, one of them a re-run. */
-function jobs(running: { id: string; storyId?: string; input: string; events?: JobEvent[] }[]) {
+function jobs(
+  running: {
+    id: string;
+    storyId?: string;
+    input: string;
+    events?: JobEvent[];
+    status?: "running" | "failed" | "done";
+  }[],
+) {
   const all = running.map((j) => ({
-    ...j,
     status: "running" as const,
+    ...j,
     createdAt: "2026-10-04T10:00:00Z",
     events: j.events ?? [],
   }));
@@ -83,15 +91,55 @@ describe("the library API (Epic 16)", () => {
         },
       ]).request(req("/api/stories"))
     ).json()) as LibraryItem[];
+    // a story told again moves up with the new ones, newest first
     expect(list.map((s) => [s.id, s.status, s.jobId])).toEqual([
       ["00000000000000b1", "running", "job-2"],
-      ["00000000000000a2", "complete", undefined],
       ["00000000000000a1", "running", "job-1"],
+      ["00000000000000a2", "complete", undefined],
     ]);
     expect(list[0]).toMatchObject({
       title: "Lunch orders wait for the kitchen.",
       repo: { name: "bovi", kind: "local" },
     });
+  });
+
+  it("keeps a run that failed without a story, not a cancelled one", async () => {
+    const error = (code: string): JobEvent => ({ type: "error", error: { code, message: code } });
+    const list = (await (
+      await app([
+        {
+          id: "job-1",
+          storyId: "00000000000000c1",
+          input: "/Users/me/bovi",
+          status: "failed",
+          events: [error("RUNNER")],
+        },
+        {
+          id: "job-2",
+          storyId: "00000000000000c2",
+          input: "/Users/me/bovi",
+          status: "failed",
+          events: [error("CANCELLED")],
+        },
+        // a mistyped path: the run never got to a story
+        { id: "job-3", input: "/Users/me/bovvi", status: "failed", events: [error("INPUT")] },
+        { id: "job-4", input: "/Users/me/bovi", status: "done" },
+        // a re-run that failed leaves the saved story as it was
+        {
+          id: "job-5",
+          storyId: "00000000000000a1",
+          input: "acme/shop#482",
+          status: "failed",
+          events: [error("RUNNER")],
+        },
+      ]).request(req("/api/stories"))
+    ).json()) as LibraryItem[];
+    expect(list.map((s) => [s.id, s.status, s.jobId])).toEqual([
+      ["00000000000000c1", "failed", "job-1"],
+      ["00000000000000a2", "complete", undefined],
+      ["00000000000000a1", "complete", undefined],
+    ]);
+    expect(list[0]!.title).toBe("A story about bovi could not be told");
   });
 
   it("deletes a story only with the launch token, and not while it is being told", async () => {

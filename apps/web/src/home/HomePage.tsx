@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   type ApiDataSource,
@@ -11,7 +11,12 @@ import { TopBar } from "../shell/TopBar";
 import styles from "./HomePage.module.css";
 import { Library, ReferenceStories } from "./Library";
 
-type Loaded = { items: StoryListItem[]; error: string | null };
+/** `stale`: the page's link is from an earlier launch of himyc (each launch has its own token). */
+type LoadError = { message: string; stale: boolean };
+type Loaded = { items: StoryListItem[]; error: LoadError | null };
+
+/** While a story is being told, the library looks again this often. */
+const POLL_MS = 4000;
 
 /** Home (Epic 15 D15.1): one quiet input, then the library of stories as cards. */
 export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiDataSource }) {
@@ -24,11 +29,10 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
           (items) => ({ items, error: null }),
           (e: Error) => ({
             items: [] as StoryListItem[],
-            // a link from an earlier `himyc open` (each launch has its own token)
-            error:
-              e instanceof ApiRequestError && e.status === 401
-                ? "this page's link is from an earlier launch of himyc. Run `pnpm himyc open` for a fresh one."
-                : e.message,
+            error: {
+              message: e.message,
+              stale: e instanceof ApiRequestError && e.status === 401,
+            },
           }),
         ),
       ),
@@ -47,10 +51,39 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
     document.title = "How I Met Your Change";
   }, []);
 
+  // stories being told turn into finished ones without a reload
+  const telling = !!loaded?.items.some((i) => i.jobId && i.status === "running");
+  const edits = useRef(0); // a deletion makes a listing that was already on its way stale
+  useEffect(() => {
+    if (!telling) return;
+    let alive = true;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      const asked = edits.current;
+      api.list().then(
+        (items) => {
+          if (alive && asked === edits.current)
+            setLoaded(
+              (l) => l && { ...l, items: [...items, ...l.items.filter((i) => i.kind !== "story")] },
+            );
+        },
+        () => {}, // keep what is shown; the next look may work
+      );
+    }, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [telling, api]);
+
   const onDelete = useCallback(
     async (item: StoryListItem) => {
       await api.deleteStory(item.id);
-      setLoaded((l) => l && { ...l, items: l.items.filter((i) => i !== item) });
+      edits.current++;
+      setLoaded(
+        (l) =>
+          l && { ...l, items: l.items.filter((i) => !(i.kind === item.kind && i.id === item.id)) },
+      );
     },
     [api],
   );
@@ -91,7 +124,14 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
               Your stories
             </h2>
             <p className={styles.problem} role="alert">
-              The library could not be loaded: {loaded.error}
+              {loaded.error.stale ? (
+                <>
+                  This page&rsquo;s link is from an earlier launch of <code>himyc</code>. Run{" "}
+                  <code>pnpm himyc open</code> for a fresh one.
+                </>
+              ) : (
+                `The library could not be loaded: ${loaded.error.message}`
+              )}
             </p>
           </section>
         ) : stories.length ? (

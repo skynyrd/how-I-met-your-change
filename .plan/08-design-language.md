@@ -222,7 +222,9 @@ badges** (the repository, the change). This is a deliberate exception to
   darkens the border to `--ink-3` and underlines the headline in `--mark`;
   keyboard focus rings the whole card (`--focus`).
 - A card is a single link (the headline, stretched over the card), so it has
-  one tab stop and its accessible name is the headline.
+  one tab stop and its accessible name is the headline. The badges, the
+  status and the models line sit above that link, so their tooltips (full
+  path, served model and effort) show and their text can be selected.
 - Badges are small sans text with a `--rule` border on `--paper` (the
   repository) or plain mono text (the change). Status is a bordered label:
   quiet for complete, `--mark` for partial, `--diff-del-ink` with ✕ for
