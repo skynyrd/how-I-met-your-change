@@ -2,7 +2,14 @@ import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { StoryListItem } from "../data/source";
 import styles from "./Library.module.css";
-import { countParts, dateText, modelNames, modelsTitle, plainTitle, STATUS_TEXT } from "./libraryModel";
+import {
+  countParts,
+  dateText,
+  modelNames,
+  modelsTitle,
+  plainTitle,
+  STATUS_TEXT,
+} from "./libraryModel";
 
 const STATUS_TITLE: Partial<Record<StoryListItem["status"], string>> = {
   partial: "Parts of this story could not be written",
