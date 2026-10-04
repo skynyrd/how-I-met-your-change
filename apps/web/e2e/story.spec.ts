@@ -81,6 +81,9 @@ test("d opens Diff and comes back; a concept label in Diff leads to its step", a
   await expect(currentStep(page)).toBeVisible();
   await page.keyboard.press("d");
   await expect(page).toHaveURL(/\/diff$/);
+  // the address changes before React swaps the page: until the Diff page is drawn, the
+  // story's own stepper button "Charging at most once" would match below
+  await expect(page.getByRole("heading", { level: 1, name: /^Diff of / })).toBeAttached();
   await page
     .getByRole("button", { name: /Charging at most once/ })
     .first()
