@@ -4,8 +4,9 @@
 // (`himyc export`), so both write the same file format.
 import { z } from "zod";
 import { Answer } from "./api";
+import { modelLabel } from "./models";
 import type { SourceRef } from "./source";
-import { ChangeStory, DiffBundle } from "./story";
+import { ChangeStory, DiffBundle, type StageRecord } from "./story";
 
 export const EXPORT_FORMAT_VERSION = 1 as const;
 
@@ -223,4 +224,211 @@ export function exportedCode(bundle: DiffBundle): {
     bundle.inventory.hunks.reduce((n, h) => n + h.lines.length, 0) +
     bundle.contextWindows.reduce((n, w) => n + w.lines.length, 0);
   return { files: files.size, contextFiles: context.size, lines };
+}
+
+// ── what an offline page carries ────────────────────────────────────
+
+const folderOf = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+
+/** "acme/shop on GitHub", "bovi (a local repository)": for the privacy summary. */
+export function describeExportRepo(s: SourceRef): string {
+  if ("owner" in s) return `${s.owner}/${s.repo} on GitHub`;
+  return `${folderOf(s.repoPath)} (a local repository)`;
+}
+
+export type ExportFormat = "html" | "md" | "json";
+
+const count = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
+
+/**
+ * The code a file of this format carries, for the privacy summary (D16.5):
+ * "15 changed files and 1 unchanged file read for context · 1,234 lines of
+ * code (…)", or for Markdown the code its steps explain.
+ */
+export function exportCodeText(bundle: DiffBundle, format: ExportFormat): string {
+  const code = exportedCode(bundle);
+  if (format === "md")
+    return `The code each step explains, from up to ${count(code.files, "changed file")}${code.contextFiles ? ` …and excerpts of ${count(code.contextFiles, "unchanged file")}` : ""}`;
+  return `${count(code.files, "changed file")}${code.contextFiles ? ` and ${count(code.contextFiles, "unchanged file")} read for context` : ""} · ${count(code.lines, "line")} of code (the changes with a few lines around them)`;
+}
+
+/**
+ * What the story data (JSON) carries besides the story and its code — the
+ * offline page and the Markdown leave these out: "the repository's path on
+ * this computer, author names and emails, cost estimates". "" when none.
+ */
+export function exportAlsoText(story: ChangeStory): string {
+  const also = [
+    ...("repoPath" in story.source ? ["the repository's path on this computer"] : []),
+    ...(story.meta.authors.some((a) => a.email)
+      ? ["author names and emails"]
+      : story.meta.authors.length
+        ? ["author names"]
+        : []),
+    ...(story.provenance.stages.some((s) => s.costUsd !== undefined) ? ["cost estimates"] : []),
+  ];
+  return also.length ? `${also[0]![0]!.toUpperCase()}${also.join(", ").slice(1)}` : "";
+}
+
+/** "pull request #482", "commit 39fb74b (HEAD)", "main…feature": the change an export holds. */
+export function describeExportChange(story: {
+  source: SourceRef;
+  meta?: { baseSha?: string; headSha?: string };
+}): string {
+  const s = story.source;
+  if (s.kind === "github-pr") return `pull request #${s.number}`;
+  const { base, head } = changeRevs(s, story.meta);
+  if (!base) {
+    const rev = s.kind === "local-commit" ? s.rev : head;
+    // "commit 39fb74b (HEAD)": the commit the name pointed at when the story was told
+    return `commit ${head}${rev !== head && !rev.startsWith(head) ? ` (${rev})` : ""}`;
+  }
+  return `${base}…${head}`;
+}
+
+/**
+ * The story as an offline page carries it (D16.5): a teammate reads the
+ * change, not this computer. The repository's path becomes its folder name
+ * ("/Users/me/Workspace/bovi" → "bovi"); cost estimates and token counts are
+ * left out. The result is still a valid ChangeStory.
+ */
+export function shareableStory(story: ChangeStory): ChangeStory {
+  const source =
+    "repoPath" in story.source
+      ? { ...story.source, repoPath: folderOf(story.source.repoPath) }
+      : story.source;
+  const stages = story.provenance.stages.map(
+    ({ costUsd: _c, costKind: _k, inputTokens: _i, outputTokens: _o, ...stage }) => stage,
+  );
+  return { ...story, source, provenance: { ...story.provenance, stages } };
+}
+
+// ── who wrote it ────────────────────────────────────────────────────
+
+/**
+ * The models that wrote the story, then the ones that sorted its changes
+ * (triage), by readable name; the model that answered wins over the alias
+ * asked for. Hand-written stages name no model.
+ */
+export function storyModelNames(stages: StageRecord[]): { writing: string[]; sorting: string[] } {
+  const used = stages.filter((s) => s.runner !== "human" && s.model.trim() !== "");
+  const names = (list: StageRecord[]) => [
+    ...new Set(list.map((s) => modelLabel(s.servedModel ?? s.model))),
+  ];
+  return {
+    writing: names(used.filter((s) => !s.name.startsWith("triage"))),
+    sorting: names(used.filter((s) => s.name.startsWith("triage"))),
+  };
+}
+
+const joinAnd = (xs: string[]) =>
+  xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? "");
+
+/** "Opus 5.5, changes sorted by Haiku 4.5" — "" when no model wrote the story. */
+export function storyModelsText(stages: StageRecord[]): string {
+  const { writing, sorting } = storyModelNames(stages);
+  if (!writing.length) return sorting.length ? `changes sorted by ${joinAnd(sorting)}` : "";
+  return `${joinAnd(writing)}${sorting.length ? `, changes sorted by ${joinAnd(sorting)}` : ""}`;
+}
+
+// ── Markdown for a pull request description ─────────────────────────
+
+/** GitHub refuses pull request descriptions longer than 65,536 characters. */
+export const PR_DESCRIPTION_LIMIT = 65_536;
+
+/**
+ * "58,790 characters · fits a pull request description", or
+ * "124k characters — longer than a GitHub PR description allows (65,536)".
+ * Said the same way by the export dialog and `himyc export`.
+ */
+export function markdownFitText(length: number, limit = PR_DESCRIPTION_LIMIT): string {
+  if (length <= limit)
+    return `${length.toLocaleString("en")} characters · fits a pull request description`;
+  return `${Math.round(length / 1000).toLocaleString("en")}k characters — longer than a GitHub PR description allows (${limit.toLocaleString("en")})`;
+}
+
+// ── fonts inside the file ───────────────────────────────────────────
+
+/** The house theme's fonts (Paper and Ink): what pages made without a browser embed. */
+export const HOUSE_FONTS = {
+  serif: "Newsreader Variable",
+  sans: "Instrument Sans Variable",
+  mono: "JetBrains Mono Variable",
+} as const;
+
+/**
+ * The rule with its WOFF2 file inlined and every other source dropped: a
+ * fallback such as `url(/assets/x.woff) format("woff")` would point outside
+ * the file (and break the page's CSP).
+ */
+export function inlineFontRule(cssText: string, dataUrl: string): string {
+  return cssText.replace(/src\s*:[^;}]*/, (src) => {
+    const format = /url\([^)]*\)\s*(format\([^)]*\))?/.exec(src)?.[1] ?? 'format("woff2")';
+    return `src: url(${dataUrl}) ${format}`;
+  });
+}
+
+export interface FontFaceInfo {
+  /** The rule as written. */
+  cssText: string;
+  /** Its first family name, unquoted. */
+  family: string;
+  /** Its WOFF2 file, as the rule names it; null when it has none. */
+  woff2: string | null;
+  italic: boolean;
+  /** Does its unicode-range include basic Latin letters? */
+  latin: boolean;
+}
+
+const prop = (css: string, name: string) =>
+  new RegExp(`(?:^|[;{\\s])${name}\\s*:\\s*([^;}]*)`, "i").exec(css)?.[1]?.trim() ?? "";
+
+/** The first family of a font-family value, unquoted. */
+export function firstFamily(value: string): string {
+  return (value.split(",")[0] ?? "").trim().replace(/^["']|["']$/g, "");
+}
+
+/** Does a unicode-range include basic Latin letters? (No range means all of Unicode.) */
+export function coversLatin(range: string): boolean {
+  if (!range.trim()) return true;
+  return range.split(",").some((part) => {
+    const m = /U\+([0-9A-F?]+)(?:-([0-9A-F]+))?/i.exec(part.trim());
+    if (!m) return false;
+    const lo = Number.parseInt(m[1]!.replace(/\?/g, "0"), 16);
+    const hi = m[2] ? Number.parseInt(m[2], 16) : Number.parseInt(m[1]!.replace(/\?/g, "F"), 16);
+    return lo <= 0x41 && hi >= 0x7a;
+  });
+}
+
+/** What an `@font-face` rule is for; null for any other rule. */
+export function fontFaceInfo(cssText: string): FontFaceInfo | null {
+  if (!/^\s*@font-face/i.test(cssText)) return null;
+  const src = prop(cssText, "src");
+  const woff2 =
+    [...src.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)]
+      .map((m) => m[1]!)
+      .find((u) => /\.woff2(\?|#|$)/.test(u)) ?? null;
+  return {
+    cssText,
+    family: firstFamily(prop(cssText, "font-family")),
+    woff2,
+    italic: /italic|oblique/i.test(prop(cssText, "font-style")),
+    latin: coversLatin(prop(cssText, "unicode-range")),
+  };
+}
+
+/** Every `@font-face` rule in a stylesheet's text. */
+export function fontFacesIn(css: string): FontFaceInfo[] {
+  return [...css.matchAll(/@font-face\s*\{[^}]*\}/gi)].flatMap((m) => fontFaceInfo(m[0]) ?? []);
+}
+
+/**
+ * The faces a page needs for these families: Latin, WOFF2, upright styles
+ * first (they carry most of the text).
+ */
+export function pickFontFaces(faces: FontFaceInfo[], families: Iterable<string>): FontFaceInfo[] {
+  const want = new Set(families);
+  return faces
+    .filter((f) => want.has(f.family) && f.latin && f.woff2)
+    .sort((a, b) => Number(a.italic) - Number(b.italic));
 }

@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import {
@@ -17,6 +18,8 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   buildEnvelope,
+  houseFontCss,
+  markdownInfo,
   PR_DESCRIPTION_LIMIT,
   privacySummary,
   renderExportHtml,
@@ -24,6 +27,7 @@ import {
   storyModels,
   storyToMarkdown,
 } from "../src";
+import { bigStory } from "./big-story";
 
 function fixture(name: string) {
   const raw = JSON.parse(
@@ -82,6 +86,9 @@ describe("Markdown export", () => {
 
   it("puts each step's notes under the code they explain, as fenced diffs", () => {
     const step = md.slice(md.indexOf("## 05 ·"), md.indexOf("## 06 ·"));
+    // the code folds away under a summary, so the prose reads on
+    expect(step).toContain("<details>\n<summary>The code: 1 change in 1 file</summary>\n\n");
+    expect(step.indexOf("</details>")).toBeGreaterThan(step.indexOf("2. **line"));
     expect(step).toContain("`src/payments/service.ts` · lines 1–28");
     expect(step).toContain('```diff\n import { db } from "../db/client";');
     expect(step).toContain('+import { idempotencyKey } from "./keys";');
@@ -108,7 +115,9 @@ describe("Markdown export", () => {
     expect(md).toContain("`pnpm-lock.yaml` | +2 −2 |");
   });
 
-  it("answers the seven questions", () => {
+  it("answers the seven questions up front, in short", () => {
+    expect(md.indexOf("**In short**")).toBeGreaterThan(md.indexOf("**acme/shop#482**"));
+    expect(md.indexOf("**In short**")).toBeLessThan(md.indexOf("## 01 ·"));
     expect(md).toContain("1. **What problem was solved?** When checkout timed out");
     expect(md).toContain("5. **What are the important pieces?**");
     expect(md).toContain("   - idempotencyKey(): one stable key per payment attempt (step 03)");
@@ -147,22 +156,40 @@ describe("Markdown export", () => {
         ],
       },
     });
-    expect(storyModels(generated)).toEqual(["Haiku 4.5", "Opus 5.5"]);
-    expect(storyToMarkdown(generated, bundle)).toContain(
-      "written by Haiku 4.5 and Opus 5.5 through Claude Code",
-    );
+    // the writing models first, then the ones that sorted the changes, as the reader says it
+    expect(storyModels(generated)).toEqual(["Opus 5.5", "Haiku 4.5"]);
+    const out = storyToMarkdown(generated, bundle);
+    expect(out).toContain("written by Opus 5.5, changes sorted by Haiku 4.5, through Claude Code");
+    expect(out).not.toContain("your Claude Code");
   });
 
   it("appends saved questions, and shortens long snippets", () => {
     const withQa = storyToMarkdown(story, bundle, {
-      answers: [answer(), answer({ id: "a2", status: "error", question: "Broken?" })],
+      answers: [
+        answer({ model: "opus", servedModel: "claude-opus-5-5" }),
+        answer({ id: "a2", status: "error", question: "Broken?" }),
+        answer({
+          id: "a3",
+          question: "Is <T> generic?",
+          answer: "# Short answer\n\nYes.\n\n```md\n# kept in code\n```\n\n## More",
+          model: "sonnet",
+          servedModel: "claude-sonnet-5-5",
+        }),
+      ],
     });
     expect(withQa).toContain("## Questions asked about this story");
     expect(withQa).toContain("**Why check the table first?**");
+    // the model that answered, with its version
     expect(withQa).toContain(
       "About *Charging at most once*, note 1 · answered by Opus 5.5 (high effort)",
     );
+    expect(withQa).toContain("answered by Sonnet 5.5");
     expect(withQa).not.toContain("Broken?");
+    // questions can't open HTML tags; an answer's headings sit under its question
+    expect(withQa).toContain("**Is &lt;T> generic?**");
+    expect(withQa).toContain("#### Short answer\n\nYes.");
+    expect(withQa).toContain("```md\n# kept in code\n```");
+    expect(withQa).toContain("\n##### More");
 
     const short = storyToMarkdown(story, bundle, { maxSnippetLines: 6 });
     expect(short).toMatch(/@@ … \d+ lines? not shown … @@/);
@@ -203,10 +230,10 @@ describe("Markdown export", () => {
     expect(out).toContain("**Why it works.** Use `a ? b : c ;` and `x  y` twice[^P1]. Then more.");
   });
 
-  it("fits a pull request description: steps keep their notes' code and list the rest", () => {
+  it("lists a step's other changes when only the notes' code fits", () => {
     const full = storyToMarkdown(story, bundle, { maxLength: Number.POSITIVE_INFINITY });
     expect(full).not.toContain("not shown here");
-    const tight = storyToMarkdown(story, bundle, { maxLength: 1 });
+    const tight = storyToMarkdown(story, bundle, { maxSnippetsPerStep: 0 });
     expect(tight.length).toBeLessThan(full.length);
     // step 04 has no notes: its changes are listed, not shown
     const step4 = tight.slice(tight.indexOf("## 04 ·"), tight.indexOf("## 05 ·"));
@@ -218,10 +245,98 @@ describe("Markdown export", () => {
     const step5 = tight.slice(tight.indexOf("## 05 ·"), tight.indexOf("## 06 ·"));
     expect(step5).toContain("`src/payments/service.ts`");
     expect(step5).toMatch(/1\. \*\*line \d+\*\* — our side: already recorded\?/);
-    expect(tight).toContain("the offline page (.html) shows all the code");
+    expect(tight).toContain(
+      "Some steps list changes instead of showing them, so this fits a pull request description; the offline page (.html) has the whole story.",
+    );
     // the default budget is GitHub's limit, which the reference story fits whole
-    expect(storyToMarkdown(story, bundle)).toBe(full);
+    expect(markdownInfo(story, bundle)).toEqual({
+      markdown: full,
+      length: full.length,
+      limit: PR_DESCRIPTION_LIMIT,
+      fits: true,
+      level: "whole",
+    });
+    expect(full).not.toContain("pull request description");
     expect(PR_DESCRIPTION_LIMIT).toBe(65_536);
+  });
+
+  it("tells a step with less and less code until it fits", () => {
+    const step = (md: string) => md.slice(md.indexOf("## 03 ·"), md.indexOf("## 04 ·"));
+    const { story: big, bundle: code } = bigStory(40);
+    const at = (maxLength: number) => markdownInfo(big, code, { maxLength });
+    const whole = at(Number.POSITIVE_INFINITY);
+    expect(whole.level).toBe("whole");
+    const shorter = at(whole.length - 1);
+    expect(shorter.level).toBe("snippets");
+    expect(shorter.markdown).toContain("Long snippets are shortened, so this fits");
+
+    // only the noted lines, ±2
+    const lines = at(Math.round(whole.length * 0.75));
+    expect(lines.level).toBe("noted-lines");
+    // the note is on the hunk's 6th line: lines 4–8 show
+    expect(step(lines.markdown)).toContain(
+      "```diff\n@@ … 3 lines not shown … @@\n                 .putMetadata(",
+    );
+    expect(lines.markdown).toContain(
+      "Steps show only the lines their notes point at, so this fits",
+    );
+
+    // the notes as `path:line` — note, without code
+    const list = at(Math.round(whole.length * 0.4));
+    expect(list.level).toBe("note-list");
+    expect(step(list.markdown)).not.toContain("```");
+    expect(step(list.markdown)).toContain(
+      "- `services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service/order/PaymentIntentService1.kt:24` — In `PaymentIntentService1.kt`, a lunch paid at the counter",
+    );
+    expect(step(list.markdown)).toContain("*The code isn't shown here: 40 changes in 10 files — ");
+
+    // the first notes, then how many more
+    const capped = at(Math.round(whole.length * 0.2));
+    expect(capped.level).toBe("capped-notes");
+    expect(step(capped.markdown)).toMatch(
+      /\*…and \d+ more notes — the offline page \(\.html\) has them all\.\*/,
+    );
+    for (const info of [shorter, lines, list, capped]) {
+      expect(info.fits).toBe(true);
+      expect(info.length).toBeLessThanOrEqual(info.limit);
+      expect(info.length).toBe(info.markdown.length);
+      expect(info.markdown).toContain("so this fits a pull request description");
+    }
+  });
+
+  it("fits a 150-block change with a note on every block, and a 266-block one", () => {
+    for (const [blocks, steps] of [
+      [150, 1],
+      [266, 3],
+    ] as const) {
+      const { story: big, bundle: code } = bigStory(blocks, { steps });
+      const full = markdownInfo(big, code, { maxLength: Number.POSITIVE_INFINITY });
+      expect(full.length).toBeGreaterThan(3 * PR_DESCRIPTION_LIMIT);
+      // the whole story is too long for GitHub, and its colophon says so
+      expect(full.markdown).toContain(
+        `This Markdown is ${full.length.toLocaleString("en")} characters, longer than a GitHub pull request description allows (65,536)`,
+      );
+      const info = markdownInfo(big, code);
+      expect(info.length).toBeLessThanOrEqual(PR_DESCRIPTION_LIMIT);
+      expect(info.fits).toBe(true);
+      expect(info.markdown).toContain("so this fits a pull request description");
+      expect(info.markdown).not.toContain("longer than");
+      // every step still says what it changed
+      expect(info.markdown.match(/<summary>The code: /g)).toHaveLength(steps);
+    }
+  });
+
+  it("says how long it is when even the shortest telling is too long", () => {
+    const { story: big, bundle: code } = bigStory(20);
+    const huge = answer({ storyId: big.id, answer: "A very long answer. ".repeat(4_000) });
+    const info = markdownInfo(big, code, { answers: [huge] });
+    expect(info.fits).toBe(false);
+    expect(info.level).toBe("capped-notes");
+    expect(info.length).toBeGreaterThan(PR_DESCRIPTION_LIMIT);
+    expect(info.markdown).toContain(
+      `but this Markdown is still ${info.length.toLocaleString("en")} characters, longer than a GitHub pull request description allows (65,536); the offline page (.html) has the whole story.`,
+    );
+    expect(info.markdown).not.toContain("so this fits");
   });
 
   it("names a local commit by the sha its revision resolved to", () => {
@@ -242,6 +357,69 @@ describe("Markdown export", () => {
 
 describe("offline page and story data", () => {
   const { story, bundle } = fixture("retry-idempotency");
+
+  it("leaves this computer out of the offline page: no repository path, no costs", () => {
+    const local = ChangeStory.parse({
+      ...story,
+      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "HEAD" },
+      provenance: {
+        ...story.provenance,
+        stages: [
+          {
+            name: "narrative",
+            runner: "claude-code-cli",
+            model: "opus",
+            servedModel: "claude-opus-5-5",
+            durationMs: 1,
+            inputTokens: 1200,
+            outputTokens: 300,
+            costUsd: 0.42,
+            costKind: "subscription-estimate",
+            cached: false,
+          },
+        ],
+      },
+    });
+    const env = buildEnvelope({ story: local, bundle, exportedBy: "engine" });
+    expect(ExportEnvelope.parse(env).story.source).toEqual({
+      kind: "local-commit",
+      repoPath: "bovi",
+      rev: "HEAD",
+    });
+    const json = JSON.stringify(env);
+    expect(json).not.toContain("/Users/me");
+    expect(json).not.toMatch(/costUsd|costKind|inputTokens|outputTokens/);
+    expect(env.story.provenance.stages[0]).toMatchObject({ model: "opus", durationMs: 1 });
+    // the story itself is untouched
+    expect(local.provenance.stages[0]!.costUsd).toBe(0.42);
+  });
+
+  it("embeds the house fonts from the built reader", () => {
+    const web = mkdtempSync(join(tmpdir(), "himyc-fonts-"));
+    mkdirSync(join(web, "assets"));
+    writeFileSync(
+      join(web, "assets", "index-x.css"),
+      [
+        '@font-face{font-family:Newsreader Variable;font-style:italic;src:url(/assets/news-italic.woff2)format("woff2")}',
+        '@font-face{font-family:Newsreader Variable;font-style:normal;src:url(/assets/news-latin.woff2)format("woff2-variations");unicode-range:U+??,U+131}',
+        '@font-face{font-family:Newsreader Variable;font-style:normal;src:url(/assets/news-viet.woff2)format("woff2");unicode-range:U+102-103}',
+        '@font-face{font-family:Lora Variable;src:url(/assets/lora.woff2)format("woff2")}',
+        ".x{color:red}",
+      ].join(""),
+    );
+    for (const f of ["news-latin", "news-viet", "news-italic", "lora"])
+      writeFileSync(join(web, "assets", `${f}.woff2`), f);
+    const css = houseFontCss(web);
+    expect(css.match(/@font-face/g)).toHaveLength(2);
+    expect(css).toContain(
+      `src: url(data:font/woff2;base64,${Buffer.from("news-latin").toString("base64")}) format("woff2-variations")`,
+    );
+    // upright first: it carries most of the text
+    expect(css.indexOf("font-style:normal")).toBeLessThan(css.indexOf("font-style:italic"));
+    expect(css).not.toContain("Lora");
+    expect(css).not.toContain("/assets/");
+    expect(houseFontCss(join(web, "nowhere"))).toBe("");
+  });
 
   it("builds a valid envelope with only this story's finished answers", () => {
     const env = buildEnvelope({

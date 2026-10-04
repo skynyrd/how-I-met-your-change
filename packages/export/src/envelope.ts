@@ -1,5 +1,7 @@
 // Assembling an export (Epic 16): the envelope, the offline page from the
 // reader template, and the {story, bundle} JSON that `himyc --out` writes.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import {
   type Answer,
@@ -12,6 +14,11 @@ import {
   type ExportTokens,
   exportedCode,
   fillExportTemplate,
+  fontFacesIn,
+  HOUSE_FONTS,
+  inlineFontRule,
+  pickFontFaces,
+  shareableStory,
 } from "@himyc/schema";
 
 export interface EnvelopeInput {
@@ -26,6 +33,10 @@ export interface EnvelopeInput {
   layouts?: ExportLayout[];
 }
 
+/**
+ * The data inside an offline page. The story is the shareable one: the
+ * repository by its folder name, no cost estimates or token counts.
+ */
 export function buildEnvelope(input: EnvelopeInput): ExportEnvelope {
   const answers = (input.answers ?? []).filter(
     (a) => a.storyId === input.story.id && a.status === "done",
@@ -35,7 +46,7 @@ export function buildEnvelope(input: EnvelopeInput): ExportEnvelope {
     formatVersion: EXPORT_FORMAT_VERSION,
     exportedAt: input.exportedAt ?? new Date().toISOString(),
     exportedBy: input.exportedBy,
-    story: input.story,
+    story: shareableStory(input.story),
     bundle: input.bundle,
     answers,
     ...(input.theme ? { theme: input.theme } : {}),
@@ -66,6 +77,35 @@ export function renderExportHtml(
   });
 }
 
+/**
+ * The house theme's fonts (Paper and Ink) as `@font-face` rules with the
+ * WOFF2 files inlined, read from the built reader (apps/web dist): what an
+ * offline page made without a browser embeds. Latin only, upright first;
+ * faces past the budget are left out (the page falls back to system fonts
+ * for them). "" when the reader isn't built.
+ */
+export function houseFontCss(webRoot: string, budget = 1_200_000): string {
+  const assets = join(webRoot, "assets");
+  if (!existsSync(assets)) return "";
+  const css = readdirSync(assets)
+    .filter((f) => f.endsWith(".css"))
+    .map((f) => readFileSync(join(assets, f), "utf8"))
+    .join("\n");
+  const out: string[] = [];
+  let used = 0;
+  for (const face of pickFontFaces(fontFacesIn(css), Object.values(HOUSE_FONTS))) {
+    // "/assets/x.woff2" (or "./x.woff2" beside the stylesheet)
+    const name = face.woff2!.split(/[?#]/)[0]!.split("/").pop()!;
+    const file = join(assets, name);
+    if (!existsSync(file)) continue;
+    const data = `data:font/woff2;base64,${readFileSync(file).toString("base64")}`;
+    if (used + data.length > budget) continue;
+    used += data.length;
+    out.push(inlineFontRule(face.cssText, data));
+  }
+  return out.join("\n");
+}
+
 /** `{story, bundle}`, exactly as `himyc <input> --out` writes it. */
 export function storyJson(story: ChangeStory, bundle: DiffBundle): string {
   return JSON.stringify({ story, bundle }, null, 2);
@@ -75,7 +115,7 @@ export function storyJson(story: ChangeStory, bundle: DiffBundle): string {
 export function privacySummary(envelope: Pick<ExportEnvelope, "story" | "bundle" | "answers">) {
   const code = exportedCode(envelope.bundle);
   const qa = envelope.answers.length;
-  const n = (k: number, word: string) => `${k} ${word}${k === 1 ? "" : "s"}`;
+  const n = (k: number, word: string) => `${k.toLocaleString("en")} ${word}${k === 1 ? "" : "s"}`;
   const files = `${n(code.files, "changed file")}${code.contextFiles ? ` and ${n(code.contextFiles, "unchanged file")} read for context` : ""}`;
   return [
     `Includes ${files}: ${n(code.lines, "line")} of code${qa ? `, and ${n(qa, "saved question")}` : ""}.`,
