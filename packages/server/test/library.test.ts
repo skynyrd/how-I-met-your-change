@@ -1,0 +1,126 @@
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { FakeRunner } from "@himyc/models";
+import { ChangeStory, DiffBundle, type JobEvent, type LibraryItem } from "@himyc/schema";
+import { Store } from "@himyc/store";
+import { describe, expect, it } from "vitest";
+import { createApp, Engine, type JobRunner } from "../src";
+
+const TOKEN = "test-token-0123456789";
+const PORT = 4322;
+
+const fixture = JSON.parse(
+  readFileSync(new URL("../../fixtures/data/retry-idempotency.json", import.meta.url), "utf8"),
+) as { story: unknown; bundle: unknown };
+
+function saved(store: Store, id: string, generatedAt: string) {
+  const story = ChangeStory.parse(fixture.story);
+  story.id = id;
+  story.provenance.generatedAt = generatedAt;
+  store.saveStory(story, DiffBundle.parse(fixture.bundle));
+}
+
+/** Just enough of a JobRunner: two stories being told, one of them a re-run. */
+function jobs(running: { id: string; storyId?: string; input: string; events?: JobEvent[] }[]) {
+  const all = running.map((j) => ({
+    ...j,
+    status: "running" as const,
+    createdAt: "2026-10-04T10:00:00Z",
+    events: j.events ?? [],
+  }));
+  return {
+    list: () => all,
+    get: (id: string) => all.find((j) => j.id === id),
+    forStory: (id: string) => all.find((j) => j.storyId === id),
+  } as unknown as JobRunner;
+}
+
+function app(running: Parameters<typeof jobs>[0] = []) {
+  const store = new Store(mkdtempSync(join(tmpdir(), "himyc-srv-lib-")));
+  saved(store, "00000000000000a1", "2026-10-01T00:00:00Z");
+  saved(store, "00000000000000a2", "2026-10-02T00:00:00Z");
+  const engine = new Engine({ store, runner: new FakeRunner(() => ({ value: {} })) });
+  return createApp({ engine, jobs: jobs(running), token: TOKEN, port: () => PORT });
+}
+
+const req = (path: string, init: RequestInit = {}, auth = true) =>
+  new Request(`http://127.0.0.1:${PORT}${path}`, {
+    ...init,
+    headers: { host: `127.0.0.1:${PORT}`, ...(auth ? { authorization: `Bearer ${TOKEN}` } : {}) },
+  });
+
+describe("the library API (Epic 16)", () => {
+  it("lists cards with repository, change, models and counts", async () => {
+    const res = await app().request(req("/api/stories"));
+    expect(res.status).toBe(200);
+    const list = (await res.json()) as LibraryItem[];
+    expect(list.map((s) => s.id)).toEqual(["00000000000000a2", "00000000000000a1"]);
+    expect(list[0]).toMatchObject({
+      repo: { name: "acme/shop", kind: "github" },
+      sourceKind: "pr",
+      sourceLabel: "PR #482",
+      changedAt: "2026-09-23T08:40:00Z",
+      status: "complete",
+      files: 11,
+      steps: 8,
+      warnings: 0,
+      models: [{ label: "Hand-written" }],
+    });
+  });
+
+  it("shows the stories being told first", async () => {
+    const list = (await (
+      await app([
+        { id: "job-1", storyId: "00000000000000a1", input: "acme/shop#482" },
+        {
+          id: "job-2",
+          storyId: "00000000000000b1",
+          input: "/Users/me/code/bovi",
+          events: [
+            { type: "partial", headline: "Lunch orders wait for the kitchen.", chapters: [] },
+          ],
+        },
+      ]).request(req("/api/stories"))
+    ).json()) as LibraryItem[];
+    expect(list.map((s) => [s.id, s.status, s.jobId])).toEqual([
+      ["00000000000000b1", "running", "job-2"],
+      ["00000000000000a2", "complete", undefined],
+      ["00000000000000a1", "running", "job-1"],
+    ]);
+    expect(list[0]).toMatchObject({
+      title: "Lunch orders wait for the kitchen.",
+      repo: { name: "bovi", kind: "local" },
+    });
+  });
+
+  it("deletes a story only with the launch token, and not while it is being told", async () => {
+    const a = app([{ id: "job-1", storyId: "00000000000000a1", input: "x" }]);
+    expect(
+      (await a.request(req("/api/stories/00000000000000a2", { method: "DELETE" }, false))).status,
+    ).toBe(401);
+    expect(
+      (
+        await a.request(
+          new Request(`http://127.0.0.1:${PORT}/api/stories/00000000000000a2`, {
+            method: "DELETE",
+            headers: {
+              host: `127.0.0.1:${PORT}`,
+              authorization: `Bearer ${TOKEN}`,
+              origin: "https://evil.example",
+            },
+          }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (await a.request(req("/api/stories/00000000000000a1", { method: "DELETE" }))).status,
+    ).toBe(409);
+    expect(
+      (await a.request(req("/api/stories/00000000000000a2", { method: "DELETE" }))).status,
+    ).toBe(204);
+    expect((await a.request(req("/api/stories/00000000000000a2"))).status).toBe(404);
+    const list = (await (await a.request(req("/api/stories"))).json()) as LibraryItem[];
+    expect(list.map((s) => s.id)).toEqual(["00000000000000a1"]);
+  });
+});

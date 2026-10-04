@@ -63,8 +63,15 @@ Out of scope: the core features owned by Epics 04–12.
 ## TODO
 
 ### Entry & library
-- [ ] Home: URL/path input with validation and examples; paste-to-start;
-      library list (title, repo, date, status), from Epic 16
+- [x] Home: URL/path input with validation and examples; library list
+      (title, repo, date, status), from Epic 16
+      _2026-10-04: the library is a grid of story cards with repository badges, models with
+      versions, counts and status, filters by repository and headline, and delete (owner's
+      request; see Epic 08 "Library cards and badges"). Errors from the engine show under the
+      input; empty and engine-less states explain what to do; the top bar keeps one line on
+      phones (the mark alone below 440 px). Checked at 1440, 1920, 390 and 360 px in Paper,
+      Ink, Dracula, Solarized Light and Gruvbox._
+- [ ] Paste-to-start (start as soon as a link is pasted)
 - [ ] Re-open a cached story instantly. "Regenerate with another model"
       action (uses `rerun`)
 

@@ -71,7 +71,8 @@ References for the target feel (not to copy):
 - Purple/blue AI gradients, glows, glassmorphism, neon borders
 - Sparkle or "magic" icons, robot avatars, "AI-generated" badges
 - Chat bubbles, a chat sidebar, typing indicators with dots
-- Card grids, dashboard tiles, KPI blocks
+- Card grids, dashboard tiles, KPI blocks (exception: the library's story
+  cards, at the owner's request — see "Library cards and badges")
 - Pills and tags everywhere. Chips only for genuinely selectable filters
 - Default Tailwind/shadcn look: `rounded-xl`, `shadow-md`, slate palette,
   Inter at 14 px
@@ -209,6 +210,30 @@ light and dark.
 ## Themes (2026-10-04, owner)
 
 Beyond the day/night editions there are 13 more themes, each with its own colors and its own serif/sans/mono trio (all open fonts, self-hosted). The editorial rules still hold (one accent, no cards or gradients); the accent of each theme comes from its source palette. Contrast is enforced for every theme (see the decision log). The theme menu in the top bar previews each theme in its own colors and fonts.
+
+## Library cards and badges (2026-10-04, owner override)
+
+The owner asked for the home page's "Your stories" to be **cards with
+badges** (the repository, the change). This is a deliberate exception to
+"rules, not cards" and "no pills", limited to the library (home page):
+
+- Cards are flat: `--paper-2` (reference stories: transparent) with one
+  `--rule` hairline border and a 4 px radius. No gradients, no shadows; hover
+  darkens the border to `--ink-3` and underlines the headline in `--mark`;
+  keyboard focus rings the whole card (`--focus`).
+- A card is a single link (the headline, stretched over the card), so it has
+  one tab stop and its accessible name is the headline.
+- Badges are small sans text with a `--rule` border on `--paper` (the
+  repository) or plain mono text (the change). Status is a bordered label:
+  quiet for complete, `--mark` for partial, `--diff-del-ink` with ✕ for
+  failed, dashed for a story being told. Partial and failed cards also carry
+  a 2 px top rule in the same color.
+- Repository filters are toggle buttons (genuinely selectable filters, which
+  the anti-pattern list allows); with more than six repositories they become
+  a select.
+- Only theme tokens; every text/background pair is one `themeVars()` already
+  checks, so the library stays AA in all 15 themes (axe runs per theme in
+  `e2e/library*.spec.ts`).
 
 ## TODO
 
