@@ -1,4 +1,10 @@
-import type { Answer, EffortLevel, ModelOption, ModelSetting } from "@himyc/schema";
+import {
+  type Answer,
+  type EffortLevel,
+  type ModelOption,
+  type ModelSetting,
+  richTextToPlain,
+} from "@himyc/schema";
 import {
   type FormEvent,
   forwardRef,
@@ -8,7 +14,9 @@ import {
   useState,
 } from "react";
 import type { ApiDataSource } from "../data/source";
+import { ModelOptions } from "../new/ModelOptions";
 import { EFFORT_LEVELS } from "../new/modelChoice";
+import { answerMeta, labelFor } from "../new/modelNames";
 import styles from "./AskBox.module.css";
 import { Markdown } from "./Markdown";
 
@@ -95,7 +103,7 @@ export const AskBox = forwardRef<
       question: text,
       ...(focus ? { note: focus } : {}),
       text: "",
-      status: "Asking Claude",
+      status: `Asking ${labelFor(setting.model ?? "sonnet", models)}`,
     });
     try {
       const { answerId } = await api.ask(storyId!, {
@@ -146,12 +154,7 @@ export const AskBox = forwardRef<
                 {a.question}
               </p>
               <Markdown text={a.answer} className={styles.a} />
-              <p className={styles.meta}>
-                {a.model}
-                {a.effort ? ` · ${a.effort}` : ""}
-                {a.durationMs ? ` · ${Math.round(a.durationMs / 1000)}s` : ""}
-                {a.filesRead.length ? ` · read ${a.filesRead.join(", ")}` : ""}
-              </p>
+              <p className={styles.meta}>{answerMeta(a)}</p>
             </li>
           ))}
           {live ? (
@@ -212,12 +215,7 @@ export const AskBox = forwardRef<
                 onChange={(e) => choose({ model: e.target.value })}
                 aria-label="Model for answers"
               >
-                <option value="">Default (sonnet)</option>
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
+                <ModelOptions models={models} defaultModel="sonnet" />
               </select>
             </label>
             <label className={styles.select}>
@@ -261,10 +259,8 @@ export const AskBox = forwardRef<
   );
 });
 
+/** The note's first words without markup (no stray backticks or {{tokens}}). */
 function plainStart(t: string) {
-  const s = t
-    .replace(/\{\{(ref|claim|concept):[^}]+\}\}/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const s = richTextToPlain(t).replace(/\s+/g, " ").trim();
   return s.length > 80 ? `${s.slice(0, 79)}…` : s;
 }

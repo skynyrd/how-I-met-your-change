@@ -9,7 +9,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EngineError, toJsonSchema } from "@himyc/schema";
+import { EngineError, modelLabel, toJsonSchema } from "@himyc/schema";
+import { LATEST_MODELS } from "../catalog";
 import { McpToolServer } from "../mcp-http";
 import { generateValidated, type RawAttempt } from "../structured";
 import { ToolExecutor } from "../tools";
@@ -75,6 +76,8 @@ export interface ClaudeCodeRunnerOptions {
 }
 
 interface StreamResult {
+  /** From the init event: the model Claude Code resolved `--model` to. */
+  servedModel?: string;
   subtype?: string;
   is_error?: boolean;
   result?: string;
@@ -151,11 +154,17 @@ export class ClaudeCodeRunner implements ModelRunner {
   }
 
   async listModels(): Promise<ModelInfo[]> {
+    const alias = (id: string, label: string, tier: ModelInfo["tier"]): ModelInfo => ({
+      id,
+      label,
+      ...(tier ? { tier } : {}),
+      ...(LATEST_MODELS[id] ? { latest: LATEST_MODELS[id] } : {}),
+    });
     return [
-      { id: "opus", label: "Claude Opus (latest)", tier: "frontier" },
-      { id: "sonnet", label: "Claude Sonnet (latest)", tier: "balanced" },
-      { id: "haiku", label: "Claude Haiku (latest)", tier: "fast" },
-      { id: "fable", label: "Claude Fable (latest)", tier: "frontier" },
+      alias("opus", "Opus", "frontier"),
+      alias("sonnet", "Sonnet", "balanced"),
+      alias("haiku", "Haiku", "fast"),
+      alias("fable", "Fable", "frontier"),
     ];
   }
 
@@ -166,7 +175,12 @@ export class ClaudeCodeRunner implements ModelRunner {
 
   async generateText(req: GenerateBase): Promise<TextResult> {
     const raw = await this.invoke(req, req.messages, undefined);
-    return { text: raw.text ?? "", usage: raw.usage, toolTrace: raw.toolTrace };
+    return {
+      text: raw.text ?? "",
+      usage: raw.usage,
+      toolTrace: raw.toolTrace,
+      ...(raw.servedModel ? { servedModel: raw.servedModel } : {}),
+    };
   }
 
   // ── one CLI invocation ─────────────────────────────────────────
@@ -245,6 +259,7 @@ export class ClaudeCodeRunner implements ModelRunner {
         usage.cachedInputTokens = result.usage.cache_read_input_tokens;
       if (result.total_cost_usd !== undefined) usage.costUsd = result.total_cost_usd;
       const attempt: RawAttempt = { usage, toolTrace: tools?.trace ?? [] };
+      if (result.servedModel) attempt.servedModel = result.servedModel;
       if (result.structured_output !== undefined && result.structured_output !== null)
         attempt.value = result.structured_output;
       if (result.result !== undefined) attempt.text = result.result;
@@ -283,6 +298,8 @@ export class ClaudeCodeRunner implements ModelRunner {
       let blockKind: "thinking" | "text" | "structured" | "tool" | null = null;
       let partialJson = "";
       let silentReported = false;
+      /** The model Claude Code reports in its init event ("claude-opus-5-5"). */
+      let served: string | undefined;
       const activity = (next: ActivityPhase, detail?: string) => {
         phase = next;
         req.onEvent?.({
@@ -291,6 +308,7 @@ export class ClaudeCodeRunner implements ModelRunner {
           elapsedMs: Date.now() - started,
           outputChars,
           ...(detail ? { detail } : {}),
+          ...(served ? { model: served } : {}),
         });
       };
       activity(
@@ -339,7 +357,7 @@ export class ClaudeCodeRunner implements ModelRunner {
             reject(err);
           });
           stop();
-        } else resolve(value!);
+        } else resolve(served ? { ...value!, servedModel: served } : value!);
       };
       const stop = () => {
         if (child.exitCode !== null) return;
@@ -367,10 +385,19 @@ export class ClaudeCodeRunner implements ModelRunner {
         }
         lastOutput = Date.now();
         if (silentReported) silentReported = false;
+        const isInit = ev.type === "system" && ev.subtype === "init";
+        if (isInit && typeof ev.model === "string" && ev.model.trim())
+          served = ev.model.trim().slice(0, 100);
         if (ev.type !== "stream_event" || phase === "launching")
-          log?.({ t: Date.now() - started, type: ev.type, subtype: ev.subtype });
-        if (ev.type === "system" && ev.subtype === "init") {
-          activity("started", `Claude Code started · ${String(ev.model ?? req.model)}`);
+          log?.({
+            t: Date.now() - started,
+            type: ev.type,
+            subtype: ev.subtype,
+            // the model's name only: never the prompt or the answer
+            ...(isInit && served ? { model: served } : {}),
+          });
+        if (isInit) {
+          activity("started", `Claude Code started · ${modelLabel(served ?? req.model)}`);
           const problem = this.checkIsolation(ev, expectTools);
           if (problem === FALLBACK) finish(new IsolationFallback("our MCP server was not loaded"));
           else if (problem)

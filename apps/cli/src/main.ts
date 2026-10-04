@@ -19,6 +19,7 @@ import {
   type ErrorCode,
   isEngineError,
   ModelChoice,
+  modelLabel,
 } from "@himyc/schema";
 import { Engine, type RunningServer, doctor as runDoctor, startServer } from "@himyc/server";
 import { INPUT_EXAMPLES, parseInput } from "@himyc/sources";
@@ -314,8 +315,10 @@ async function doctor(engine: Engine): Promise<number> {
         c.startedAfterMs !== undefined
           ? `started after ${(c.startedAfterMs / 1000).toFixed(1)}s`
           : "never started";
+      const model = c.servedModel ?? c.model;
+      const who = `${model ? modelLabel(model) : ""}${c.effort ? ` at ${c.effort}` : ""}`;
       console.log(
-        `  ${c.outcome === "ok" ? "✓" : c.outcome === "error" ? "✗" : "…"} ${c.stage.padEnd(16)} ${(c.model ?? "").padEnd(8)} ${start}, ${c.outcome} ${took}${c.detail ? `\n      ${c.detail}` : ""}`,
+        `  ${c.outcome === "ok" ? "✓" : c.outcome === "error" ? "✗" : "…"} ${c.stage.padEnd(16)} ${who.padEnd(18)} ${start}, ${c.outcome} ${took}${c.detail ? `\n      ${c.detail}` : ""}`,
       );
     }
   }

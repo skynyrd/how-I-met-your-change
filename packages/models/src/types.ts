@@ -28,6 +28,8 @@ export interface ModelInfo {
   label: string;
   tier?: "frontier" | "balanced" | "fast";
   contextTokens?: number;
+  /** For an alias ("opus"): the model it resolved to when this version shipped. */
+  latest?: string;
 }
 
 export interface Usage {
@@ -105,6 +107,8 @@ export type RunnerEvent =
       /** Characters of answer (or thinking) received so far. */
       outputChars: number;
       detail?: string;
+      /** The model that is answering, once the runner reports it ("claude-opus-5-5"). */
+      model?: string;
     }
   /** The structured answer as streamed so far (incomplete JSON). */
   | { type: "partial"; json: string };
@@ -117,6 +121,13 @@ export interface GenerateObjectRequest<T> extends GenerateBase {
    * Returned messages trigger the same single repair round (D6.2).
    */
   validate?: (value: T) => string[];
+  /**
+   * Advisory checks (a note that is too long, a hunk without a note): they
+   * ask for the one repair round like `validate`, but an answer that still
+   * has them afterwards is accepted. If the repair breaks a hard rule, the
+   * first answer is kept.
+   */
+  advise?: (value: T) => string[];
 }
 
 export interface ObjectResult<T> {
@@ -124,12 +135,16 @@ export interface ObjectResult<T> {
   usage: Usage;
   toolTrace: ToolCallRecord[];
   repaired: boolean;
+  /** The model that actually answered, when the runner reports it. */
+  servedModel?: string;
 }
 
 export interface TextResult {
   text: string;
   usage: Usage;
   toolTrace: ToolCallRecord[];
+  /** The model that actually answered, when the runner reports it. */
+  servedModel?: string;
 }
 
 export interface ModelRunner {

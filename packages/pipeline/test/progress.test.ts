@@ -38,6 +38,30 @@ describe("ProgressTracker", () => {
     expect(events.at(-1)!.fraction).toBe(0.5);
   });
 
+  it("names the model once Claude Code reports it, and keeps it for the stage", () => {
+    t.runner("present", "present:C1", {
+      type: "activity",
+      phase: "started",
+      elapsedMs: 900,
+      outputChars: 0,
+      detail: "Claude Code started · Opus 5.5",
+      model: "claude-opus-5-5",
+    });
+    t.runner("present", "present:C1", {
+      type: "activity",
+      phase: "writing",
+      elapsedMs: 4000,
+      outputChars: 10,
+    });
+    expect(events.at(-1)).toMatchObject({
+      stage: "present",
+      model: "claude-opus-5-5",
+      summary: "Opus 5.5 is writing · 4s",
+    });
+    t.finish("present", "present:C1", 1);
+    expect(events.at(-1)).toMatchObject({ stage: "present", model: "claude-opus-5-5" });
+  });
+
   it("puts a silent call first", () => {
     t.runner("triage", "triage:2", {
       type: "activity",

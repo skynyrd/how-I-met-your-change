@@ -1,12 +1,15 @@
 // The engine: input → raw change → inventory → (consent) → story. Used by the
 // HTTP job runner and, through it, by the CLI (Epic 02).
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { buildInventory, isHardMechanical } from "@himyc/inventory";
 import {
   ClaudeCodeRunner,
   DEFAULT_PROFILES,
+  LATEST_MODELS,
   ModelRouter,
   type ModelRunner,
+  PINNED_MODELS,
   type Profile,
   type RunnerStatus,
 } from "@himyc/models";
@@ -22,9 +25,11 @@ import {
   type DiffBundle,
   type EgressPreview,
   EngineError,
+  isModelAlias,
   type ModelChoice,
   type ModelOption,
   type ModelSetting,
+  modelLabel,
   type SourceRef,
 } from "@himyc/schema";
 import {
@@ -36,6 +41,9 @@ import {
   TokenChain,
 } from "@himyc/sources";
 import type { Store } from "@himyc/store";
+
+/** A model name as Claude Code reports it ("claude-opus-5-5", "claude-opus-5-5[1m]"). */
+const SAFE_MODEL = /^[\w.:\-[\]@/]{1,100}$/;
 
 export interface EngineOptions {
   store: Store;
@@ -154,16 +162,72 @@ export class Engine {
     return storyIdFor(p.raw.source, p.raw.meta, this.profile(choice));
   }
 
-  /** Models offered in the UI: aliases follow the latest version; full names pin one. */
+  /**
+   * Models offered in the UI: aliases follow the latest version and are
+   * labelled with the one they resolve to today ("Opus 5.5 · always the
+   * latest"); full names pin a version.
+   */
   async models(): Promise<ModelOption[]> {
     const aliases = await this.runner.listModels();
+    const served = this.servedModels();
     return [
-      ...aliases.map((m) => ({ id: m.id, label: m.label, note: "always the latest" })),
-      { id: "claude-fable-5-1", label: "Fable 5.1" },
-      { id: "claude-opus-5-5", label: "Opus 5.5" },
-      { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
-      { id: "claude-haiku-4-5-20251001", label: "Haiku 4.5" },
+      ...aliases.map((m) => {
+        const resolves = served[m.id]?.model ?? m.latest ?? LATEST_MODELS[m.id];
+        return {
+          id: m.id,
+          label: modelLabel(resolves ?? m.id),
+          note: "always the latest",
+          ...(resolves ? { resolvesTo: resolves } : {}),
+        };
+      }),
+      ...PINNED_MODELS.map((id) => ({ id, label: modelLabel(id) })),
     ];
+  }
+
+  /** What each alias resolved to the last time a call reported it (data dir). */
+  servedModels(): Record<string, { model: string; seenAt: string }> {
+    try {
+      const raw = JSON.parse(readFileSync(this.servedFile, "utf8")) as unknown;
+      if (!raw || typeof raw !== "object") return {};
+      const out: Record<string, { model: string; seenAt: string }> = {};
+      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        const e = v as { model?: unknown; seenAt?: unknown };
+        if (isModelAlias(k) && typeof e?.model === "string" && SAFE_MODEL.test(e.model))
+          out[k] = { model: e.model, seenAt: typeof e.seenAt === "string" ? e.seenAt : "" };
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+
+  /** Remember what an alias resolved to (called whenever a call reports its model). */
+  rememberServed(requested: string, served: string) {
+    const alias = requested.trim().toLowerCase();
+    if (!isModelAlias(alias) || !SAFE_MODEL.test(served)) return;
+    const all = this.servedModels();
+    if (all[alias]?.model === served) return;
+    all[alias] = { model: served, seenAt: new Date().toISOString() };
+    try {
+      mkdirSync(dirname(this.servedFile), { recursive: true });
+      writeFileSync(this.servedFile, `${JSON.stringify(all, null, 2)}\n`, { mode: 0o600 });
+    } catch {
+      // a label cache only
+    }
+  }
+
+  /** A router for one run, which learns what the aliases resolve to. */
+  router(profile: Profile): ModelRouter {
+    return new ModelRouter(
+      new Map([[this.runner.info.id, this.runner]]),
+      profile,
+      {},
+      { onServed: (requested, served) => this.rememberServed(requested, served) },
+    );
+  }
+
+  private get servedFile(): string {
+    return join(this.store.root, "models.json");
   }
 
   /** What would leave the machine (Epic 13 D13.1). */
@@ -214,10 +278,7 @@ export class Engine {
         "INPUT_INVALID",
         "Consent is required before sending code to a model provider",
       );
-    const router = new ModelRouter(
-      new Map([[this.runner.info.id, this.runner]]),
-      this.profile(opts.models),
-    );
+    const router = this.router(this.profile(opts.models));
     const { story, bundle } = await analyzeChange(
       {
         source: p.raw.source,

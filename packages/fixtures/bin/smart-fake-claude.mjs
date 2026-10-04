@@ -36,15 +36,26 @@ const rpc = async (url, method, params) =>
     })
   ).json();
 for (const [, s] of servers) await rpc(s.url, "initialize", { protocolVersion: "2025-06-18" });
+// like Claude Code, report the model an alias resolves to
+const LATEST = {
+  opus: "claude-opus-5-5",
+  sonnet: "claude-sonnet-5-5",
+  haiku: "claude-haiku-4-5-20251001",
+  fable: "claude-fable-5-1",
+};
+const requested = flag("--model") ?? "opus";
 out({
   type: "system",
   subtype: "init",
   tools: ["StructuredOutput", ...(servers.length ? ["mcp__himyc__read_file"] : [])],
   mcp_servers: servers.map(([n]) => ({ name: n, status: "connected" })),
+  model: LATEST[requested] ?? requested,
 });
 
 // parse the labelled diff: ### U1  F2 path …  /  @@ F2.H1 …  /  L3    + text
 const units = [];
+/** hunk id → its printed lines, in order */
+const hunks = new Map();
 let cur = null;
 let hunk = null;
 for (const line of prompt.split("\n")) {
@@ -56,13 +67,40 @@ for (const line of prompt.split("\n")) {
   }
   if (cur && line.startsWith("signals:")) cur.signals = line;
   const h = /^@@ (F\d+\.H\d+)/.exec(line);
-  if (h) hunk = h[1];
-  const l = /^(L\d+)\s+([+\- ])/.exec(line);
-  if (l && cur && hunk) {
+  if (h) {
+    hunk = h[1];
+    if (!hunks.has(hunk)) hunks.set(hunk, { path: cur?.path ?? "", lines: [] });
+  }
+  // "L3    + text": the local id padded to 5, a space, the mark, a space, the text
+  const l = /^(L\d+) /.exec(line);
+  const mark = l ? line[Math.max(5, l[1].length) + 1] : undefined;
+  if (l && cur && hunk && (mark === "+" || mark === "-" || mark === " ")) {
     cur.all.push(`${hunk}.${l[1]}`);
-    if (l[2] === "+") cur.adds.push(`${hunk}.${l[1]}`);
+    if (mark === "+") cur.adds.push(`${hunk}.${l[1]}`);
+    const text = line.slice(Math.max(5, l[1].length) + 3);
+    hunks.get(hunk).lines.push({ id: `${hunk}.${l[1]}`, mark, text });
   }
 }
+/** The step's hunks, as the PRESENT prompt lists them under <step_hunks>. */
+const stepHunks = [
+  ...(/<step_hunks>([\s\S]*?)<\/step_hunks>/.exec(prompt)?.[1] ?? "").matchAll(
+    /^\d+\. (F\d+\.H\d+) /gm,
+  ),
+].map((m) => m[1]);
+/** One note per hunk, on its first added line (or deleted line, if it only deletes). */
+const walkthrough = () =>
+  stepHunks.flatMap((id) => {
+    const h = hunks.get(id);
+    const line = h?.lines.find((x) => x.mark === "+") ?? h?.lines.find((x) => x.mark === "-");
+    if (!line) return [];
+    // like a real note: names in backticks (an unquoted snake_case path would read as *emphasis*)
+    const file = h.path.slice(h.path.lastIndexOf("/") + 1);
+    const code = line.text.trim().slice(0, 48).replace(/`/g, "'");
+    const what = line.mark === "+" ? "is new here" : "is removed here";
+    return [
+      { at: line.id, text: `In \`${file}\`, ${code ? `\`${code}\`` : "a blank line"} ${what}.` },
+    ];
+  });
 const ref = (u) => {
   const lines = u.adds.length ? u.adds : u.all;
   return {
@@ -263,7 +301,7 @@ if (task === "triage") {
     why: "Why not.",
     refs: [ref(u)],
     layout: "prose-then-excerpt",
-    annotations: [],
+    annotations: walkthrough(),
     tourOrder: [],
     claims: [],
     suggestedQuestions: [],

@@ -23,6 +23,8 @@ export interface FakeReply {
   value?: unknown;
   text?: string;
   toolCalls?: { name: string; args: unknown }[];
+  /** The model to report as having answered (like Claude Code's init event). */
+  servedModel?: string;
 }
 
 export type FakeHandler = (call: FakeCall, attempt: number) => FakeReply | Promise<FakeReply>;
@@ -63,14 +65,25 @@ export class FakeRunner implements ModelRunner {
         messages.map((m) => m.content).join("\n\n"),
         req.schemaName,
       );
-      return { value: reply.value, text: reply.text, usage: reply.usage, toolTrace: reply.trace };
+      return {
+        value: reply.value,
+        text: reply.text,
+        usage: reply.usage,
+        toolTrace: reply.trace,
+        ...(reply.servedModel ? { servedModel: reply.servedModel } : {}),
+      };
     });
   }
 
   async generateText(req: GenerateBase): Promise<TextResult> {
     const r = await this.reply(req, req.messages.map((m) => m.content).join("\n\n"));
     for (const ch of r.text ?? "") req.onEvent?.({ type: "text", delta: ch });
-    return { text: r.text ?? "", usage: r.usage, toolTrace: r.trace };
+    return {
+      text: r.text ?? "",
+      usage: r.usage,
+      toolTrace: r.trace,
+      ...(r.servedModel ? { servedModel: r.servedModel } : {}),
+    };
   }
 
   private async reply(req: GenerateBase, prompt: string, schemaName?: string) {
@@ -81,6 +94,14 @@ export class FakeRunner implements ModelRunner {
     if (schemaName) call.schemaName = schemaName;
     this.calls.push(call);
     const r = await this.handler(call, attempt);
+    if (r.servedModel)
+      req.onEvent?.({
+        type: "activity",
+        phase: "started",
+        elapsedMs: 0,
+        outputChars: 0,
+        model: r.servedModel,
+      });
     const tools = req.tools
       ? new ToolExecutor(req.tools.defs, req.tools.budget, (c) =>
           req.onEvent?.({ type: "tool", call: c }),

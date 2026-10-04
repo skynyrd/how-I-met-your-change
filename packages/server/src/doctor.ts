@@ -84,12 +84,14 @@ export function recentCalls(dir: string, limit = 8): RecentCall[] {
       const stage = file.replace(/^[\dT-]+Z-/, "").replace(/\.jsonl$/, "");
       const model = flag("--model");
       const effort = flag("--effort");
+      const served = typeof init?.model === "string" ? init.model.slice(0, 100) : undefined;
       const call: RecentCall = {
         file,
         stage,
         startedAt: statSync(join(dir, file)).birthtime.toISOString(),
         outcome: end ? (end.end === "ok" ? "ok" : "error") : "unfinished",
         ...(model ? { model } : {}),
+        ...(served ? { servedModel: served } : {}),
         ...(effort ? { effort } : {}),
         ...(init ? { startedAfterMs: Number(init.t) } : {}),
         ...(end ? { durationMs: Number(end.t) } : {}),

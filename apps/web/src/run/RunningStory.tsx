@@ -1,4 +1,4 @@
-import type { ApiError, EgressPreview, JobEvent } from "@himyc/schema";
+import { type ApiError, type EgressPreview, type JobEvent, modelLabel } from "@himyc/schema";
 import { useEffect, useReducer, useState } from "react";
 import type { ApiDataSource } from "../data/source";
 import styles from "./RunningStory.module.css";
@@ -25,6 +25,8 @@ interface Step {
   summary?: string;
   fraction?: number;
   activity?: Activity;
+  /** The model answering this stage, as Claude Code reported it. */
+  model?: string;
   startedAt?: number;
   endedAt?: number;
   reads: string[];
@@ -97,6 +99,7 @@ function reduce(s: RunState, e: Action): RunState {
           summary: e.summary,
           ...(e.fraction !== undefined ? { fraction: e.fraction } : {}),
           ...(e.activity ? { activity: e.activity } : {}),
+          ...(e.model ? { model: e.model } : {}),
         }),
       };
     case "tool":
@@ -137,6 +140,13 @@ const secs = (ms: number) => {
 };
 
 /** Shown while the engine writes a story (Epic 09 "Progressive generation UX"). */
+/** "with Opus 5.5 · " — unless the live summary already names the model ("Opus 5.5 is thinking"). */
+function withModel(st: Step): string {
+  if (!st.model) return "";
+  const label = modelLabel(st.model);
+  return st.summary?.includes(label) ? "" : `with ${label} · `;
+}
+
 export function RunningStory({
   api,
   jobId,
@@ -249,13 +259,13 @@ export function RunningStory({
                 <span className={styles.stageText}>{text}</span>
                 <span className={styles.stepMeta}>
                   {st.state === "done"
-                    ? `done${elapsed !== undefined && elapsed > 900 ? ` · ${secs(elapsed)}` : ""}`
+                    ? `done${st.model ? ` by ${modelLabel(st.model)}` : ""}${elapsed !== undefined && elapsed > 900 ? ` · ${secs(elapsed)}` : ""}`
                     : st.state === "skipped"
                       ? "not needed"
                       : st.state === "failed"
                         ? "failed"
                         : st.state === "current"
-                          ? `${st.fraction !== undefined ? `${Math.round(st.fraction * 100)}% · ` : ""}${secs(elapsed ?? 0)}`
+                          ? `${withModel(st)}${st.fraction !== undefined ? `${Math.round(st.fraction * 100)}% · ` : ""}${secs(elapsed ?? 0)}`
                           : ""}
                 </span>
               </div>

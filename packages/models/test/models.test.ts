@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -134,6 +134,76 @@ describe("ClaudeCodeRunner (against a fake claude)", () => {
       validate: (v) => (v.answer === "U9" ? ["unit U9 does not exist"] : []),
     });
     expect(r.value.answer).toBe("U1");
+  });
+
+  it("reports the model Claude Code says is answering", async () => {
+    const { runner } = fake([
+      { initModel: "claude-opus-5-5", structured: { answer: "ok", n: 1 } },
+      { initModel: "claude-sonnet-5-5", text: "Hi" },
+    ]);
+    const activity: { phase: string; model?: string; detail?: string }[] = [];
+    const r = await runner.generateObject({
+      ...base,
+      schema: Answer,
+      schemaName: "answer",
+      onEvent: (e) => e.type === "activity" && activity.push(e),
+    });
+    expect(r.servedModel).toBe("claude-opus-5-5");
+    const started = activity.find((a) => a.phase === "started")!;
+    expect(started.model).toBe("claude-opus-5-5");
+    expect(started.detail).toBe("Claude Code started · Opus 5.5");
+    expect(activity[0]!.model).toBeUndefined(); // not known while launching
+    expect((await runner.generateText({ ...base, model: "sonnet" })).servedModel).toBe(
+      "claude-sonnet-5-5",
+    );
+  });
+
+  it("logs the served model's name, never the prompt", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "himyc-logs-"));
+    const runner = new ClaudeCodeRunner({
+      command: [process.execPath, FAKE],
+      logDir: dir,
+      env: {
+        FAKE_CLAUDE: JSON.stringify([{ initModel: "claude-haiku-4-5-20251001", text: "x" }]),
+      },
+    });
+    await runner.generateText({ ...base, model: "haiku", meta: { stage: "triage:1" } });
+    const [file] = readdirSync(dir);
+    const text = readFileSync(join(dir, file!), "utf8");
+    expect(text).toContain('"model":"claude-haiku-4-5-20251001"');
+    expect(text).not.toContain("Explain U1.");
+  });
+
+  it("asks once for advisory fixes and accepts what comes back", async () => {
+    const { runner, calls } = fake([
+      { structured: { answer: "a very long answer", n: 1 } },
+      { structured: { answer: "still long-ish", n: 2 } },
+    ]);
+    const r = await runner.generateObject({
+      ...base,
+      schema: Answer,
+      schemaName: "answer",
+      advise: (v) => (v.answer.length > 5 ? [`answer is ${v.answer.length} characters`] : []),
+    });
+    expect(r.value).toEqual({ answer: "still long-ish", n: 2 });
+    expect(r.repaired).toBe(true);
+    expect(calls()[1]!.stdin).toContain("- answer is 18 characters");
+  });
+
+  it("keeps the first answer when the advisory repair breaks a hard rule", async () => {
+    const { runner } = fake([
+      { structured: { answer: "too long", n: 1 } },
+      { structured: { answer: "ok", n: -1 } },
+    ]);
+    const r = await runner.generateObject({
+      ...base,
+      schema: Answer,
+      schemaName: "answer",
+      validate: (v) => (v.n < 0 ? ["n must be positive"] : []),
+      advise: (v) => (v.answer.length > 5 ? ["shorter, please"] : []),
+    });
+    expect(r.value).toEqual({ answer: "too long", n: 1 });
+    expect(r.repaired).toBe(false);
   });
 
   it("gives up after one repair", async () => {
@@ -351,6 +421,20 @@ describe("building blocks", () => {
     );
     expect(peak).toBe(2);
     expect(runner.calls.every((c) => c.model === "big")).toBe(true);
+  });
+
+  it("tells the owner which model answered for an alias", async () => {
+    const seen: [string, string][] = [];
+    const runner = new FakeRunner(() => ({ text: "ok", servedModel: "claude-opus-5-5" }));
+    const router = new ModelRouter(
+      new Map([["fake", runner]]),
+      { runner: "fake", default: "opus", roles: {} },
+      {},
+      { onServed: (requested, served) => seen.push([requested, served]) },
+    );
+    const r = await router.for("writing").generateText({ system: "", messages: [] });
+    expect(r.servedModel).toBe("claude-opus-5-5");
+    expect(seen).toEqual([["opus", "claude-opus-5-5"]]);
   });
 
   it("fails clearly when the profile's runner is missing", () => {

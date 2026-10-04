@@ -1,4 +1,5 @@
 // @himyc/models — model runtime (Epic 06).
+export { LATEST_MODELS, PINNED_MODELS } from "./catalog";
 export {
   CLAUDE_CODE_RUNNER_INFO,
   ClaudeCodeRunner,

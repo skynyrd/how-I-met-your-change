@@ -3,6 +3,7 @@ import {
   ChangeStory,
   extractTokens,
   indexInventory,
+  LIMITS,
   parseLineId,
   parseRichText,
   portabilityIssues,
@@ -174,6 +175,19 @@ describe("validateStory", () => {
     s.otherChanges = [];
     s.concepts[0]!.unitIds = ["U1", "U2"];
     expect(validateStory(s, tinyInventory()).map((v) => v.code)).toContain("CLASSIFICATION");
+  });
+
+  it("measures lengths in visible characters and calls them cosmetic", () => {
+    const s = tinyStory();
+    const c = s.concepts[0]!;
+    // a 200-character note is fine now (the PRESENT prompt asks for ≤ 180)
+    c.presentation.annotations = [{ at: "F1.H1.L2", text: "n".repeat(200) }];
+    c.thesis = `${"t".repeat(LIMITS.thesis - 20)} {{ref:R1}}`;
+    expect(validateStory(s, tinyInventory())).toEqual([]);
+    c.presentation.annotations = [{ at: "F1.H1.L2", text: "n".repeat(LIMITS.annotation + 1) }];
+    const v = validateStory(s, tinyInventory());
+    expect(v.map((x) => x.code)).toEqual(["LENGTH"]);
+    expect(v[0]!.message).toBe(`note is ${LIMITS.annotation + 1} characters (limit 240)`);
   });
 });
 

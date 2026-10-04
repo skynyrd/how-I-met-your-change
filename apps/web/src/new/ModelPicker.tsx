@@ -1,6 +1,7 @@
 import type { EffortLevel, ModelChoice, ModelOption } from "@himyc/schema";
 import { useEffect, useState } from "react";
 import type { ApiDataSource } from "../data/source";
+import { ModelOptions } from "./ModelOptions";
 import { EFFORT_LEVELS } from "./modelChoice";
 import styles from "./NewStory.module.css";
 
@@ -60,13 +61,7 @@ export function ModelPicker({
                 onChange={(e) => set({ model: e.target.value })}
                 aria-label={`${g.label}: model`}
               >
-                <option value="">Default ({g.defaultModel})</option>
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                    {m.note ? ` — ${m.note}` : ""}
-                  </option>
-                ))}
+                <ModelOptions models={models} defaultModel={g.defaultModel} />
               </select>
             </label>
             <label className={styles.select}>

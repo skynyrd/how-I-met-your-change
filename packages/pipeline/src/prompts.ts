@@ -2,7 +2,24 @@
  * Prompt assets (Epic 07 D7.6). Versioned: bump PROMPT_VERSION on any change
  * so stage caches invalidate and eval reports stay comparable.
  */
-export const PROMPT_VERSION = "3";
+export const PROMPT_VERSION = "4";
+
+/**
+ * Lengths the prompts ask for, in visible characters. They sit clearly below
+ * the reader's hard caps (LIMITS in @himyc/schema), so a normal answer never
+ * reaches a cap; the stage checks quote these numbers when they ask for a fix.
+ */
+export const PROMPT_BUDGETS = {
+  headline: 110,
+  thesis: 160,
+  /** "learned" / "next": one short sentence each. */
+  bridge: 160,
+  note: 180,
+  diagramLabel: 24,
+  diagramSublabel: 32,
+  proseWords: 110,
+} as const;
+const B = PROMPT_BUDGETS;
 
 export const PREAMBLE = `You are the analysis engine of "How I Met Your Change", a tool that turns a Git change (a commit or pull request) into an interactive explanation a developer reads like a well-edited technical feature: the problem, the solution, the important concepts in teaching order, how it all fits together, and — clearly separated — everything else that changed.
 
@@ -29,7 +46,7 @@ export const VOICE = `Voice — write like a senior engineer explaining a change
 - Plain, concrete, confident where the evidence allows, hedged where it doesn't.
 - Present tense for the code ("\`PaymentOrchestrator\` validates…"), past tense for history ("Before this change, checkout…").
 - Name code entities by their real names in backticks.
-- Short paragraphs: 40–110 words per prose block. One idea per block.
+- Short paragraphs: 40–${B.proseWords} words per prose block. One idea per block.
 - No hype or filler: never "elegantly", "robust", "seamless", "leverage", "delve", "crucial", "this PR", "in today's…", "it's worth noting".
 - Prefer showing the mechanism over describing it abstractly.`;
 
@@ -70,15 +87,15 @@ export const STRUCTURE = `TASK: design the story's structure.
    - Use 1 concept for a tiny change, typically 2–5, at most 8.
    - Every meaningful unit appears in exactly one concept's unitIds.
    - Attach supporting units to the concept they serve (supportingUnitIds). Every supporting unit should be attached somewhere if it serves one.
-   - title (≤ 60 chars, a noun phrase), kicker (2–4 words like "The new model"), thesis (one sentence: what this step teaches).
+   - title (≤ 60 chars, a noun phrase), kicker (2–4 words like "The new model"), thesis (one sentence of ≤ ${B.thesis} characters: what this step teaches).
    - relations: "requires" (must be understood first), "enables", "tested-by", "replaces", "configures", "calls", "stores".
 2. "order": the TEACHING order — not file order. Optimize for building a mental model: prerequisites first, then follow causality, data flow and control flow. A common shape: new concept / data model → core behavior → interface / API → consumers / UI → tests. It must respect every "requires" relation.
    - rationale: one or two sentences on why this order.
-   - bridges: for each concept, "learned" (≤ 25 words: what the reader now knows) and "next" (≤ 25 words: why the next step matters; "" for the last).`;
+   - bridges: for each concept, "learned" (one short sentence of at most ${B.bridge} characters: what the reader now knows) and "next" (the same length: why the next step matters; "" for the last).`;
 
 export const NARRATIVE = `TASK: write the opening of the story — before any code.
 
-1. "headline": one sentence (≤ 110 chars) saying what this change does, for the title card.
+1. "headline": one sentence (≤ ${B.headline} characters) saying what this change does, for the title card.
 2. "problem": What problem does this change solve, and who or what experienced it?
    - Climb the perspective ladder: prefer the end-user's experience; if there is no user-facing behavior, the developer's, the operator's, or the system's. Choose "unknown" only if nothing supports any of these.
    - "affected": who or what experienced the problem (one or two sentences).
@@ -87,7 +104,7 @@ export const NARRATIVE = `TASK: write the opening of the story — before any co
    - Every factual sentence that matters should be a claim with evidence; reference claims in prose with {{claim:P1}}.
 3. "solution": What did the developers change CONCEPTUALLY, and why does it work? No line-by-line code yet.
    - body: 1–3 blocks, written at the level of components and responsibilities.
-   - before/after: two diagrams of the same system before and after (same node ids for the same things), or null when a diagram would not help. ≤ 10 nodes each, labels ≤ 28 chars, nodes linked to concepts via conceptId where they correspond.
+   - before/after: two diagrams of the same system before and after (same node ids for the same things), or null when a diagram would not help. ≤ 10 nodes each, labels ≤ ${B.diagramLabel} characters, sublabels ≤ ${B.diagramSublabel}, nodes linked to concepts via conceptId where they correspond.
    - whyItWorks: one or two sentences.
 
 Diagram nodes are real components, actors, data or states from this change — never generic boxes like "Frontend → Backend → Database" unless those are literally the pieces involved.`;
@@ -104,13 +121,18 @@ export const PRESENT = `TASK: write ONE step of the walkthrough: the concept nam
   - ref-tour: the concept spans several places; set tourOrder to walk them in order.
   - diagram-then-excerpt: a small diagram first, then code.
   - diagram-only: only when code adds nothing (rare).
-- annotations: the WALKTHROUGH of this step's diff. The reader sees the change as git diff blocks (before | after) and these notes as numbered tooltips on the after side, read in your order. Give 2–6 notes, each attached to a changed line of the NEW side (a "+" line id) where possible. Each note (≤ 160 chars) says what that line or block does and why, building on the previous note — together they should explain the change without the reader needing the prose.
+- annotations: the WALKTHROUGH of this step's diff. The reader sees the change as git diff blocks (before | after), one block per hunk listed under <step_hunks>, and your notes as numbered tooltips beside the lines they explain, read in your order.
+  - Cover EVERY hunk listed under <step_hunks>: at least one note per hunk; a big hunk may take a few more. Typically 2–14 notes in all; a step with more hunks gets more notes — never skip a hunk to stay short.
+  - Walk the hunks in the listed order (the order the reader sees them) and go top to bottom inside each hunk; never return to a hunk you have left.
+  - Attach each note to a changed line of its hunk: a "+" line id; a hunk that only deletes gets its note on a "-" line id.
+  - If the body cites code from a hunk that is not listed, the reader shows that hunk too: give it a note as well.
+  - Each note is at most ${B.note} characters: what that line or block does and why, building on the previous note. Together the notes explain the change without the reader needing the prose.
 - claims: evidence for the important statements; reference them with {{claim:P1}}.
 - suggestedQuestions: 0–3 questions a curious reader might ask about this step.`;
 
 export const SYNTHESIS = `TASK: write "How it fits together" — the closing synthesis.
 
 - summary: one paragraph (≤ 120 words) a reader could repeat to a colleague.
-- flow: a diagram of how the pieces connect end to end (≤ 10 nodes), nodes linked to concepts via conceptId.
+- flow: a diagram of how the pieces connect end to end (≤ 10 nodes, labels ≤ ${B.diagramLabel} characters), nodes linked to concepts via conceptId.
 - answers — each ≤ 50 words, concrete, consistent with the story:
   problem (what problem was solved), affected (who/what experienced it), solution (what the developers chose), whyItWorks, keyPieces (one line per concept, in teaching order), connections (how the pieces connect), otherChanges (what else changed that was not part of the main story).`;

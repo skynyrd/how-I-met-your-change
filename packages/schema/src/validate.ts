@@ -18,12 +18,18 @@ export interface Violation {
   message: string;
 }
 
+/**
+ * Hard caps the reader is laid out for. Prompts ask for clearly less (the
+ * pipeline's PROMPT_BUDGETS), so a normal answer never reaches them; text
+ * over a cap is a cosmetic LENGTH problem the pipeline trims at assembly.
+ * Lengths count visible characters (RichText tokens and markup excluded).
+ */
 export const LIMITS = {
-  headline: 120,
-  thesis: 200,
-  bridge: 200,
-  proseBlock: 900,
-  annotation: 90,
+  headline: 140,
+  thesis: 240,
+  bridge: 240,
+  proseBlock: 1200,
+  annotation: 240,
   diagramNodesMin: 2,
   diagramNodesMax: 14,
   diagramEdgesMax: 20,
@@ -31,6 +37,11 @@ export const LIMITS = {
   diagramSublabel: 40,
   emphasisPerRef: 12,
 } as const;
+
+/** Visible length of a RichText string (what the reader shows). */
+export function visibleLength(text: string): number {
+  return richTextToPlain(text).length;
+}
 
 /** Normalize text for verbatim-quote matching: whitespace, smart quotes, case. */
 export function normalizeQuote(s: string): string {
@@ -104,8 +115,12 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
             : claimIds.has(t.id);
       if (!ok) push("TOKEN", path, `{{${t.kind}:${t.id}}} does not resolve`);
     }
-    if (maxLen && richTextToPlain(text).length > maxLen)
-      push("LENGTH", path, `text longer than ${maxLen} characters`);
+    if (maxLen) tooLong(path, "text", text, maxLen);
+  };
+  /** LENGTH is cosmetic: the pipeline trims such text instead of failing the story. */
+  const tooLong = (path: string, what: string, text: string, max: number) => {
+    const n = visibleLength(text);
+    if (n > max) push("LENGTH", path, `${what} is ${n} characters (limit ${max})`);
   };
 
   const checkBlocks = (path: string, blocks: Block[]) => {
@@ -141,9 +156,13 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
       if (ids.has(n.id)) push("DIAGRAM", path, `duplicate node id ${n.id}`);
       ids.add(n.id);
       if (n.label.length > LIMITS.diagramLabel)
-        push("DIAGRAM", path, `label "${n.label}" longer than ${LIMITS.diagramLabel}`);
+        push("LENGTH", path, `label "${n.label}" is longer than ${LIMITS.diagramLabel} characters`);
       if (n.sublabel && n.sublabel.length > LIMITS.diagramSublabel)
-        push("DIAGRAM", path, `sublabel of ${n.id} longer than ${LIMITS.diagramSublabel}`);
+        push(
+          "LENGTH",
+          path,
+          `sublabel of ${n.id} is longer than ${LIMITS.diagramSublabel} characters`,
+        );
       if (n.conceptId && !conceptIds.has(n.conceptId))
         push("UNKNOWN_ID", path, `node ${n.id} links unknown concept ${n.conceptId}`);
       if (n.codeRef && !refIds.has(n.codeRef))
@@ -189,7 +208,7 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
   };
 
   // chapters
-  if (story.headline.length > LIMITS.headline) push("LENGTH", "headline", "headline too long");
+  tooLong("headline", "headline", story.headline, LIMITS.headline);
   if (story.problem) {
     checkText("problem.affected", story.problem.affected);
     checkBlocks("problem.body", story.problem.body);
@@ -221,19 +240,18 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
     for (const r of c.relations)
       if (!conceptIds.has(r.target))
         push("UNKNOWN_ID", `${p}.relations`, `unknown concept ${r.target}`);
-    if (c.thesis.length > LIMITS.thesis) push("LENGTH", `${p}.thesis`, "thesis too long");
-    if (c.bridge.learned.length > LIMITS.bridge || (c.bridge.next?.length ?? 0) > LIMITS.bridge)
-      push("LENGTH", `${p}.bridge`, "bridge too long");
+    tooLong(`${p}.thesis`, "thesis", c.thesis, LIMITS.thesis);
+    tooLong(`${p}.bridge.learned`, "bridge", c.bridge.learned, LIMITS.bridge);
+    tooLong(`${p}.bridge.next`, "bridge", c.bridge.next ?? "", LIMITS.bridge);
     checkText(`${p}.why`, c.why);
     checkBlocks(`${p}.body`, c.body);
     checkClaims(`${p}.claims`, c.claims);
     const ownRefs = new Set(c.refs.map((r) => r.id));
-    for (const a of c.presentation.annotations ?? []) {
+    (c.presentation.annotations ?? []).forEach((a, i) => {
       if (!idx.lineById.has(a.at))
         push("UNKNOWN_ID", `${p}.presentation`, `annotation line ${a.at} unknown`);
-      if (a.text.length > LIMITS.annotation)
-        push("LENGTH", `${p}.presentation`, "annotation too long");
-    }
+      tooLong(`${p}.presentation.annotations[${i}]`, "note", a.text, LIMITS.annotation);
+    });
     for (const r of c.presentation.tourOrder ?? [])
       if (!ownRefs.has(r))
         push("UNKNOWN_ID", `${p}.presentation.tourOrder`, `ref ${r} is not on this concept`);

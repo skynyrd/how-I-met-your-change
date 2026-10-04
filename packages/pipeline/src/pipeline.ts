@@ -17,6 +17,7 @@ import {
   type DiffBundle,
   EngineError,
   isEngineError,
+  LIMITS,
   OTHER_CATEGORIES,
   type OtherCategory,
   type OtherChangeGroup,
@@ -41,6 +42,7 @@ import {
   section,
 } from "./context";
 import { IdSpace } from "./convert";
+import { collapseWarnings, describeViolations, fitStory } from "./fit";
 import { type ProgressEvent, ProgressTracker } from "./progress";
 import * as P from "./prompts";
 import { ContextRegistry, type RepoReader, repoTools } from "./repo-tools";
@@ -53,6 +55,7 @@ import {
   SynthesisCall,
   TriageCall,
 } from "./schemas";
+import { printedHunks, stepHunks, stepHunksText, walkthroughAdvice } from "./walkthrough";
 
 export const PIPELINE_VERSION = `1.${P.PROMPT_VERSION}`;
 
@@ -118,6 +121,9 @@ export const DEFAULT_INVESTIGATION: { enabled: boolean; budget: ToolBudget } = {
   enabled: true,
   budget: { maxCalls: 25, maxBytes: 400_000 },
 };
+
+/** Warnings that mean a part of the story could not be written ("partial"). */
+const UNWRITTEN = new Set(["NARRATIVE_FAILED", "CONCEPT_FAILED", "SYNTHESIS_FAILED"]);
 
 const MEANINGFUL = new Set<string>(SIGNIFICANCE_CATEGORIES.slice(0, 11));
 const SUPPORTING = new Set<string>(SIGNIFICANCE_CATEGORIES.slice(11));
@@ -471,7 +477,11 @@ class StoryRun {
         P.INVESTIGATE,
         user,
         (v) => v.findings.flatMap((f, i) => this.checker.refs(f.refs, `findings[${i}]`)),
-        repoTools(this.input.reader, this.registry),
+        {
+          tools: repoTools(this.input.reader, this.registry),
+          advise: (v) =>
+            v.findings.flatMap((f, i) => this.checker.refAdvice(f.refs, `findings[${i}]`)),
+        },
       );
       this.event({
         type: "stage",
@@ -579,6 +589,32 @@ class StoryRun {
             out.push(`order.bridges is missing ${c.id}`);
         return out;
       },
+      {
+        advise: (v) => [
+          ...v.concepts.flatMap((c) =>
+            this.checker.length(
+              `${c.id}'s thesis`,
+              c.thesis,
+              LIMITS.thesis,
+              P.PROMPT_BUDGETS.thesis,
+            ),
+          ),
+          ...v.order.bridges.flatMap((b) => [
+            ...this.checker.length(
+              `the bridge "learned" of ${b.conceptId}`,
+              b.learned,
+              LIMITS.bridge,
+              P.PROMPT_BUDGETS.bridge,
+            ),
+            ...this.checker.length(
+              `the bridge "next" of ${b.conceptId}`,
+              b.next,
+              LIMITS.bridge,
+              P.PROMPT_BUDGETS.bridge,
+            ),
+          ]),
+        ],
+      },
     );
 
     // Reconcile tiers with the structure: attached units are supporting; loose supporting units become "other".
@@ -648,7 +684,6 @@ class StoryRun {
         user,
         (v) => {
           const out: string[] = [];
-          if (v.headline.length > 120) out.push("headline is longer than 120 characters");
           for (const [name, ch] of [
             ["problem", v.problem],
             ["solution", v.solution],
@@ -673,8 +708,23 @@ class StoryRun {
           out.push(...this.checker.diagram(v.solution.after, conceptIds, "solution.after", 10));
           return out;
         },
-        undefined,
-        system,
+        {
+          system,
+          advise: (v) => [
+            ...this.checker.length(
+              "headline",
+              v.headline,
+              LIMITS.headline,
+              P.PROMPT_BUDGETS.headline,
+            ),
+            ...this.checker.refAdvice(v.problem.refs, "problem.refs"),
+            ...this.checker.refAdvice(v.solution.refs, "solution.refs"),
+            ...this.checker.blockAdvice(v.problem.body, "problem.body"),
+            ...this.checker.blockAdvice(v.solution.body, "solution.body"),
+            ...this.checker.diagramAdvice(v.solution.before, "solution.before"),
+            ...this.checker.diagramAdvice(v.solution.after, "solution.after"),
+          ],
+        },
       );
       this.event({ type: "stage", stage: "narrative", status: "done" });
     } catch (e) {
@@ -709,6 +759,20 @@ class StoryRun {
       order.map(async (cid, i) => {
         const c = s.concepts.find((x) => x.id === cid)!;
         const bridge = s.order.bridges.find((b) => b.conceptId === cid);
+        const code = packUnits(
+          this.input.inventory,
+          [...c.unitIds, ...c.supportingUnitIds],
+          this.limits.presentBudgetTokens,
+          { context: 6, maxLines: 160 },
+        );
+        // the diff blocks the reader shows for this step: the concept's own hunks
+        // (those whose changed lines the model can see), each gets a walkthrough note
+        const included = new Set(code.includedUnitIds);
+        const printed = printedHunks(code.text);
+        const hunks = stepHunks(
+          this.input.inventory,
+          c.unitIds.filter((u) => included.has(u)),
+        ).filter((h) => printed.has(h.id));
         const user = [
           section(
             "story_so_far",
@@ -725,15 +789,8 @@ class StoryRun {
             "this_step",
             `You are writing step ${i + 1} of ${order.length}: ${c.id} "${c.title}"\nThesis: ${c.thesis}\nKicker: ${c.kicker}${bridge ? `\nBridge after this step: ${bridge.learned} / ${bridge.next}` : ""}`,
           ),
-          section(
-            "code",
-            packUnits(
-              this.input.inventory,
-              [...c.unitIds, ...c.supportingUnitIds],
-              this.limits.presentBudgetTokens,
-              { context: 6, maxLines: 160 },
-            ).text,
-          ),
+          section("step_hunks", stepHunksText(hunks)),
+          section("code", code.text),
           contextWindowsText(this.registry, 6000),
         ].join("\n\n");
         try {
@@ -744,8 +801,17 @@ class StoryRun {
             P.PRESENT,
             user,
             (v) => this.checkPresent(v, cid, conceptIds),
-            undefined,
-            system,
+            {
+              system,
+              advise: (v) => [
+                ...walkthroughAdvice(v, hunks, this.input.inventory),
+                ...this.checker.refAdvice(v.refs, "refs"),
+                ...this.checker.blockAdvice(v.body, "body"),
+                ...v.tourOrder
+                  .filter((r) => !v.refs.some((x) => x.id === r))
+                  .map((r) => `tourOrder uses ${r}, which is not one of your refs`),
+              ],
+            },
           );
           this.presented.set(cid, out);
         } catch (e) {
@@ -777,12 +843,8 @@ class StoryRun {
     );
     if (v.layout !== "diagram-only" && v.refs.length === 0)
       out.push("define at least one code ref (layout needs code)");
-    for (const a of v.annotations) {
-      if (!this.checker.lineExists(a.at)) out.push(`annotation at ${a.at}: no such diff line`);
-      if (a.text.length > 200) out.push(`annotation at ${a.at} is longer than 160 characters`);
-    }
-    for (const r of v.tourOrder)
-      if (!refIds.has(r)) out.push(`tourOrder uses ${r}, which is not one of your refs`);
+    // notes (coverage, order, lines, lengths) and tourOrder are advisory: a
+    // walkthrough with a gap is still worth more than a failed step
     return out;
   }
 
@@ -840,8 +902,10 @@ class StoryRun {
           );
           return out;
         },
-        undefined,
-        `${P.PREAMBLE}\n\n${P.VOICE}`,
+        {
+          system: `${P.PREAMBLE}\n\n${P.VOICE}`,
+          advise: (v) => this.checker.diagramAdvice(v.flow, "flow"),
+        },
       );
       this.event({ type: "stage", stage: "synthesis", status: "done" });
     } catch (e) {
@@ -997,13 +1061,15 @@ class StoryRun {
         concept.body = cs.blocks(p.body);
         concept.why = cs.text(p.why);
         concept.claims = p.claims.map((x) => cs.claimOf(x));
+        // advisory checks let a stray note or tour stop through: drop those here
+        const notes = p.annotations.filter((a) => this.checker.lineExists(a.at));
+        const localRefs = new Set(p.refs.map((r) => r.id));
+        const tour = p.tourOrder.filter((r) => localRefs.has(r));
         concept.presentation = {
           layout: p.layout,
           dimUnrelated: true,
-          ...(p.annotations.length
-            ? { annotations: p.annotations.map((a) => ({ at: a.at, text: a.text })) }
-            : {}),
-          ...(p.tourOrder.length ? { tourOrder: p.tourOrder.map((r) => cs.ref(r)) } : {}),
+          ...(notes.length ? { annotations: notes.map((a) => ({ at: a.at, text: a.text })) } : {}),
+          ...(tour.length ? { tourOrder: tour.map((r) => cs.ref(r)) } : {}),
         };
         if (p.suggestedQuestions.length)
           concept.suggestedQuestions = p.suggestedQuestions.slice(0, 3);
@@ -1048,16 +1114,15 @@ class StoryRun {
     if (story.concepts.length <= 1 && meaningfulCount <= 2) story.shape = "compact";
 
     if (mode === "final") {
+      // Lengths are cosmetic: fit them instead of failing the story. What the
+      // checks still find is said in words; "partial" means a part of the
+      // story (the opening, a step, the synthesis) really could not be written.
+      fitStory(story);
       const violations = validateStory({ ...story, status: "complete" }, this.input.inventory);
-      const failedStage = this.warnings.some((w) => /_FAILED$/.test(w.code));
-      if (violations.length) {
-        story.warnings.push(
-          ...violations
-            .slice(0, 20)
-            .map((v) => ({ code: `INVALID_${v.code}`, message: `${v.path}: ${v.message}` })),
-        );
-      }
-      story.status = violations.length || failedStage ? "partial" : "complete";
+      const structural = violations.filter((v) => v.code !== "LENGTH");
+      const failedPart = this.warnings.some((w) => UNWRITTEN.has(w.code));
+      story.warnings = collapseWarnings([...story.warnings, ...describeViolations(structural)]);
+      story.status = failedPart ? "partial" : "complete";
     }
 
     const unitToConcept: DiffBundle["unitToConcept"] = {};
@@ -1095,9 +1160,14 @@ class StoryRun {
     task: string,
     user: string,
     validate: (v: T) => string[],
-    tools?: ToolDef[],
-    system = P.PREAMBLE,
+    opts: {
+      tools?: ToolDef[];
+      system?: string;
+      /** Advisory checks: asked for once in the repair round, accepted afterwards. */
+      advise?: (v: T) => string[];
+    } = {},
   ): Promise<T> {
+    const { tools, system = P.PREAMBLE, advise } = opts;
     if (this.opts.signal?.aborted) throw new EngineError("CANCELLED", "Cancelled");
     const routed = this.opts.router.for(role);
     const prompt = `${task}\n\n${user}`;
@@ -1119,15 +1189,22 @@ class StoryRun {
 
     const cached = await this.opts.cache?.get(key);
     if (cached !== undefined) {
-      const c = cached as { value: unknown; context?: ReturnType<ContextRegistry["export"]> };
+      const c = cached as {
+        value: unknown;
+        context?: ReturnType<ContextRegistry["export"]>;
+        servedModel?: string;
+      };
       if (c.context) this.registry.import(c.context);
       const parsed = schema.safeParse(c.value);
       if (parsed.success && validate(parsed.data).length === 0) {
         this.progress.finish(stageName, name, countDone(stageName, parsed.data));
+        // a cached stage keeps the model that wrote it
         this.stages.push({
           name,
           runner: routed.runner.info.id,
           model: routed.model,
+          ...(typeof c.servedModel === "string" ? { servedModel: c.servedModel } : {}),
+          ...(routed.effort ? { effort: routed.effort } : {}),
           durationMs: 0,
           cached: true,
         });
@@ -1142,6 +1219,7 @@ class StoryRun {
       schema,
       schemaName: name.split(":")[0]!,
       validate,
+      ...(advise ? { advise } : {}),
       ...(this.opts.signal ? { signal: this.opts.signal } : {}),
       ...(tools ? { tools: { defs: tools, budget: this.investigation.budget } } : {}),
       onEvent: (e) => {
@@ -1157,6 +1235,8 @@ class StoryRun {
       name,
       runner: routed.runner.info.id,
       model: routed.model,
+      ...(res.servedModel ? { servedModel: res.servedModel } : {}),
+      ...(routed.effort ? { effort: routed.effort } : {}),
       durationMs: Date.now() - started,
       costKind: res.usage.costKind,
       cached: false,
@@ -1170,6 +1250,7 @@ class StoryRun {
     await this.opts.cache?.set(key, {
       value: res.value,
       ...(tools ? { context: this.registry.export() } : {}),
+      ...(res.servedModel ? { servedModel: res.servedModel } : {}),
     });
     return res.value;
   }

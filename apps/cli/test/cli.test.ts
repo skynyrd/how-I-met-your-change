@@ -77,6 +77,14 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(story.contextFiles.length).toBe(1); // the investigation read a file through MCP
     expect(r.stderr).toContain("Looking around the repository");
     expect(r.stderr).toContain("read file src/a.ts (head)");
+    // stage lines name the model that answered, with its version
+    expect(r.stderr).toMatch(/1 meaningful, 0 supporting, 2 other · Haiku 4\.5/);
+    expect(r.stderr).toContain("1 concept · Opus 5.5");
+    expect(story.provenance.stages.every((s) => s.servedModel)).toBe(true);
+    // every diff block of the step has a walkthrough note, and nothing was "too long"
+    const hunks = story.concepts[0]!.unitIds.length;
+    expect(story.concepts[0]!.presentation.annotations).toHaveLength(hunks);
+    expect(story.warnings).toEqual([]);
     const tasks = readFileSync(log, "utf8").trim().split("\n");
     expect(tasks).toHaveLength(6); // triage, investigate, structure, narrative, present, synthesis
   });
@@ -93,6 +101,7 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(r.stdout).toContain("01  The problem");
     expect(r.stdout).toContain("Other changes");
     expect(r.stdout).toContain("0 model calls");
+    expect(r.stdout).toContain("Written by Opus 5.5 · sorted by Haiku 4.5"); // kept from the cache
     const ls = himyc(["ls"], { HIMYC_DATA_DIR: data });
     expect(ls.stdout).toContain("complete");
   });

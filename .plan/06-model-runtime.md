@@ -268,6 +268,16 @@ The MVP UI chooses one profile. Per-role models are editable in an
 - [ ] Retries (429/5xx/overloaded with backoff and `retry-after`), timeouts
       (structured 180 s, first token for Q&A 60 s)
 - [x] Accounting records for `ChangeStory.provenance`
+- [x] Advisory checks (`advise` on `generateObject`, 2026-10-04): asked for
+      in the one repair round like `validate`, accepted afterwards; if the
+      repair breaks a hard rule the first answer is kept
+- [x] Served model (2026-10-04): the Claude Code runner reads the model
+      from the init event and returns it as `servedModel` (objects, text,
+      activity events, diagnostics log); `ModelRouter` reports it through
+      an `onServed(requested, served)` hook
+- [x] Model names with versions everywhere (`modelLabel()`); aliases are
+      labelled with what they resolve to — `LATEST_MODELS` shipped table,
+      updated from served models in `<data dir>/models.json`
 
 ### RepoTools (Q8)
 - [x] Tool definitions (Zod input schemas, output formatting) in a
