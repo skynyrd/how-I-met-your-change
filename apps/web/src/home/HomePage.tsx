@@ -1,5 +1,13 @@
 import type { DirListing } from "@himyc/schema";
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
   type ApiDataSource,
@@ -41,32 +49,38 @@ function useRestoredScroll(ready: boolean) {
     restored.current = key;
     if (target > 0) window.scrollTo(0, target);
   }, [ready, key, target]);
-  useEffect(() => {
-    let frame = 0;
+  // a layout effect: leaving the page removes the listener before the page's
+  // content goes, so the browser's clamp to the next page's height (a scroll
+  // to 0) is never saved as the library's position
+  useLayoutEffect(() => {
     const save = () => {
       if (restored.current !== key) return; // not until the old position is back
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        try {
-          sessionStorage.setItem(SCROLL_KEY + key, String(Math.round(window.scrollY)));
-        } catch {}
-      });
+      try {
+        sessionStorage.setItem(SCROLL_KEY + key, String(Math.round(window.scrollY)));
+      } catch {}
     };
     addEventListener("scroll", save, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      removeEventListener("scroll", save);
-    };
+    return () => removeEventListener("scroll", save);
   }, [key]);
 }
 
 /** Home (Epic 15 D15.1): one quiet input, then the library of stories as cards. */
 export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiDataSource }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // where bare revisions are read, loaded with the library so the page doesn't
+  // shift under a restored scroll position when it arrives
+  const [cwd, setCwd] = useState<DirListing["cwdRepo"] | undefined>(undefined);
   useEffect(() => {
     let alive = true;
-    Promise.all(
-      sources.map((s) =>
+    const where = api.connected
+      ? api.browse().then(
+          (l) => l.cwdRepo ?? null,
+          () => undefined,
+        )
+      : Promise.resolve(undefined);
+    Promise.all([
+      where,
+      ...sources.map((s) =>
         s.list().then(
           (items) => ({ items, error: null }),
           (e: Error) => ({
@@ -78,17 +92,18 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
           }),
         ),
       ),
-    ).then((lists) => {
-      if (alive)
-        setLoaded({
-          items: lists.flatMap((l) => l.items),
-          error: lists.find((l) => l.error)?.error ?? null,
-        });
+    ]).then(([repo, ...lists]) => {
+      if (!alive) return;
+      setCwd(repo);
+      setLoaded({
+        items: lists.flatMap((l) => l.items),
+        error: lists.find((l) => l.error)?.error ?? null,
+      });
     });
     return () => {
       alive = false;
     };
-  }, [sources]);
+  }, [sources, api]);
   useEffect(() => {
     document.title = "How I Met Your Change";
   }, []);
@@ -150,7 +165,7 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
             Every change has a story. Read it before you read the diff.
           </h1>
           {api.connected ? (
-            <NewStory api={api} />
+            <NewStory api={api} cwd={cwd} />
           ) : (
             <div className={styles.offline}>
               <p className={styles.lede}>
@@ -220,24 +235,19 @@ interface InputError {
 }
 
 /** The quiet input (Epic 08 `QuietInput`): one line, an underline, no box chrome. */
-function NewStory({ api }: { api: ApiDataSource }) {
+function NewStory({
+  api,
+  cwd,
+}: {
+  api: ApiDataSource;
+  /** Where bare revisions ("HEAD~1", "main..feature") are read: the repository himyc started in. */
+  cwd: DirListing["cwdRepo"] | undefined;
+}) {
   const navigate = useNavigate();
   const [choice] = useModelChoice();
   const [input, setInput] = useState("");
   const [error, setError] = useState<InputError | null>(null);
   const [busy, setBusy] = useState(false);
-  // where bare revisions ("HEAD~1", "main..feature") are read: the repository himyc started in
-  const [cwd, setCwd] = useState<DirListing["cwdRepo"] | undefined>(undefined);
-  useEffect(() => {
-    let alive = true;
-    api.browse().then(
-      (l) => alive && setCwd(l.cwdRepo ?? null),
-      () => {},
-    );
-    return () => {
-      alive = false;
-    };
-  }, [api]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
