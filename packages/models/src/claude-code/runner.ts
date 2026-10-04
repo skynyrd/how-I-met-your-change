@@ -65,6 +65,8 @@ export interface ClaudeCodeRunnerOptions {
   /** Extra env (tests). */
   env?: NodeJS.ProcessEnv;
   defaultTimeoutMs?: number;
+  /** How long `claude --version` / `claude auth status` may take (default 15 s). */
+  statusTimeoutMs?: number;
   /**
    * Where to write one diagnostics log per CLI call: timings and event types,
    * the arguments (without the prompt), stderr and the exit code. Never the
@@ -593,9 +595,15 @@ export class ClaudeCodeRunner implements ModelRunner {
       child.stdout.on("data", (d) => {
         stdout += d;
       });
+      // a call we stopped for taking too long has no answer, whatever exit code
+      // the OS reports for it (Windows reports 1 for a killed process)
+      let timedOut = false;
       child.on("error", reject);
-      child.on("close", (code) => resolve({ code, stdout }));
-      setTimeout(() => child.kill(), 15_000).unref();
+      child.on("close", (code) => resolve({ code: timedOut ? null : code, stdout }));
+      setTimeout(() => {
+        timedOut = true;
+        child.kill();
+      }, this.opts.statusTimeoutMs ?? 15_000).unref();
     });
   }
 }

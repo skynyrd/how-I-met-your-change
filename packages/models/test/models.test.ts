@@ -357,7 +357,11 @@ describe("ClaudeCodeRunner (against a fake claude)", () => {
     expect(unknown.detail).not.toMatch(/logged in via|unknown/);
     expect(unknown.fix).toBeUndefined();
     // killed before it answered (no exit code): unknown, not "logged out"
-    const killed = await fake([], { FAKE_CLAUDE_AUTH_KILLED: "1" }).runner.status();
+    const killed = await new ClaudeCodeRunner({
+      command: [process.execPath, FAKE],
+      env: { FAKE_CLAUDE_AUTH_HANG: "1" },
+      statusTimeoutMs: 500,
+    }).status();
     expect(killed).toMatchObject({ available: true, authenticated: "unknown" });
     expect(killed.fix).toBeUndefined();
     // logged in without saying how

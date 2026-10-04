@@ -11,8 +11,11 @@ if (args[0] === "--version") {
   process.exit(0);
 }
 if (args[0] === "auth" && args[1] === "status") {
-  // FAKE_CLAUDE_AUTH_KILLED: ends by a signal, without an exit code (like a timeout's kill)
-  if (process.env.FAKE_CLAUDE_AUTH_KILLED) process.kill(process.pid, "SIGKILL");
+  // FAKE_CLAUDE_AUTH_HANG: never answers, so the runner's own timeout stops it
+  if (process.env.FAKE_CLAUDE_AUTH_HANG) {
+    setInterval(() => {}, 60_000);
+    await new Promise(() => {});
+  }
   // FAKE_CLAUDE_AUTH_JSON / FAKE_CLAUDE_AUTH_EXIT print any answer with any exit code
   console.log(
     process.env.FAKE_CLAUDE_AUTH_JSON ??
