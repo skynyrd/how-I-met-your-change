@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import type { StoryModel } from "../data/model";
 import { api } from "../data/source";
 import { Diagram, Morph } from "../diagram/Diagram";
+import { ExportMenu } from "../export/ExportMenu";
 import { RichText } from "../richtext/RichText";
 import { AskBox, type AskBoxHandle } from "./AskBox";
 import { StoryContext } from "./context";
@@ -121,7 +122,7 @@ export function StoryStepper({
 
   return (
     <StoryContext.Provider value={ctx}>
-      <Header model={model} />
+      <Header model={model} storyId={storyId} />
       <nav className={styles.stepperWrap} aria-label="Steps">
         <ol className={styles.stepper} ref={stepperRef}>
           {steps.map((s, i) => (
@@ -188,7 +189,7 @@ export function StoryStepper({
   );
 }
 
-function Header({ model }: { model: StoryModel }) {
+function Header({ model, storyId }: { model: StoryModel; storyId: string | null }) {
   const s = model.story;
   const st = model.stats;
   const date = s.meta.mergedAt ?? s.meta.createdAt;
@@ -212,6 +213,7 @@ function Header({ model }: { model: StoryModel }) {
       <h1 className={styles.headline}>
         <RichText text={s.headline} as="span" />
       </h1>
+      <ExportMenu model={model} storyId={storyId} />
       {s.status !== "complete" || s.warnings.length ? (
         <p className={styles.notice} role="note">
           {s.status === "partial" ? (

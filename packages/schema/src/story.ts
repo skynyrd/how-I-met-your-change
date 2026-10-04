@@ -295,7 +295,11 @@ export const InvestigationFinding = z.object({
 export const StageRecord = z.object({
   name: z.string(),
   runner: z.string(),
+  /** The model that was asked for (an alias such as "opus", or a full name). */
   model: z.string(),
+  /** The model that actually answered, as reported by the runner ("claude-opus-5-5"). */
+  servedModel: z.string().optional(),
+  effort: z.string().optional(),
   durationMs: z.number(),
   inputTokens: z.number().optional(),
   outputTokens: z.number().optional(),
