@@ -107,7 +107,14 @@ export const AskBox = forwardRef<
       .then(setModels)
       .catch(() => setModels([]));
   }, [api, enabled, showForm]);
-  useEffect(() => () => abort.current?.abort(), []);
+  // leaving the step stops following an answer; moving on from a note does not
+  // (the answer still arrives, and its note's row counts it)
+  useEffect(
+    () => () => {
+      if (!forNote) abort.current?.abort();
+    },
+    [forNote],
+  );
 
   // a note's box takes the focus when it opens, without moving the page far
   useEffect(() => {

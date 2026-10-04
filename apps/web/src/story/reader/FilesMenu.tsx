@@ -85,15 +85,14 @@ export function FilesMenu({
                 <li key={f.path}>
                   <button
                     type="button"
+                    title={f.path}
                     onClick={() => {
                       setOpen(false);
                       onChoose(f);
                     }}
                   >
-                    <span className={styles.fileName}>
-                      <span className={styles.fileDir}>{f.path.slice(0, cut)}</span>
-                      {f.path.slice(cut)}
-                    </span>
+                    <span className={styles.fileName}>{f.path.slice(cut)}</span>
+                    <span className={styles.fileDir}>{f.path.slice(0, cut) || "./"}</span>
                     <span className={styles.fileStats}>
                       {f.context ? (
                         "unchanged"

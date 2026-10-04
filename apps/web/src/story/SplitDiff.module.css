@@ -2,7 +2,7 @@
 .block {
   --no-w: calc(var(--digits, 3ch) + 0.85rem);
   /* the +/− sign on the left, a note's marker on the right (wider for 3-digit notes) */
-  --mark-w: var(--mark-w-step, 1.6rem);
+  --mark-w: var(--mark-w-step, 2rem);
   margin: 0 0 var(--s-5);
   border-top: 2px solid var(--ink);
   background: var(--paper);
@@ -295,7 +295,8 @@
   place-items: center;
   flex: none;
   margin-left: auto;
-  margin-right: 1px;
+  /* the pressed ring (3px) stays inside the marker column, clear of the code */
+  margin-right: 4px;
   width: 1.1rem;
   height: 1.1rem;
   margin-top: 0.12rem;
@@ -372,11 +373,11 @@
   border-left: 5px solid transparent;
   border-right: 5px solid transparent;
   border-top: 5px solid var(--mark-ui, var(--mark));
-  left: calc(var(--no-w) + var(--mark-w) - 0.55rem - 6px);
+  left: calc(var(--no-w) + var(--mark-w) - 0.55rem - 9px);
 }
 
 .callout-row[data-span="after"]::before {
-  left: calc(50% + var(--no-w) + var(--mark-w) - 0.55rem - 6px);
+  left: calc(50% + var(--no-w) + var(--mark-w) - 0.55rem - 9px);
 }
 
 .callout {
@@ -426,7 +427,7 @@
 
 .callout-num {
   /* in the marker column, like the line's own marker */
-  margin-left: calc(var(--mark-w) - 1.1rem - 1px);
+  margin-left: calc(var(--mark-w) - 1.1rem - 4px);
   display: inline-grid;
   place-items: center;
   min-width: 1.1rem;

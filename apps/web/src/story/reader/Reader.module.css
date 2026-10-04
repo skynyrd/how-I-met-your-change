@@ -117,7 +117,6 @@
   position: relative;
   margin-top: var(--s-5);
   max-height: min(45vh, 60%);
-  min-height: 8rem;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -228,7 +227,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "name stats"
-    "name notes";
+    "dir notes";
   gap: 0 var(--s-4);
   width: 100%;
   padding: var(--s-2) var(--s-3);
@@ -252,12 +251,20 @@
   grid-area: name;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
+/* the folders, quieter and on one line (the whole path is in the tooltip) */
 .file-dir {
+  grid-area: dir;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
   color: var(--ink-2);
 }
 

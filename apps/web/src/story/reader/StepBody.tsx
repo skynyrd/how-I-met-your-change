@@ -100,7 +100,7 @@ export function StepBody({
 
   // columns of code the pane offers, and how each file reads at that width
   const wideMarks = step.notes.length >= 100;
-  const markRem = wideMarks ? 2.3 : 1.6;
+  const markRem = wideMarks ? 2.7 : 2;
   const { cols, lineH, remeasure } = useColumns(visualRef, probeRef, markRem, () =>
     codePaneGuess(wide, split),
   );
@@ -384,7 +384,7 @@ export function StepBody({
           <div
             className={styles.visual}
             ref={visualRef}
-            style={wideMarks ? ({ "--mark-w-step": "2.3rem" } as CSSProperties) : undefined}
+            style={wideMarks ? ({ "--mark-w-step": `${markRem}rem` } as CSSProperties) : undefined}
           >
             <span className={styles.probe} ref={probeRef} aria-hidden>
               0000000000

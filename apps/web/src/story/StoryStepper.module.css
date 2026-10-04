@@ -101,10 +101,12 @@
   font-weight: 600;
 }
 
+/* Export keeps to the right, also when it wraps under the dateline (its menu opens leftwards) */
 .head-actions {
   display: flex;
   flex: 0 1 auto;
   min-width: 0;
+  margin-left: auto;
   align-items: center;
   gap: var(--s-3);
 }

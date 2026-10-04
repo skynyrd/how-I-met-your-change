@@ -37,21 +37,31 @@ export const NoteList = memo(function NoteList({
   const current = active ?? (last || null);
   const tabStop = current ?? notes[0]?.n;
 
-  // the list follows the walkthrough inside its own scroll area, never the pane
+  // the list follows the walkthrough inside its own scroll area, never the pane;
+  // a far row is reached at once and checked again while the rows on the way
+  // take their real height
   useEffect(() => {
     const el = box.current;
     if (!wide || !el || current === null) return;
-    const li = el.querySelector<HTMLElement>(`li[data-n="${current}"]`);
-    if (!li) return;
-    const head = el.querySelector<HTMLElement>("[data-caption]")?.offsetHeight ?? 0;
-    const top = li.offsetTop - head;
-    const bottom = li.offsetTop + li.offsetHeight;
-    let to: number | null = null;
-    if (top < el.scrollTop) to = top;
-    else if (bottom > el.scrollTop + el.clientHeight) to = bottom - el.clientHeight;
-    if (to === null) return;
-    const near = Math.abs(to - el.scrollTop) < el.clientHeight * 2;
-    el.scrollTo({ top: Math.max(0, to), behavior: near && motionAllowed() ? "smooth" : "instant" });
+    let frame = 0;
+    let raf = 0;
+    const follow = (first: boolean) => {
+      const li = el.querySelector<HTMLElement>(`li[data-n="${current}"]`);
+      if (!li) return;
+      const head = el.querySelector<HTMLElement>("[data-caption]")?.offsetHeight ?? 0;
+      const top = li.offsetTop - head;
+      const bottom = li.offsetTop + li.offsetHeight;
+      let to: number | null = null;
+      if (top < el.scrollTop) to = top;
+      else if (bottom > el.scrollTop + el.clientHeight) to = bottom - el.clientHeight;
+      if (to === null) return;
+      const near = Math.abs(to - el.scrollTop) < el.clientHeight * 2;
+      const glide = first && near && motionAllowed();
+      el.scrollTo({ top: Math.max(0, to), behavior: glide ? "smooth" : "instant" });
+      if (!glide && ++frame < 4) raf = requestAnimationFrame(() => follow(false));
+    };
+    follow(true);
+    return () => cancelAnimationFrame(raf);
   }, [current, wide]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLOListElement>) => {
