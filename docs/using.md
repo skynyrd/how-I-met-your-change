@@ -148,6 +148,32 @@ files Claude read. Follow-up questions on the same step see the earlier ones.
 Questions work for stories `himyc` told (the built-in example stories can't
 be asked about).
 
+## Exporting
+
+**Export** under the story's headline writes the story to a file. Each format
+first shows what the file will contain — the repository, how many files and
+lines of code, whether saved questions are included — because anyone with the
+file can read that code. Nothing is written until you press Export.
+
+| Format | What you get |
+|---|---|
+| **Offline page** (`.html`) | One self-contained file a teammate opens in any browser, from disk, without the app or a network: the stepper, the diff blocks with their notes, the big picture, other changes, Diff mode and your saved questions (read-only), in the theme you're using. Highlighting, diagram layouts and the theme's fonts are inside the file; it loads nothing from anywhere. |
+| **Markdown** (`.md`) | The story as text — each step with its notes under the code they explain (fenced `diff` blocks), diagrams as Mermaid, the seven answers, other changes as a table and the models that wrote it. Made for a pull request description, so it stays under GitHub's 65,536 characters: in a big change, steps keep the code their notes explain and list the rest of their changes by file. Needs the local engine (stories `himyc` told). |
+| **Story data** (`.json`) | `{story, bundle}`, the same as `himyc <input> --out`. |
+
+Files are named after the repository and the commit, e.g.
+`bovi-5975565-story.html` — also when the story was told for `HEAD` or a
+branch. An exported page says "Offline copy" under its headline. From a
+terminal:
+
+```sh
+himyc export <story id> --format md -o story.md   # ids from `himyc ls`
+himyc export story.json -o page.html              # a --out file, or an exported page
+```
+
+Offline pages made by `himyc export` show code without syntax highlighting
+and lay diagrams out more simply; the reader's Export menu includes both.
+
 ## Themes
 
 The **Theme** menu in the top bar offers 15 themes — Paper and Ink (the

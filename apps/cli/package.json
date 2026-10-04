@@ -14,7 +14,8 @@
     "@himyc/models": "workspace:*",
     "@himyc/pipeline": "workspace:*",
     "@himyc/server": "workspace:*",
-    "@himyc/store": "workspace:*"
+    "@himyc/store": "workspace:*",
+    "@himyc/export": "workspace:*"
   },
   "devDependencies": {
     "@himyc/fixtures": "workspace:*"

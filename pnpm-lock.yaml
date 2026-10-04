@@ -32,6 +32,9 @@ importers:
 
   apps/cli:
     dependencies:
+      '@himyc/export':
+        specifier: workspace:*
+        version: link:../../packages/export
       '@himyc/inventory':
         specifier: workspace:*
         version: link:../../packages/inventory
@@ -288,6 +291,9 @@ importers:
 
   packages/server:
     dependencies:
+      '@himyc/export':
+        specifier: workspace:*
+        version: link:../export
       '@himyc/inventory':
         specifier: workspace:*
         version: link:../inventory

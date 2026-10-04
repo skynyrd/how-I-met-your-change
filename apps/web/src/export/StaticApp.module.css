@@ -1,0 +1,38 @@
+.note {
+  max-width: 92rem;
+  margin: 0 auto;
+  padding: var(--s-3) var(--s-6) var(--s-6);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.note p {
+  max-width: 72ch;
+  margin: 0;
+  padding-top: var(--s-3);
+  border-top: var(--rule-w) solid var(--rule);
+}
+
+.unreadable {
+  max-width: 36rem;
+  margin: var(--s-8) auto;
+  padding: 0 var(--s-4);
+}
+
+.unreadable h1 {
+  font-size: var(--text-xl);
+  font-weight: 500;
+}
+
+.unreadable p {
+  color: var(--ink-2);
+}
+
+@media (max-width: 760px) {
+  .note {
+    padding-left: var(--s-4);
+    padding-right: var(--s-4);
+  }
+}

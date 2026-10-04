@@ -101,38 +101,73 @@ collaboration.
       and shows both in the library
 
 ### Static reader build
-- [ ] `DataSource` interface in `apps/web` (story, diff bundle, file
+- [x] `DataSource` interface in `apps/web` (story, diff bundle, file
       windows, Q&A threads, highlight tokens, diagram layouts), with
       `ApiDataSource` and `StaticDataSource` implementations
-- [ ] Make highlighting and diagram components accept precomputed
+      _2026-10-04: `StaticDataSource` (data/source.ts) reads and validates the embedded `ExportEnvelope`; saved answers via `savedAnswers(stepId)`, tokens and layouts are installed into code/highlight.ts and diagram/layout.ts at start_
+- [x] Make highlighting and diagram components accept precomputed
       tokens/layouts (skip workers when present)
-- [ ] Vite "reader" build target: a single-file bundle (inline JS/CSS, base64
+      _`installPrecomputedTokens` (per-line lookup, survives dedenting) and `installPrecomputedLayouts`; misses fall back to plain code and a simple layered layout (diagram/fallback.ts) — never Shiki or ELK_
+- [x] Vite "reader" build target: a single-file bundle (inline JS/CSS, base64
       fonts), with no Q&A input, settings or library UI
-- [ ] Read-only Q&A rendering (saved threads appear inline, marked "saved
+      _`vite.export.config.ts` → `dist/export/reader.html` (≈ 500 KB): one inline module script with its CSP hash, inline CSS, Shiki and ELK aliased to stubs, in-memory routing (story + Diff mode), no library; part of `pnpm build:web` and of the CLI's stale-reader rebuild; served by the engine at `/export/reader.html`_
+- [x] Read-only Q&A rendering (saved threads appear inline, marked "saved
       question")
+      _under their step as "Saved questions"; no input_
 
 ### Export
-- [ ] `POST /api/stories/:id/export` with options `{includeFullFiles,
+- [x] `POST /api/stories/:id/export` with options `{includeFullFiles,
       includeOtherDiffs, includeQA}` → the HTML file (download in the UI;
       `himyc export <storyId> -o file.html` in the CLI)
-- [ ] Precompute Shiki tokens for every rendered range (both themes) and
+      _2026-10-04: the reader builds the offline page itself (it precomputes highlighting and layouts with its own code) and downloads it via Blob; `GET /api/stories/:id/export?format=md|json|html&qa=0|1` serves Markdown, `{story, bundle}` and a plain offline page; `himyc export <id | story.json | page.html> --format html|md|json -o <file> [--no-qa]`. Only `includeQA` exists so far (see below)_
+- [x] Precompute Shiki tokens for every rendered range (both themes) and
       ELK layouts for every diagram
-- [ ] Assemble the export envelope (`{schemaVersion, exportedAt,
+      _one semantic token set serves every theme (colors are CSS variables); every hunk, both sides, highlighted as a block, stored per line_
+- [x] Assemble the export envelope (`{schemaVersion, exportedAt,
       appVersion, story, diffBundle, fileWindows, qa, tokens, layouts}`),
       validated by an Epic 03 schema
-- [ ] Privacy summary dialog before export (D16.5)
-- [ ] Exported file metadata (title, Open Graph-free, `noindex`) and a
+      _`ExportEnvelope` in packages/schema/src/export.ts (`{kind, formatVersion, exportedAt, exportedBy, story, bundle, answers, theme, tokens, layouts}`; context windows travel in the bundle); JSON in `<script type="application/json">`, gzip + base64 above 256 KB_
+- [x] Privacy summary dialog before export (D16.5)
+      _for every format: repository, change, changed/unchanged files and lines of code, saved questions (opt out), theme, file name, "Anyone with this file can read this code."_
+- [x] Exported file metadata (title, Open Graph-free, `noindex`) and a
       footer: "Generated with How I Met Your Change · model · date"
+      _footer names the models with versions (`modelLabel`)_
+- [x] Markdown export (owner, 2026-10-04): headline, problem, solution, each
+      step with its notes under fenced `diff` snippets, Mermaid diagrams, the
+      seven answers, other changes as a table, claims as footnotes, saved
+      questions, provenance with model versions (packages/export)
+      _review: fits GitHub's 65,536-character PR description (a 181-file change was 640 KB): the whole story when it fits, else as many snippets per step as fit (the notes' code always shows) and a by-file list of the rest; inline code is never rewritten_
+- [x] Review fixes (2026-10-04): file names and summaries name the resolved
+      commit (`bovi-39fb74b`, not `bovi-head`); fonts with a `.woff` fallback
+      (Nord, Gruvbox, Tokyo Night, Rosé Pine) are inlined without it, so no
+      theme's page asks for a file outside itself; keys typed in the Export
+      menu or dialog no longer move the story behind them (`d` left the page
+      mid-export); the menu opens leftwards near the right edge; tokens are
+      keyed by the inventory's language and lines like `constructor` keep
+      their colors; an "Offline copy" mark where the Export menu sits
+- [ ] Export options: leave out Other-Changes diffs above a size threshold;
+      "include full files" (needs file contents in the bundle)
+- [ ] Offline pages from `himyc export` / the engine have plain code: precompute
+      highlighting there too (Shiki in Node) to match the reader's export
+- [ ] Offline page: only the exported theme's fonts are embedded; other themes
+      fall back to system fonts
+- [ ] Markdown in the browser for fixture stories (today it needs the engine:
+      apps/web may import only @himyc/schema; move `storyToMarkdown` there or
+      render it in the reader)
 
 ### Import (stretch)
 - [ ] Drop an exported `.html` onto the home page → extract the envelope →
       validate/migrate → add to the library as read-only
+      _`himyc export page.html --format json` already reads one back_
 
 ### Tests
 - [ ] Export of every fixture story opens in Playwright **with network
       disabled** and passes the same e2e navigation tests as the live app
-- [ ] Size budget test (medium fixture < 3 MB)
-- [ ] CSP test: no external requests and no `eval`
+      _e2e/export.spec.ts: the retry-idempotency fixture and an engine story (with a saved question) open from file:// with every request refused — stepper, diff blocks, notes, highlighting, diagrams, other changes, Diff mode, axe; not yet every fixture or the full navigation suite_
+- [x] Size budget test (medium fixture < 3 MB)
+      _retry-idempotency with fonts and tokens: ≈ 1.1 MB_
+- [x] CSP test: no external requests and no `eval`
+      _no requests, no `securitypolicyviolation` events, no console errors; Zod runs jitless in the page so it never probes `new Function`_
 
 ## Definition of done
 

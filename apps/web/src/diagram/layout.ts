@@ -1,5 +1,6 @@
-import type { DiagramSpec } from "@himyc/schema";
+import type { DiagramSpec, ExportLayout } from "@himyc/schema";
 import { useEffect, useState } from "react";
+import { simpleLayout } from "./fallback";
 
 export interface NodeBox {
   id: string;
@@ -59,13 +60,24 @@ function getElk(): Promise<ElkLike> {
 
 const cache = new Map<string, Promise<Layout>>();
 
-export function layoutDiagram(spec: DiagramSpec): Promise<Layout> {
-  const key = JSON.stringify([
+/** Identifies a diagram's layout: its nodes, sizes and edges. */
+export function layoutKey(spec: DiagramSpec): string {
+  return JSON.stringify([
     spec.nodes.map((n) => [n.id, n.label, n.sublabel]),
     spec.edges.map((e) => [e.from, e.to, e.label]),
   ]);
+}
+
+export function layoutDiagram(spec: DiagramSpec): Promise<Layout> {
+  const key = layoutKey(spec);
   const hit = cache.get(key);
   if (hit) return hit;
+  if (precomputed) {
+    // the offline page has no ELK: precomputed, else a simple layered layout
+    const p = Promise.resolve(precomputed.get(key) ?? simpleLayout(spec));
+    cache.set(key, p);
+    return p;
+  }
   const direction = spec.nodes.length <= 3 && spec.kind !== "state" ? "RIGHT" : "DOWN";
   const graph = {
     id: "root",
@@ -122,7 +134,9 @@ export function layoutDiagram(spec: DiagramSpec): Promise<Layout> {
 }
 
 export function useLayout(spec: DiagramSpec | null): Layout | null {
-  const [layout, setLayout] = useState<Layout | null>(null);
+  const [layout, setLayout] = useState<Layout | null>(() =>
+    spec && precomputed ? (precomputed.get(layoutKey(spec)) ?? simpleLayout(spec)) : null,
+  );
   useEffect(() => {
     let alive = true;
     if (!spec) return;
@@ -132,4 +146,49 @@ export function useLayout(spec: DiagramSpec | null): Layout | null {
     };
   }, [spec]);
   return layout;
+}
+
+// ── precomputed layouts (Epic 16, D16.3) ───────────────────────────
+// The offline page ships no ELK: the exporting reader lays out every diagram
+// with the code above and embeds the positions.
+
+let precomputed: Map<string, Layout> | null = null;
+
+/** The offline page: use these layouts and never load ELK. */
+export function installPrecomputedLayouts(layouts: ExportLayout[]) {
+  precomputed = new Map(
+    layouts.map((l) => [
+      l.key,
+      {
+        width: l.width,
+        height: l.height,
+        nodes: new Map(l.nodes.map((n) => [n.id, n])),
+        edges: l.edges.map((e) => ({ ...e })),
+      },
+    ]),
+  );
+}
+
+/** Layouts of these diagrams, for export. */
+export async function precomputeLayouts(specs: DiagramSpec[]): Promise<ExportLayout[]> {
+  const out = new Map<string, ExportLayout>();
+  for (const spec of specs) {
+    const key = layoutKey(spec);
+    if (out.has(key)) continue;
+    const l = await layoutDiagram(spec);
+    out.set(key, {
+      key,
+      width: l.width,
+      height: l.height,
+      nodes: [...l.nodes.values()].map(({ id, x, y, w, h }) => ({ id, x, y, w, h })),
+      edges: l.edges.map((e) => ({
+        key: e.key,
+        from: e.from,
+        to: e.to,
+        points: e.points.map(({ x, y }) => ({ x, y })),
+        ...(e.label ? { label: { ...e.label } } : {}),
+      })),
+    });
+  }
+  return [...out.values()];
 }

@@ -1,7 +1,12 @@
 // HTTP API (Epic 02 routes). Bound to 127.0.0.1; every /api call needs the launch token.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildEnvelope, renderExportHtml, storyJson, storyToMarkdown } from "@himyc/export";
 import {
+  type Answer,
   type AnswerEvent,
   CreateStoryRequest,
+  exportFileName,
   type JobEvent,
   type LibraryItem,
   QuestionRequest,
@@ -115,6 +120,51 @@ export function createApp(opts: AppOptions) {
     const id = c.req.param("id");
     if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
     return c.json(engine.store.answers(id));
+  });
+
+  // story export (Epic 16): Markdown, {story, bundle} JSON, or an offline page
+  // (made here without precomputed highlighting; the reader's Export adds it)
+  app.get("/api/stories/:id/export", (c) => {
+    const id = c.req.param("id");
+    if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
+    const saved = engine.store.loadStory(id);
+    if (!saved) return c.json(error("NOT_FOUND", "No such story"), 404);
+    const format = c.req.query("format") ?? "md";
+    if (format !== "md" && format !== "json" && format !== "html")
+      return c.json(error("INPUT_INVALID", "The format is md, json or html"), 400);
+    const answers =
+      c.req.query("qa") === "0"
+        ? []
+        : engine.store.answers<Answer>(id).filter((a) => a.status === "done");
+    const headers = {
+      "content-disposition": `attachment; filename="${exportFileName(saved.story, format)}"`,
+      "cache-control": "no-store",
+    };
+    if (format === "md")
+      return c.body(storyToMarkdown(saved.story, saved.bundle, { answers }), 200, {
+        ...headers,
+        "content-type": "text/markdown; charset=utf-8",
+      });
+    if (format === "json")
+      return c.body(storyJson(saved.story, saved.bundle), 200, {
+        ...headers,
+        "content-type": "application/json; charset=utf-8",
+      });
+    let template: string;
+    try {
+      if (!opts.webRoot) throw new Error("no reader");
+      template = readFileSync(join(opts.webRoot, "export", "reader.html"), "utf8");
+    } catch {
+      return c.json(
+        error("NOT_BUILT", "The offline reader isn't built", "Run `pnpm build:web`."),
+        503,
+      );
+    }
+    const envelope = buildEnvelope({ ...saved, answers, exportedBy: "engine" });
+    return c.body(renderExportHtml(template, envelope), 200, {
+      ...headers,
+      "content-type": "text/html; charset=utf-8",
+    });
   });
 
   app.post("/api/stories/:id/questions", async (c) => {
