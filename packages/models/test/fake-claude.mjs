@@ -11,10 +11,12 @@ if (args[0] === "--version") {
   process.exit(0);
 }
 if (args[0] === "auth" && args[1] === "status") {
+  // FAKE_CLAUDE_AUTH_JSON / FAKE_CLAUDE_AUTH_EXIT print any answer with any exit code
   console.log(
-    JSON.stringify({ loggedIn: true, authMethod: process.env.FAKE_CLAUDE_AUTH ?? "claude.ai" }),
+    process.env.FAKE_CLAUDE_AUTH_JSON ??
+      JSON.stringify({ loggedIn: true, authMethod: process.env.FAKE_CLAUDE_AUTH ?? "claude.ai" }),
   );
-  process.exit(0);
+  process.exit(Number(process.env.FAKE_CLAUDE_AUTH_EXIT ?? 0));
 }
 
 let stdin = "";

@@ -1,12 +1,14 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { FixtureRepo, SMART_FAKE_CLAUDE } from "@himyc/fixtures";
 import { ClaudeCodeRunner, FakeRunner } from "@himyc/models";
-import { ChangeStory, type JobEvent } from "@himyc/schema";
+import { type ApiError, ChangeStory, type DirListing, type JobEvent } from "@himyc/schema";
 import { Store } from "@himyc/store";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp, Engine, JobRunner, type RunningServer, startServer } from "../src";
+import { checkRequest, cwdRepo } from "../src/check";
 
 const TOKEN = "test-token-0123456789";
 const PORT = 4321;
@@ -183,6 +185,20 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
       if (e.type === "consent") {
         expect(e.preview.files).toBe(1);
         expect(e.preview.neverSent).toBe(1); // the lockfile never leaves the machine
+        // the change, resolved, and the models that will read it, with their versions
+        const head = execFileSync("git", ["rev-parse", "--short=7", "HEAD"], {
+          cwd: repo.dir,
+          encoding: "utf8",
+        }).trim();
+        expect(e.preview.change).toEqual({
+          label: `${basename(repo.dir)}@${head}`,
+          subject: "Make a configurable",
+        });
+        expect(e.preview.models).toEqual([
+          { label: "Opus 5.5", role: "analysis and writing" },
+          { label: "Haiku 4.5", role: "sorting" },
+        ]);
+        expect(e.preview.changedLines).toBeGreaterThan(0);
         const r = await call(`/api/jobs/${jobId}/consent`, {
           method: "POST",
           body: JSON.stringify({ accept: true }),
@@ -278,7 +294,14 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
             body: JSON.stringify({ accept: false }),
           });
       });
-      expect(events.at(-1)).toMatchObject({ type: "error", error: { code: "CANCELLED" } });
+      expect(events.at(-1)).toMatchObject({
+        type: "error",
+        error: {
+          code: "CANCELLED",
+          message: "Not sent — nothing left this computer.",
+          details: { declined: true },
+        },
+      });
       expect(readFileSync(log, "utf8")).toBe(before);
     } finally {
       await fresh.close();
@@ -368,6 +391,129 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
   });
 });
 
+/** `n` Kotlin services of `lines` lines each, indented 16 spaces deep like the owner's. */
+function kotlinServices(n: number, lines: number): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (let f = 0; f < n; f++) {
+    const body = Array.from(
+      { length: lines - 6 },
+      (_, i) =>
+        `                val value${i} = repository.findOrderLineByIdentifier(orderId = "o-${f}-${i}", tenant = tenantId).quantity * ${i + 1}`,
+    );
+    files[`services/src/main/kotlin/Service${f}.kt`] = [
+      `package bovi.services.s${f}`,
+      "",
+      `class Service${f}(private val repository: OrderRepository) {`,
+      "    fun total(orderId: String, tenantId: String): Int {",
+      ...body,
+      "    }",
+      "}",
+      "",
+    ].join("\n");
+  }
+  return files;
+}
+
+describe.skipIf(process.platform === "win32")("telling a big change again (retry)", () => {
+  let repo: FixtureRepo;
+  let server: RunningServer;
+  let engine: Engine;
+  const call = (path: string, init: RequestInit = {}) =>
+    fetch(`${server.origin}${path}`, {
+      ...init,
+      headers: { authorization: `Bearer ${server.token}`, "content-type": "application/json" },
+    });
+  const lastEvent = async (jobId: string) => {
+    await server.jobs.get(jobId)!.done;
+    return server.jobs.get(jobId)!.events.at(-1)!;
+  };
+
+  beforeAll(async () => {
+    repo = new FixtureRepo();
+    repo.commit("base", { "README.md": "bovi\n" });
+    repo.commit("Add the order services", kotlinServices(60, 140));
+    engine = new Engine({
+      store: new Store(mkdtempSync(join(tmpdir(), "himyc-big-"))),
+      runner: new ClaudeCodeRunner({ command: [SMART_FAKE_CLAUDE] }),
+    });
+    server = await startServer({ engine });
+  });
+  afterAll(async () => {
+    await server?.close();
+    repo?.dispose();
+  });
+
+  it("stops a change that is too big with its size in browser words, then tells it anyway", async () => {
+    const created = await call("/api/stories", {
+      method: "POST",
+      body: JSON.stringify({ input: repo.dir, consent: true }),
+    });
+    const { jobId } = (await created.json()) as { jobId: string };
+    const end = await lastEvent(jobId);
+    expect(end).toEqual({
+      type: "error",
+      error: {
+        code: "CHANGE_TOO_LARGE",
+        message:
+          "This change has 8,400 story-relevant lines in 60 changes — stories work best below 8,000.",
+        hint: expect.stringContaining("takes longer and uses more of your plan"),
+        details: { lines: 8400, units: 60, limit: 8000 },
+      },
+    });
+
+    // unknown runs and runs still going can't be started again
+    const unknown = await call("/api/jobs/00000000-0000-0000-0000-000000000000/retry", {
+      method: "POST",
+      body: "{}",
+    });
+    expect(unknown.status).toBe(404);
+
+    const retried = await call(`/api/jobs/${jobId}/retry`, {
+      method: "POST",
+      body: JSON.stringify({ allowLarge: true }),
+    });
+    expect(retried.status).toBe(202);
+    const { jobId: again } = (await retried.json()) as { jobId: string };
+    expect(again).not.toBe(jobId);
+    // the request is kept, with allowLarge passed through
+    expect(server.jobs.get(again)!.request).toMatchObject({
+      input: repo.dir,
+      consent: true,
+      allowLarge: true,
+    });
+    const busy = await call(`/api/jobs/${again}/retry`, { method: "POST", body: "{}" });
+    expect(busy.status).toBe(409);
+    const stillRunning = await call(`/api/jobs/${again}`, { method: "DELETE" });
+    expect(stillRunning.status).toBe(409);
+
+    // past the size check: it is told
+    const told = await lastEvent(again);
+    expect(told).toMatchObject({ type: "done" });
+    const info = (await (await call(`/api/jobs/${again}`)).json()) as {
+      retryable: boolean;
+      change: { label: string };
+      models: { label: string }[];
+    };
+    expect(info.retryable).toBe(true);
+    expect(info.change.label).toMatch(new RegExp(`^${basename(repo.dir)}@[0-9a-f]{7}$`));
+    expect(info.models.map((m) => m.label)).toEqual(["Opus 5.5", "Haiku 4.5"]);
+
+    // the failed run can be dismissed from the library
+    expect((await call(`/api/jobs/${jobId}`, { method: "DELETE" })).status).toBe(204);
+    expect((await call(`/api/jobs/${jobId}`)).status).toBe(404);
+  }, 60_000);
+
+  it("refuses to start a terminal's run again from the browser", async () => {
+    const prepared = await engine.prepare(`${repo.dir}@HEAD~1`);
+    engine.recordConsent(prepared);
+    const job = server.jobs.startPrepared(prepared);
+    await job.done;
+    const r = await call(`/api/jobs/${job.id}/retry`, { method: "POST", body: "{}" });
+    expect(r.status).toBe(409);
+    expect(((await r.json()) as ApiError).hint).toContain("terminal");
+  });
+});
+
 describe.skipIf(process.platform === "win32")("repository browser", () => {
   let repo: FixtureRepo;
   const a = app();
@@ -415,7 +561,80 @@ describe.skipIf(process.platform === "win32")("repository browser", () => {
         },
       ),
     );
-    expect(post.status).toBe(202); // accepted, then refused inside the job
+    expect(post.status).toBe(400); // refused before any job starts
+    expect(await post.json()).toMatchObject({ code: "INPUT_INVALID" });
+  });
+
+  it("checks an input before starting a job, in the browser's words", async () => {
+    const post = async (body: unknown) => {
+      const r = await a.request(
+        req("/api/stories", {}, { method: "POST", body: JSON.stringify(body) }),
+      );
+      return { status: r.status, body: (await r.json()) as ApiError & { jobId?: string } };
+    };
+    const missing = await post({ input: "/definitely/not/here" });
+    expect(missing).toMatchObject({
+      status: 400,
+      body: { code: "SOURCE_NOT_FOUND", message: "No folder at /definitely/not/here" },
+    });
+    const plain = mkdtempSync(join(tmpdir(), "himyc-plain-"));
+    const notRepo = await post({ input: plain });
+    expect(notRepo).toMatchObject({
+      status: 400,
+      body: {
+        message: "This folder isn't a git repository — browse to pick one",
+        details: { path: plain },
+      },
+    });
+    expect(await post({ input: "hello world" })).toMatchObject({
+      status: 400,
+      body: {
+        code: "INPUT_INVALID",
+        message: "“hello world” isn't a GitHub link, a folder or a revision",
+      },
+    });
+    expect(await post({ input: `${repo.dir}@HEAD~99` })).toMatchObject({
+      status: 400,
+      body: { message: `“HEAD~99” is not a commit in ${basename(repo.dir)}` },
+    });
+    const range = await post({
+      input: "x",
+      source: {
+        kind: "local-range",
+        repoPath: repo.dir,
+        base: "main",
+        head: "nope",
+        mergeBase: true,
+      },
+    });
+    expect(range.body.message).toBe(`“nope” is not a commit in ${basename(repo.dir)}`);
+    // a bare revision is read in the repository himyc started in
+    await expect(checkRequest({ input: "HEAD~99" }, repo.dir)).rejects.toMatchObject({
+      message: `“HEAD~99” is not a commit in ${basename(repo.dir)}`,
+    });
+    await expect(checkRequest({ input: "HEAD~1" }, plain)).rejects.toMatchObject({
+      message: expect.stringContaining("which isn't a git repository — browse to pick one"),
+      details: { path: plain },
+    });
+    expect(await checkRequest({ input: "HEAD~1" }, repo.dir)).toMatchObject({
+      kind: "local-commit",
+      repoPath: repo.dir,
+      rev: "HEAD~1",
+    });
+    // GitHub inputs pass through to the job (no network here)
+    expect(await checkRequest({ input: "acme/shop#482" }, plain)).toMatchObject({
+      kind: "github-pr",
+    });
+    // …and a good one starts a job
+    expect(await post({ input: repo.dir })).toMatchObject({ status: 202 });
+  });
+
+  it("names the repository bare revisions are read in", async () => {
+    const r = await a.request(req(`/api/browse?path=${encodeURIComponent(repo.dir)}`));
+    const listing = (await r.json()) as DirListing;
+    const top = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+    expect(listing.cwdRepo).toEqual({ name: basename(top), root: top });
+    expect(await cwdRepo(mkdtempSync(join(tmpdir(), "himyc-nogit-")))).toBeNull();
   });
 
   it("maps model and effort choices onto roles", () => {

@@ -16,6 +16,20 @@ export const EgressPreview = z.object({
   neverSent: z.number().int(),
   billing: z.string(),
   policy: z.string(),
+  /** The change itself, resolved: "bovi@85b44e2" and its subject. */
+  change: z.object({ label: z.string(), subject: z.string().optional() }).optional(),
+  /** The models that will read it, named with their version ("Opus 5.5"). */
+  models: z
+    .array(
+      z.object({
+        label: z.string(),
+        effort: z.string().optional(),
+        role: z.enum(["analysis and writing", "sorting"]),
+      }),
+    )
+    .optional(),
+  /** Story-relevant changed lines (what is read; mechanical changes excluded). */
+  changedLines: z.number().int().nonnegative().optional(),
 });
 export type EgressPreview = z.infer<typeof EgressPreview>;
 
@@ -72,6 +86,8 @@ export const ApiError = z.object({
   code: z.string(),
   message: z.string(),
   hint: z.string().optional(),
+  /** Facts behind the error, e.g. `{lines, units, limit}` for CHANGE_TOO_LARGE, `{path}` for a folder. */
+  details: z.record(z.string(), z.unknown()).optional(),
 });
 export type ApiError = z.infer<typeof ApiError>;
 
@@ -114,6 +130,10 @@ export const JobInfo = z.object({
   status: JobStatus,
   storyId: z.string().optional(),
   createdAt: z.string(),
+  /** The change, once known: as asked for, then as resolved (a structured source). */
+  source: SourceRef.optional(),
+  /** The model and effort choice the run was started with. */
+  models: ModelChoice.optional(),
 });
 export type JobInfo = z.infer<typeof JobInfo>;
 
@@ -403,6 +423,8 @@ export const DirListing = z.object({
   isRepo: z.boolean(),
   entries: z.array(DirEntry),
   recent: z.array(z.string()),
+  /** The repository bare revisions ("HEAD~1", "main..feature") are read in: the one himyc started in. */
+  cwdRepo: z.object({ name: z.string(), root: z.string() }).nullable().optional(),
 });
 export type DirListing = z.infer<typeof DirListing>;
 

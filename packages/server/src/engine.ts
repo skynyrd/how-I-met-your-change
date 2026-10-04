@@ -23,6 +23,7 @@ import {
   type ChangeInventory,
   type ChangeStory,
   type DiffBundle,
+  describeSource,
   type EgressPreview,
   EngineError,
   isModelAlias,
@@ -65,6 +66,20 @@ export interface PreparedChange {
   raw: RawChange;
   inventory: ChangeInventory;
   repoKey: string;
+}
+
+export type RunModel = NonNullable<EgressPreview["models"]>[number];
+
+/** "bovi@85b44e2" (the commit a revision resolved to) and the change's subject. */
+export function changeOf(p: Pick<PreparedChange, "raw">): { label: string; subject?: string } {
+  const ref = p.raw.source;
+  const head = p.raw.meta.headSha;
+  const label = describeSource(
+    ref.kind === "local-commit" && /^[0-9a-f]{7,40}$/i.test(head) ? { ...ref, rev: head } : ref,
+    { short: true },
+  ).replace(/@([0-9a-f]{7})[0-9a-f]{33}$/i, "@$1");
+  const subject = p.raw.meta.title?.trim();
+  return { label, ...(subject ? { subject } : {}) };
 }
 
 export class Engine {
@@ -230,8 +245,36 @@ export class Engine {
     return join(this.store.root, "models.json");
   }
 
+  /** The model an alias or full name stands for today: "opus" → "claude-opus-5-5". */
+  resolveModel(id: string): string {
+    if (!isModelAlias(id)) return id;
+    return this.servedModels()[id]?.model ?? LATEST_MODELS[id] ?? id;
+  }
+
+  /**
+   * The two models a run uses, named with their version ("Opus 5.5"): one for
+   * the analysis and the writing, one for sorting the changes.
+   */
+  runModels(choice: ModelChoice = {}): RunModel[] {
+    const p = this.profile(choice);
+    const entry = (role: RunModel["role"], model: string, effort?: string): RunModel => ({
+      label: modelLabel(this.resolveModel(model)),
+      role,
+      ...(effort ? { effort } : {}),
+    });
+    return [
+      entry("analysis and writing", p.roles.writing ?? p.default, choice.main?.effort),
+      entry("sorting", p.roles.light ?? p.default, choice.light?.effort),
+    ];
+  }
+
   /** What would leave the machine (Epic 13 D13.1). */
-  preview(p: PreparedChange, status: RunnerStatus, investigation = true): EgressPreview {
+  preview(
+    p: PreparedChange,
+    status: RunnerStatus,
+    investigation = true,
+    models?: ModelChoice,
+  ): EgressPreview {
     const sent = p.inventory.units.filter((u) => !isHardMechanical(u));
     const files = new Set(sent.map((u) => u.fileId));
     const lines = p.inventory.hunks.filter((h) => files.has(h.fileId)).flatMap((h) => h.lines);
@@ -239,6 +282,9 @@ export class Engine {
     const m = p.raw.meta;
     const e = this.runner.info.egress;
     return {
+      change: changeOf(p),
+      models: this.runModels(models),
+      changedLines: sent.reduce((a, u) => a + u.lineIds.length, 0),
       repo: p.repoKey,
       recipient: e.recipient,
       runner: this.runner.info.id,

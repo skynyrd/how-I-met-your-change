@@ -332,6 +332,36 @@ describe("ClaudeCodeRunner (against a fake claude)", () => {
       fix: expect.stringContaining("claude auth login"),
     });
   });
+
+  it("is honest about the login: logged out, failed, and not confirmed", async () => {
+    const status = (json: string, exit: number) =>
+      fake([], {
+        FAKE_CLAUDE_AUTH_JSON: json,
+        FAKE_CLAUDE_AUTH_EXIT: String(exit),
+      }).runner.status();
+    // `claude auth status` says nobody is logged in, and exits 1
+    expect(await status(JSON.stringify({ loggedIn: false }), 1)).toMatchObject({
+      available: true,
+      authenticated: false,
+      detail: expect.stringContaining("not logged in"),
+      fix: expect.stringContaining("Run `claude auth login`"),
+    });
+    // a non-zero exit alone means not logged in too
+    expect((await status(JSON.stringify({ authMethod: "claude.ai" }), 1)).authenticated).toBe(
+      false,
+    );
+    // it answers, but says nothing: a neutral unknown, never "logged in via unknown"
+    const unknown = await status("{}", 0);
+    expect(unknown).toMatchObject({ available: true, authenticated: "unknown" });
+    expect(unknown.detail).toContain("login not confirmed");
+    expect(unknown.detail).not.toMatch(/logged in via|unknown/);
+    expect(unknown.fix).toBeUndefined();
+    // logged in without saying how
+    expect(await status(JSON.stringify({ loggedIn: true }), 0)).toMatchObject({
+      authenticated: true,
+      detail: expect.stringMatching(/logged in$/),
+    });
+  });
 });
 
 describe("building blocks", () => {

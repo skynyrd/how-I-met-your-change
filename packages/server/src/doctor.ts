@@ -58,7 +58,7 @@ export async function doctor(engine: Engine): Promise<DoctorReport> {
 }
 
 /** Summaries of the newest diagnostics logs (written by the Claude Code runner). */
-export function recentCalls(dir: string, limit = 8): RecentCall[] {
+export function recentCalls(dir: string, limit = 40): RecentCall[] {
   let files: string[];
   try {
     files = readdirSync(dir)

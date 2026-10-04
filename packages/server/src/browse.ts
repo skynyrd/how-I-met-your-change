@@ -92,6 +92,24 @@ export async function repoSummary(path: string | undefined): Promise<RepoSummary
   return { root, name: basename(root), branch, headSha: head, defaultBranch, branches };
 }
 
+/** The commit a revision names in a repository (read-only), or a SOURCE_NOT_FOUND in plain words. */
+export async function repoRev(
+  path: string | undefined,
+  ref: string,
+): Promise<{ sha: string; short: string }> {
+  if (!isSafeRev(ref)) throw new EngineError("INPUT_INVALID", "That isn't a git revision");
+  const root = await repoRoot(path);
+  const sha = (
+    await git.run(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], {
+      cwd: root,
+      allowFailure: true,
+    })
+  )?.trim();
+  if (!sha)
+    throw new EngineError("SOURCE_NOT_FOUND", `“${ref}” is not a commit in ${basename(root)}`);
+  return { sha, short: sha.slice(0, 7) };
+}
+
 export async function repoLog(
   path: string | undefined,
   ref = "HEAD",
