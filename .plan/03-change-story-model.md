@@ -378,7 +378,7 @@ deterministically.
 - [x] `ChangeStory`, `DiffBundle`
 - [x] Stage IR schemas: `ClassifyOutput`, `ConceptsOutput`, `ProblemOutput`,
       `SolutionOutput`, `OrderOutput`, `PresentOutput`, `SynthesisOutput`
-- [ ] `ExportEnvelope` schema (Epic 16)
+- [x] `ExportEnvelope` schema (Epic 16) — `packages/schema/src/export.ts`
 - [ ] API DTOs (see Epic 02 routes): `CreateStoryRequest`, `StoryEvent` (SSE
       union), `EgressPreview`, `ProviderStatus`, `Settings`, `QuestionRequest`,
       `AnswerEvent`

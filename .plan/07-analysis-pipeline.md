@@ -247,7 +247,7 @@ splits it and caches each part as if it came from separate stages.
       (named in the repair round, a remaining gap is accepted); PROMPT_VERSION 4
 - [x] Provenance keeps the served model and effort per stage (also for
       cached stages); progress events carry the served model
-- [ ] Reader side of the walkthrough gaps: fill a hunk without a note with
+- [x] Reader side of the walkthrough gaps: fill a hunk without a note with
       its triage summary (Epic 09/11 track)
 
 ### Prompts
