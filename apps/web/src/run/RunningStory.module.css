@@ -1,29 +1,9 @@
+/* The run page sits in the shared page frame (base.css .page-frame, narrow). */
 .page {
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: var(--s-9) var(--s-6) var(--s-8);
-}
-
-.kicker {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--mark-ink);
-}
-
-.title {
-  margin-top: var(--s-4);
-  font-size: clamp(1.75rem, 3.6vw, var(--text-2xl));
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .input-title {
-  margin-top: var(--s-4);
   font-family: var(--font-mono);
   font-size: 1.05rem;
   font-weight: 400;
@@ -32,12 +12,39 @@
   font-variant-ligatures: none;
 }
 
-/* ── overall progress ─────────────────────────────────── */
+/* the change, resolved: "bovi@85b44e2 · Add the order services" */
+.change {
+  margin-top: var(--s-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.change code {
+  font-size: 0.92em;
+  color: var(--ink);
+}
+
+.lede {
+  margin-top: var(--s-4);
+  max-width: var(--measure);
+  color: var(--ink-2);
+}
+
+/* ── overall progress, with Stop beside it ─────────────── */
 .overall {
   margin-top: var(--s-6);
 }
 
+.overall-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+}
+
 .overall-bar {
+  flex: 1 1 auto;
   height: 4px;
   background: var(--rule);
   overflow: hidden;
@@ -50,6 +57,25 @@
   transition: width var(--dur-3) var(--ease-out);
 }
 
+.stop {
+  flex: none;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 0.3em;
+}
+
+.stop:hover:not(:disabled) {
+  color: var(--ink);
+  text-decoration-thickness: 2px;
+}
+
+.stop:disabled {
+  cursor: progress;
+}
+
 .overall-text {
   margin-top: var(--s-2);
   font-family: var(--font-sans);
@@ -58,7 +84,7 @@
   color: var(--ink-2);
 }
 
-/* ── steps ─────────────────────────────────────────────── */
+/* ── steps: a gutter glyph per stage ───────────────────── */
 .stages {
   margin: var(--s-6) 0 0;
   padding: 0;
@@ -67,23 +93,56 @@
 }
 
 .stages > li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  align-items: baseline;
   padding: var(--s-3) 0;
   border-bottom: var(--rule-w) solid var(--rule);
-  color: var(--ink-3);
+  color: var(--ink);
   transition: color var(--dur-2) var(--ease-out);
 }
 
-.stages > li[data-state="done"],
-.stages > li[data-state="skipped"] {
-  color: var(--ink-2);
-}
-
-.stages > li[data-state="current"] {
+.glyph {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1;
   color: var(--ink);
 }
 
-.stages > li[data-state="failed"] {
+/* the current stage: the mark bar */
+.stages > li[data-state="current"] .glyph::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 1.05em;
+  background: var(--mark);
+  vertical-align: -0.15em;
+}
+
+.stages > li[data-state="pending"] {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+
+.stages > li[data-state="pending"] .glyph,
+.stages > li[data-state="skipped"] .glyph,
+.stages > li[data-state="stopped"] .glyph {
+  color: var(--ink-3);
+}
+
+.stages > li[data-state="skipped"],
+.stages > li[data-state="stopped"] {
+  color: var(--ink-2);
+}
+
+.stages > li[data-state="failed"],
+.stages > li[data-state="failed"] .glyph {
   color: var(--diff-del-ink);
+}
+
+.step-body {
+  min-width: 0;
 }
 
 .step-head {
@@ -169,6 +228,7 @@
   line-height: 1.7;
   color: var(--ink-2);
   font-variant-ligatures: none;
+  overflow-wrap: anywhere;
 }
 
 /* ── Claude went quiet ─────────────────────────────────── */
@@ -227,6 +287,31 @@
   overflow-wrap: anywhere;
 }
 
+.preview dd code {
+  font-size: 0.86em;
+}
+
+.models {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.models strong {
+  font-weight: 600;
+}
+
+.role {
+  color: var(--ink-2);
+}
+
+.via {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
 @media (max-width: 600px) {
   .preview {
     grid-template-columns: minmax(0, 1fr);
@@ -240,7 +325,7 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-5);
+  gap: var(--s-3) var(--s-5);
   margin-top: var(--s-5);
   align-items: baseline;
 }
@@ -249,6 +334,7 @@
 .secondary {
   font-family: var(--font-sans);
   font-size: var(--text-ui);
+  text-align: left;
   text-decoration: underline;
   text-underline-offset: 0.3em;
   text-decoration-thickness: 1px;
@@ -262,7 +348,7 @@
 
 .secondary {
   color: var(--ink-2);
-  text-decoration-color: var(--rule);
+  text-decoration-color: var(--ink-3);
 }
 
 .primary:hover,
@@ -283,21 +369,50 @@
   color: var(--ink-2);
 }
 
-/* ── errors, warnings, what's coming ───────────────────── */
-.error {
+/* ── endings ───────────────────────────────────────────── */
+.error,
+.calm {
   margin-top: var(--s-6);
   padding-left: var(--s-5);
   border-left: 2px solid var(--diff-del-ink);
 }
 
-.error h2 {
+/* stopped by you, not sent, too big: nothing went wrong — no red, no alert */
+.calm {
+  border-left-color: var(--rule);
+}
+
+.calm[data-ending="too-large"] {
+  border-left-color: var(--mark);
+}
+
+.error h2,
+.calm h2 {
   font-size: var(--text-lg);
   font-weight: 500;
 }
 
-.error p {
+.error p,
+.calm p {
   margin-top: var(--s-2);
+  max-width: var(--measure);
   color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.error .actions,
+.calm .actions {
+  margin-top: var(--s-4);
+}
+
+.problem {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+
+.error .problem,
+.calm .problem {
+  color: var(--diff-del-ink);
 }
 
 .hint {
@@ -332,8 +447,4 @@
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--ink-2);
-}
-
-.footer {
-  margin-top: var(--s-6);
 }

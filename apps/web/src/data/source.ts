@@ -8,16 +8,18 @@ import {
   DiffBundle,
   type DirListing,
   type DoctorReport,
-  describeSource,
+  type EgressPreview,
   EXPORT_DATA_ID,
   EXPORT_GZIP_TYPE,
   ExportEnvelope,
   JobEvent,
+  type JobInfo,
   type LibraryItem,
   libraryItem,
   type ModelOption,
   type QuestionRequest,
   type RepoSummary,
+  type SourceRef,
 } from "@himyc/schema";
 
 export interface StoryPayload {
@@ -44,6 +46,27 @@ export interface DataSource {
   list(): Promise<StoryListItem[]>;
   /** A story, or the job still generating it. */
   get(id: string): Promise<StoryPayload | { pendingJob: string }>;
+}
+
+/** `GET /api/jobs/:id`: one run, as the run page needs it. */
+export interface JobDetail {
+  id: string;
+  input: string;
+  status: JobInfo["status"];
+  storyId?: string;
+  createdAt: string;
+  /** The change as asked for, then as resolved. */
+  source?: SourceRef;
+  /** "bovi@85b44e2" and its subject, once the change is read. */
+  change?: { label: string; subject?: string };
+  models?: NonNullable<EgressPreview["models"]>;
+  /** Started from the browser, so "Try again" can start it again. */
+  retryable?: boolean;
+}
+
+export interface ClaudeStatus {
+  state: "ok" | "unknown" | "failed" | "expired";
+  detail: string;
 }
 
 export class ApiRequestError extends Error {
@@ -172,6 +195,15 @@ export class ApiDataSource implements DataSource {
     ).json()) as RepoSummary;
   }
 
+  /** The commit a revision names in a repository; fails in plain words when it names none. */
+  async rev(path: string, ref: string): Promise<{ sha: string; short: string }> {
+    const q = new URLSearchParams({ path, ref });
+    return (await (await this.request(`/api/repo/rev?${q}`)).json()) as {
+      sha: string;
+      short: string;
+    };
+  }
+
   async log(path: string, ref = "HEAD", skip = 0): Promise<CommitSummary[]> {
     const q = new URLSearchParams({ path, ref, skip: String(skip), limit: "40" });
     return (await (await this.request(`/api/repo/log?${q}`)).json()) as CommitSummary[];
@@ -180,6 +212,58 @@ export class ApiDataSource implements DataSource {
   async create(req: CreateStoryRequest): Promise<string> {
     const res = await this.request("/api/stories", { method: "POST", body: JSON.stringify(req) });
     return ((await res.json()) as { jobId: string }).jobId;
+  }
+
+  /** What the engine knows about a run: when it started, the change it reads, its models. */
+  async job(jobId: string): Promise<JobDetail> {
+    return (await (await this.request(`/api/jobs/${jobId}`)).json()) as JobDetail;
+  }
+
+  /**
+   * Starts a browser-started run again (consent is remembered, finished stages
+   * come from the cache); `allowLarge` tells a change above the size limit anyway.
+   */
+  async retry(jobId: string, opts: { allowLarge?: boolean } = {}): Promise<string> {
+    const res = await this.request(`/api/jobs/${jobId}/retry`, {
+      method: "POST",
+      body: JSON.stringify(opts),
+    });
+    return ((await res.json()) as { jobId: string }).jobId;
+  }
+
+  /** Forgets a failed run, so its card leaves the library. */
+  async dismissJob(jobId: string): Promise<void> {
+    await this.request(`/api/jobs/${jobId}`, { method: "DELETE" });
+  }
+
+  /**
+   * Claude Code as the top bar shows it: ready, not confirmed (a neutral
+   * unknown), failing, or no answer at all because this page's link is stale.
+   */
+  async claudeStatus(): Promise<ClaudeStatus> {
+    try {
+      const [p] = (await (await this.request("/api/providers")).json()) as {
+        status: { available: boolean; authenticated: boolean | "unknown"; detail: string };
+      }[];
+      if (!p) return { state: "failed", detail: "No model runner configured" };
+      const { available, authenticated, detail } = p.status;
+      return {
+        state:
+          !available || authenticated === false
+            ? "failed"
+            : authenticated === true
+              ? "ok"
+              : "unknown",
+        detail,
+      };
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.status !== 401) throw e;
+      return {
+        state: "expired",
+        detail:
+          "This page's link is from an earlier launch of himyc, or himyc has stopped. Run `pnpm himyc open` for a fresh link.",
+      };
+    }
   }
 
   async consent(jobId: string, accept: boolean): Promise<void> {

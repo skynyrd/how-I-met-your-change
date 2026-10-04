@@ -1,23 +1,42 @@
 .loading {
-  max-width: 64rem;
-  margin: var(--s-9) auto;
-  padding: 0 var(--s-6);
   font-style: italic;
   color: var(--ink-2);
 }
 
-.message {
-  max-width: 40rem;
-  margin: var(--s-9) auto;
-  padding: 0 var(--s-6);
-}
-
-.message h1 {
-  font-size: var(--text-xl);
-  font-weight: 500;
-}
-
-.message p {
-  margin-top: var(--s-3);
+.text {
+  margin-top: var(--s-4);
+  max-width: var(--measure);
   color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3) var(--s-5);
+  margin-top: var(--s-6);
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+}
+
+.primary,
+.secondary {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+
+.primary {
+  font-weight: 500;
+  color: var(--mark-ink);
+  text-decoration-color: var(--mark);
+}
+
+.secondary {
+  color: var(--ink-2);
+  text-decoration-color: var(--ink-3);
+}
+
+.primary:hover,
+.secondary:hover {
+  text-decoration-thickness: 2px;
 }

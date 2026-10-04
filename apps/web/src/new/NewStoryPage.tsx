@@ -1,8 +1,9 @@
-import type { CommitSummary, DirListing, RepoSummary, SourceRef } from "@himyc/schema";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router";
-import type { ApiDataSource } from "../data/source";
+import type { CommitSummary, DirListing, ModelOption, RepoSummary, SourceRef } from "@himyc/schema";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import type { ApiDataSource, StoryListItem } from "../data/source";
 import { TopBar } from "../shell/TopBar";
+import { defaultRange, modelsLine, rel, toldCommits } from "./browse";
 import { ModelPicker } from "./ModelPicker";
 import { cleanChoice, useModelChoice } from "./modelChoice";
 import styles from "./NewStory.module.css";
@@ -13,21 +14,20 @@ type Selection =
   | { kind: "branch"; name: string; base: string }
   | { kind: "range"; base: string; head: string; mergeBase: boolean };
 
-const rel = (iso: string) => {
-  const d = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (d < 3600) return `${Math.max(1, Math.round(d / 60))} min ago`;
-  if (d < 86400) return `${Math.round(d / 3600)} h ago`;
-  if (d < 86400 * 30) return `${Math.round(d / 86400)} days ago`;
-  return new Date(iso).toLocaleDateString("en", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-};
+/** Whether the range's two ends name two different commits. */
+type RangeCheck = { state: "checking" } | { state: "ok" } | { state: "bad"; reason: string };
 
-/** Start a story by browsing a local repository (item: choose the commit, branch or range). */
+const TABS: [Tab, string][] = [
+  ["commits", "A commit"],
+  ["branches", "A branch"],
+  ["range", "A range"],
+];
+
+/** Start a story by browsing a local repository: pick a commit, a branch or a range. */
 export function NewStoryPage({ api }: { api: ApiDataSource }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const startPath = params.get("path") ?? undefined;
   const [listing, setListing] = useState<DirListing | null>(null);
   const [pathInput, setPathInput] = useState("");
   const [repo, setRepo] = useState<RepoSummary | null>(null);
@@ -35,42 +35,79 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
   const [branchRef, setBranchRef] = useState<string>("HEAD");
   const [commits, setCommits] = useState<CommitSummary[]>([]);
   const [more, setMore] = useState(true);
-  const [selection, setSelection] = useState<Selection | null>(null);
+  // one selection per tab: switching tabs never carries a pick over
+  const [picked, setPicked] = useState<{ commits?: Selection; branches?: Selection }>({});
   const [range, setRange] = useState({ base: "", head: "", mergeBase: true });
+  const [rangeCheck, setRangeCheck] = useState<RangeCheck>({ state: "checking" });
+  const [models, setModels] = useState<ModelOption[]>([]);
   const [choice, setChoice] = useModelChoice();
   const [investigation, setInvestigation] = useState(true);
+  const [told, setTold] = useState<StoryListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const goRef = useRef<HTMLParagraphElement>(null);
+  const modelsRef = useRef<HTMLDivElement>(null);
+  const [goInView, setGoInView] = useState(true);
+
+  useEffect(() => {
+    document.title = "New story — How I Met Your Change";
+  }, []);
+
+  const chooseRepo = useCallback(
+    (path: string) => {
+      setError(null);
+      setPicked({});
+      api
+        .repo(path)
+        .then((r) => {
+          setRepo(r);
+          setBranchRef(r.branch ?? "HEAD");
+          setRange(defaultRange(r));
+        })
+        .catch((e: Error) => setError(e.message));
+    },
+    [api],
+  );
 
   const open = useCallback(
-    (path?: string) => {
+    (path?: string, enterRepo = false) => {
       setError(null);
       api
         .browse(path)
         .then((l) => {
           setListing(l);
           setPathInput(l.path);
+          if (enterRepo && l.isRepo) chooseRepo(l.path);
         })
         .catch((e: Error) => setError(e.message));
     },
-    [api],
+    [api, chooseRepo],
   );
+  // `/new?path=…`: open there (a repository opens straight at its history)
   useEffect(() => {
-    if (api.connected) open();
-  }, [api, open]);
+    if (api.connected) open(startPath, !!startPath);
+  }, [api, open, startPath]);
 
-  const chooseRepo = (path: string) => {
-    setError(null);
-    setSelection(null);
+  useEffect(() => {
+    if (!api.connected) return;
     api
-      .repo(path)
-      .then((r) => {
-        setRepo(r);
-        setBranchRef(r.branch ?? "HEAD");
-        setRange({ base: r.defaultBranch ?? "", head: r.branch ?? "HEAD", mergeBase: true });
-      })
-      .catch((e: Error) => setError(e.message));
-  };
+      .models()
+      .then(setModels)
+      .catch(() => setModels([]));
+  }, [api]);
+
+  useEffect(() => {
+    if (!repo) return;
+    let alive = true;
+    api.list().then(
+      (items) => alive && setTold(items),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [api, repo]);
+  const toldBySha = useMemo(() => (repo ? toldCommits(told, repo.root) : new Map()), [told, repo]);
 
   useEffect(() => {
     if (!repo) return;
@@ -85,6 +122,46 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
       .catch((e: Error) => setError(e.message));
   }, [api, repo, branchRef]);
 
+  // the range is read live from its two fields; it is checked as it is typed
+  useEffect(() => {
+    if (!repo) return;
+    const base = range.base.trim();
+    const head = range.head.trim();
+    if (!base || !head) {
+      setRangeCheck({ state: "bad", reason: "Fill in both ends of the range." });
+      return;
+    }
+    if (base === head) {
+      setRangeCheck({
+        state: "bad",
+        reason: `From and to are both “${base}”: pick two different points.`,
+      });
+      return;
+    }
+    setRangeCheck({ state: "checking" });
+    let alive = true;
+    const t = setTimeout(() => {
+      Promise.all([api.rev(repo.root, base), api.rev(repo.root, head)]).then(
+        ([b, h]) => {
+          if (!alive) return;
+          setRangeCheck(
+            b.sha === h.sha
+              ? {
+                  state: "bad",
+                  reason: `“${base}” and “${head}” are the same commit (${b.short}): nothing changed between them.`,
+                }
+              : { state: "ok" },
+          );
+        },
+        (e: Error) => alive && setRangeCheck({ state: "bad", reason: e.message }),
+      );
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [api, repo, range.base, range.head]);
+
   const loadMore = () => {
     if (!repo) return;
     api
@@ -96,7 +173,19 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
       .catch((e: Error) => setError(e.message));
   };
 
-  const source = (): { ref: SourceRef; label: string } | null => {
+  const selection: Selection | undefined =
+    tab === "range"
+      ? range.base.trim() && range.head.trim()
+        ? {
+            kind: "range",
+            base: range.base.trim(),
+            head: range.head.trim(),
+            mergeBase: range.mergeBase,
+          }
+        : undefined
+      : picked[tab];
+
+  const chosen = ((): { ref: SourceRef; label: string } | null => {
     if (!repo || !selection) return null;
     if (selection.kind === "commit")
       return {
@@ -124,21 +213,39 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
       },
       label: `${repo.name} ${selection.base}${selection.mergeBase ? "..." : ".."}${selection.head}`,
     };
-  };
+  })();
+  /** Why "Tell the story" can't be pressed yet, if it can't. */
+  const blocked =
+    chosen && tab === "range"
+      ? rangeCheck.state === "bad"
+        ? rangeCheck.reason
+        : rangeCheck.state === "checking"
+          ? "Checking the range…"
+          : null
+      : null;
+
+  // the slim bar shows while the step-3 button is out of view
+  const hasChoice = !!chosen;
+  useEffect(() => {
+    const el = goRef.current;
+    if (!hasChoice || !el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setGoInView(!!e?.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasChoice]);
 
   const start = async () => {
-    const s = source();
-    if (!s) return;
+    if (!chosen || blocked) return;
     setBusy(true);
     setError(null);
     try {
       const jobId = await api.create({
-        input: s.label,
-        source: s.ref,
+        input: chosen.label,
+        source: chosen.ref,
         models: cleanChoice(choice),
         investigation,
       });
-      navigate(`/run/${jobId}`, { state: { input: s.label } });
+      navigate(`/run/${jobId}`, { state: { input: chosen.label } });
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -147,17 +254,33 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
 
   const goPath = (e: FormEvent) => {
     e.preventDefault();
-    open(pathInput);
+    open(pathInput, true);
   };
 
-  const chosen = source();
+  const pick = (t: "commits" | "branches", s: Selection) => setPicked((p) => ({ ...p, [t]: s }));
+
+  const toModels = () => {
+    modelsRef.current?.scrollIntoView({ block: "center" });
+    modelsRef.current?.querySelector("select")?.focus({ preventScroll: true });
+  };
+
+  const showBar = hasChoice && !goInView;
 
   return (
     <>
       <TopBar />
-      <main className={styles.page}>
-        <p className={styles.kicker}>New story</p>
-        <h1 className={styles.title}>Which change should we read?</h1>
+      <main
+        className={`page-frame ${styles.page}`}
+        data-width="narrow"
+        data-bar={showBar || undefined}
+      >
+        <div className={styles.head}>
+          <p className="page-kicker">New story</p>
+          <Link to="/" className={styles.back}>
+            ← Your stories
+          </Link>
+        </div>
+        <h1 className="page-title">Which change should we read?</h1>
         {!api.connected ? (
           <p className={styles.error}>Open this page through the link himyc prints.</p>
         ) : null}
@@ -181,7 +304,8 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
                 className={styles.link}
                 onClick={() => {
                   setRepo(null);
-                  setSelection(null);
+                  setPicked({});
+                  if (!listing) open(startPath);
                 }}
               >
                 change
@@ -191,12 +315,17 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
             <>
               {listing?.recent.length ? (
                 <div className={styles.recent}>
-                  <p className={styles.small}>Recent</p>
+                  <p className={styles.label}>Recent</p>
                   <ul>
                     {listing.recent.map((r) => (
                       <li key={r}>
-                        <button type="button" className={styles.link} onClick={() => chooseRepo(r)}>
-                          {r}
+                        <button
+                          type="button"
+                          className={styles.recentRepo}
+                          onClick={() => chooseRepo(r)}
+                        >
+                          <strong>{r.split(/[\\/]/).filter(Boolean).pop() ?? r}</strong>
+                          <span className={styles.recentPath}>{r}</span>
                         </button>
                       </li>
                     ))}
@@ -258,6 +387,12 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
                       </li>
                     ))}
                   </ul>
+                  {listing.entries.length ? null : (
+                    <p className={styles.empty}>
+                      No folders here. Hidden folders (their names start with a dot) and{" "}
+                      <code>node_modules</code> aren&rsquo;t listed; type a path above to open one.
+                    </p>
+                  )}
                 </div>
               ) : null}
             </>
@@ -271,18 +406,14 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
               <span className={styles.num}>2</span> Change
             </h2>
             <div className={styles.tabs} role="tablist" aria-label="Kind of change">
-              {(
-                [
-                  ["commits", "A commit"],
-                  ["branches", "A branch"],
-                  ["range", "A range"],
-                ] as const
-              ).map(([t, label]) => (
+              {TABS.map(([t, label]) => (
                 <button
                   key={t}
+                  id={`tab-${t}`}
                   type="button"
                   role="tab"
                   aria-selected={tab === t}
+                  aria-controls={`panel-${t}`}
                   onClick={() => setTab(t)}
                 >
                   {label}
@@ -290,118 +421,138 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
               ))}
             </div>
 
-            {tab === "commits" ? (
-              <>
-                <label className={styles.inline}>
-                  History of{" "}
-                  <select value={branchRef} onChange={(e) => setBranchRef(e.target.value)}>
-                    <option value="HEAD">HEAD</option>
-                    {repo.branches.map((b) => (
-                      <option key={b.name} value={b.name}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <ul className={styles.commits} aria-label="Commits">
-                  {commits.map((c) => (
-                    <li key={c.sha}>
-                      <button
-                        type="button"
-                        className={styles.commit}
-                        aria-pressed={selection?.kind === "commit" && selection.sha === c.sha}
-                        onClick={() =>
-                          setSelection({
-                            kind: "commit",
-                            sha: c.sha,
-                            short: c.short,
-                            subject: c.subject,
-                          })
-                        }
-                      >
-                        <code className={styles.sha}>{c.short}</code>
-                        <span className={styles.subject}>{c.subject}</span>
-                        <span className={styles.meta}>
-                          {c.author} · {rel(c.date)}
-                          {c.parents > 1 ? " · merge" : ""}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {more && commits.length ? (
-                  <button type="button" className={styles.link} onClick={loadMore}>
-                    Older commits
-                  </button>
-                ) : null}
-              </>
-            ) : tab === "branches" ? (
-              <ul className={styles.commits} aria-label="Branches">
-                {repo.branches
-                  .filter((b) => b.name !== repo.defaultBranch)
-                  .map((b) => (
-                    <li key={b.name}>
-                      <button
-                        type="button"
-                        className={styles.commit}
-                        aria-pressed={selection?.kind === "branch" && selection.name === b.name}
-                        disabled={!repo.defaultBranch}
-                        onClick={() =>
-                          setSelection({ kind: "branch", name: b.name, base: repo.defaultBranch! })
-                        }
-                      >
-                        <code className={styles.sha}>{b.name}</code>
-                        <span className={styles.subject}>{b.subject}</span>
-                        <span className={styles.meta}>
-                          everything since it left {repo.defaultBranch ?? "the default branch"} ·{" "}
-                          {rel(b.date)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                {repo.branches.length <= 1 ? (
-                  <li className={styles.small}>No other branches.</li>
-                ) : null}
-              </ul>
-            ) : (
-              <form
-                className={styles.rangeForm}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (range.base && range.head) setSelection({ kind: "range", ...range });
-                }}
-              >
-                <label>
-                  From
-                  <input
-                    className={styles.input}
-                    value={range.base}
-                    onChange={(e) => setRange({ ...range, base: e.target.value })}
-                    spellCheck={false}
-                  />
-                </label>
-                <label>
-                  to
-                  <input
-                    className={styles.input}
-                    value={range.head}
-                    onChange={(e) => setRange({ ...range, head: e.target.value })}
-                    spellCheck={false}
-                  />
-                </label>
-                <label className={styles.check}>
-                  <input
-                    type="checkbox"
-                    checked={range.mergeBase}
-                    onChange={(e) => setRange({ ...range, mergeBase: e.target.checked })}
-                  />
-                  from their merge base, like a pull request
-                </label>
-                <button type="submit" className={styles.link}>
-                  Use this range
-                </button>
-              </form>
-            )}
+            <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
+              {tab === "commits" ? (
+                <>
+                  <label className={styles.inline}>
+                    History of{" "}
+                    <select value={branchRef} onChange={(e) => setBranchRef(e.target.value)}>
+                      <option value="HEAD">HEAD</option>
+                      {repo.branches.map((b) => (
+                        <option key={b.name} value={b.name}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <ul className={styles.commits} aria-label="Commits">
+                    {commits.map((c) => {
+                      const story = toldBySha.get(c.sha.slice(0, 7));
+                      return (
+                        <li key={c.sha} data-told={story ? true : undefined}>
+                          <button
+                            type="button"
+                            className={styles.commit}
+                            aria-pressed={
+                              picked.commits?.kind === "commit" && picked.commits.sha === c.sha
+                            }
+                            onClick={() =>
+                              pick("commits", {
+                                kind: "commit",
+                                sha: c.sha,
+                                short: c.short,
+                                subject: c.subject,
+                              })
+                            }
+                          >
+                            <code className={styles.sha}>{c.short}</code>
+                            <span className={styles.subject}>{c.subject}</span>
+                            <span className={styles.meta}>
+                              {c.author} · {rel(c.date)}
+                              {c.parents > 1 ? " · merge" : ""}
+                            </span>
+                          </button>
+                          {story ? (
+                            <Link
+                              to={`/s/${encodeURIComponent(story.id)}`}
+                              className={styles.told}
+                              aria-label={`Told already: open the story of ${c.short}`}
+                            >
+                              Told · Open story →
+                            </Link>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {more && commits.length ? (
+                    <button type="button" className={styles.link} onClick={loadMore}>
+                      Older commits
+                    </button>
+                  ) : null}
+                </>
+              ) : tab === "branches" ? (
+                repo.branches.some((b) => b.name !== repo.defaultBranch) ? (
+                  <ul className={styles.commits} aria-label="Branches">
+                    {repo.branches
+                      .filter((b) => b.name !== repo.defaultBranch)
+                      .map((b) => (
+                        <li key={b.name}>
+                          <button
+                            type="button"
+                            className={styles.commit}
+                            aria-pressed={
+                              picked.branches?.kind === "branch" && picked.branches.name === b.name
+                            }
+                            disabled={!repo.defaultBranch}
+                            onClick={() =>
+                              pick("branches", {
+                                kind: "branch",
+                                name: b.name,
+                                base: repo.defaultBranch!,
+                              })
+                            }
+                          >
+                            <code className={styles.sha}>{b.name}</code>
+                            <span className={styles.subject}>{b.subject}</span>
+                            <span className={styles.meta}>
+                              everything since it left {repo.defaultBranch ?? "the default branch"}{" "}
+                              · {rel(b.date)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                  </ul>
+                ) : (
+                  <p className={styles.empty}>
+                    No other branches. Pick a commit, or compare two points as a range.
+                  </p>
+                )
+              ) : (
+                <div className={styles.rangeForm}>
+                  <label>
+                    From
+                    <input
+                      className={styles.input}
+                      value={range.base}
+                      onChange={(e) => setRange({ ...range, base: e.target.value })}
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-describedby="go-reason"
+                    />
+                  </label>
+                  <label>
+                    to
+                    <input
+                      className={styles.input}
+                      value={range.head}
+                      onChange={(e) => setRange({ ...range, head: e.target.value })}
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-describedby="go-reason"
+                    />
+                  </label>
+                  <label className={styles.check}>
+                    <input
+                      type="checkbox"
+                      checked={range.mergeBase}
+                      onChange={(e) => setRange({ ...range, mergeBase: e.target.checked })}
+                    />
+                    from their merge base, like a pull request
+                  </label>
+                </div>
+              )}
+            </div>
           </section>
         ) : null}
 
@@ -414,7 +565,9 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
             <p className={styles.chosen}>
               <code>{chosen.label}</code>
             </p>
-            <ModelPicker api={api} value={choice} onChange={setChoice} />
+            <div ref={modelsRef}>
+              <ModelPicker api={api} models={models} value={choice} onChange={setChoice} />
+            </div>
             <label className={styles.check}>
               <input
                 type="checkbox"
@@ -423,14 +576,51 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
               />
               Let Claude read other files in the repository for context (read-only)
             </label>
-            <p className={styles.go}>
-              <button type="button" className={styles.primary} onClick={start} disabled={busy}>
-                Tell the story →
+            <p className={styles.go} ref={goRef}>
+              <button
+                type="button"
+                className={styles.primary}
+                onClick={start}
+                disabled={busy || !!blocked}
+                aria-describedby={blocked ? "go-reason" : undefined}
+              >
+                {busy ? "Starting…" : "Tell the story →"}
               </button>
+              {/* why it can't be told yet, next to the button (and read out as it changes) */}
+              <span id="go-reason" className={styles.reason} aria-live="polite">
+                {blocked ?? ""}
+              </span>
             </p>
           </section>
         ) : null}
       </main>
+
+      {showBar && chosen ? (
+        <aside className={styles.bar} aria-label="The change you picked">
+          <div className={styles.barInner}>
+            <p className={styles.barWhat}>
+              <code className={styles.barLabel} title={chosen.label}>
+                {chosen.label}
+              </code>
+              <span className={styles.barModels}>{blocked ?? modelsLine(choice, models)}</span>
+            </p>
+            <p className={styles.barActions}>
+              <button type="button" className={styles.link} onClick={toModels}>
+                Models…
+              </button>
+              <button
+                type="button"
+                className={styles.primary}
+                onClick={start}
+                disabled={busy || !!blocked}
+                title={blocked ?? undefined}
+              >
+                {busy ? "Starting…" : "Tell the story →"}
+              </button>
+            </p>
+          </div>
+        </aside>
+      ) : null}
     </>
   );
 }

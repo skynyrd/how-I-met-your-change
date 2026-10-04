@@ -1,5 +1,6 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import type { DirListing } from "@himyc/schema";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import {
   type ApiDataSource,
   ApiRequestError,
@@ -17,6 +18,47 @@ type Loaded = { items: StoryListItem[]; error: LoadError | null };
 
 /** While a story is being told, the library looks again this often. */
 const POLL_MS = 4000;
+
+const SCROLL_KEY = "himyc-scroll:";
+
+/**
+ * Back to the library lands where the reader left it: the scroll position is
+ * kept per history entry (this tab only) and put back once the cards are there.
+ */
+function useRestoredScroll(ready: boolean) {
+  const { key } = useLocation();
+  // read before anything scrolls (arriving here scrolls to the top first)
+  const target = useMemo(() => {
+    try {
+      return Number(sessionStorage.getItem(SCROLL_KEY + key) ?? 0) || 0;
+    } catch {
+      return 0;
+    }
+  }, [key]);
+  const restored = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ready || restored.current === key) return;
+    restored.current = key;
+    if (target > 0) window.scrollTo(0, target);
+  }, [ready, key, target]);
+  useEffect(() => {
+    let frame = 0;
+    const save = () => {
+      if (restored.current !== key) return; // not until the old position is back
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        try {
+          sessionStorage.setItem(SCROLL_KEY + key, String(Math.round(window.scrollY)));
+        } catch {}
+      });
+    };
+    addEventListener("scroll", save, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener("scroll", save);
+    };
+  }, [key]);
+}
 
 /** Home (Epic 15 D15.1): one quiet input, then the library of stories as cards. */
 export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiDataSource }) {
@@ -78,24 +120,33 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
 
   const onDelete = useCallback(
     async (item: StoryListItem) => {
-      await api.deleteStory(item.id);
+      // a failed run has no story to delete: it is dismissed
+      if (item.jobId) await api.dismissJob(item.jobId);
+      else await api.deleteStory(item.id);
       edits.current++;
       setLoaded(
         (l) =>
-          l && { ...l, items: l.items.filter((i) => !(i.kind === item.kind && i.id === item.id)) },
+          l && {
+            ...l,
+            items: l.items.filter(
+              (i) => !(i.kind === item.kind && i.id === item.id && i.jobId === item.jobId),
+            ),
+          },
       );
     },
     [api],
   );
+
+  useRestoredScroll(loaded !== null);
 
   const stories = loaded?.items.filter((i) => i.kind === "story") ?? [];
   const fixtures = loaded?.items.filter((i) => i.kind === "fixture") ?? [];
   return (
     <>
       <TopBar />
-      <main className={styles.page}>
+      <main className={`page-frame ${styles.page}`}>
         <header className={styles.intro}>
-          <h1 className={styles.title}>
+          <h1 className={`page-title ${styles.title}`}>
             Every change has a story. Read it before you read the diff.
           </h1>
           {api.connected ? (
@@ -161,13 +212,33 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
   );
 }
 
+interface InputError {
+  message: string;
+  hint?: string;
+  /** A folder that exists but isn't a repository: browse from there. */
+  browse?: string;
+}
+
 /** The quiet input (Epic 08 `QuietInput`): one line, an underline, no box chrome. */
 function NewStory({ api }: { api: ApiDataSource }) {
   const navigate = useNavigate();
   const [choice] = useModelChoice();
   const [input, setInput] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<InputError | null>(null);
   const [busy, setBusy] = useState(false);
+  // where bare revisions ("HEAD~1", "main..feature") are read: the repository himyc started in
+  const [cwd, setCwd] = useState<DirListing["cwdRepo"] | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    api.browse().then(
+      (l) => alive && setCwd(l.cwdRepo ?? null),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [api]);
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const value = input.trim();
@@ -178,12 +249,21 @@ function NewStory({ api }: { api: ApiDataSource }) {
       const jobId = await api.create({ input: value, models: cleanChoice(choice) });
       navigate(`/run/${jobId}`, { state: { input: value } });
     } catch (err) {
-      setError((err as Error).message);
+      // checked before any run starts: say what is wrong here, keep what was typed
+      const body = err instanceof ApiRequestError ? err.error : null;
+      const path = body?.details?.path;
+      setError({
+        message: (err as Error).message,
+        ...(body?.hint ? { hint: body.hint } : {}),
+        ...(typeof path === "string" && /git repository/.test(body?.message ?? "")
+          ? { browse: path }
+          : {}),
+      });
       setBusy(false);
     }
   };
   return (
-    <form className={styles.form} onSubmit={submit}>
+    <form className={styles.form} onSubmit={submit} noValidate>
       <label htmlFor="new-story" className={styles.label}>
         A pull request or commit URL, a local path, a revision or a range:
       </label>
@@ -196,16 +276,42 @@ function NewStory({ api }: { api: ApiDataSource }) {
           placeholder="https://github.com/owner/repo/pull/123"
           autoComplete="off"
           spellCheck={false}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "new-story-error" : "new-story-where"}
         />
         <button type="submit" className={styles.go} disabled={busy || !input.trim()}>
-          {busy ? "Starting…" : "Tell the story →"}
+          {busy ? "Checking…" : "Tell the story →"}
         </button>
       </div>
       {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
+        <div id="new-story-error" className={styles.error} role="alert">
+          <p>{error.message}</p>
+          {error.browse ? (
+            <p>
+              <Link to={`/new?path=${encodeURIComponent(error.browse)}`}>
+                Browse from {error.browse} →
+              </Link>
+            </p>
+          ) : error.hint ? (
+            <p className={styles.errorHint}>{error.hint}</p>
+          ) : null}
+        </div>
       ) : null}
+      {cwd === undefined ? null : (
+        <p id="new-story-where" className={styles.where}>
+          {cwd ? (
+            <>
+              Revisions and ranges are read in <strong>{cwd.name}</strong>{" "}
+              <span className={styles.wherePath}>({cwd.root})</span> ·{" "}
+              <Link to={`/new?path=${encodeURIComponent(cwd.root)}`}>change</Link>
+            </>
+          ) : (
+            <>
+              Revisions need a repository — <Link to="/new">browse to pick one</Link>
+            </>
+          )}
+        </p>
+      )}
       <p className={styles.alt}>
         <span>or</span> <Link to="/new">browse a repository</Link>
         <span> and pick a commit, a branch or a range</span>
