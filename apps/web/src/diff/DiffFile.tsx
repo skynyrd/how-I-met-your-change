@@ -1,6 +1,7 @@
 import type { ChangeUnit, Hunk } from "@himyc/schema";
 import { type CSSProperties, useMemo, useState } from "react";
-import { type Tok, useTokens } from "../code/highlight";
+import { useTokens } from "../code/highlight";
+import { TokSpan } from "../code/Tok";
 import type { StoryModel } from "../data/model";
 import styles from "./DiffFile.module.css";
 
@@ -200,18 +201,5 @@ function HunkView({
         );
       })}
     </>
-  );
-}
-
-function TokSpan({ t }: { t: Tok }) {
-  return (
-    <span
-      className={styles.tok}
-      style={{ "--tl": t.light, "--td": t.dark } as CSSProperties}
-      data-b={t.bold || undefined}
-      data-i={t.italic || undefined}
-    >
-      {t.content}
-    </span>
   );
 }

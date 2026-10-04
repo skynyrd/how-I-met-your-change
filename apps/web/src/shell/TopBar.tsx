@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router";
 import { api } from "../data/source";
-import { type Theme, useTheme } from "../ui/hooks";
+import { ThemeMenu } from "./ThemeMenu";
 import styles from "./TopBar.module.css";
 
-const NEXT: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
-const LABEL: Record<Theme, string> = { system: "Auto", light: "Day", dark: "Night" };
-
 export function TopBar({ source, basePath }: { source?: string; basePath?: string }) {
-  const [theme, setTheme] = useTheme();
   return (
     <header className={styles.bar}>
       <Link to="/" className={styles.mark} aria-label="How I Met Your Change — home">
@@ -35,14 +31,7 @@ export function TopBar({ source, basePath }: { source?: string; basePath?: strin
           </span>
         ) : null}
         <ClaudeStatus />
-        <button
-          type="button"
-          className={styles.theme}
-          onClick={() => setTheme(NEXT[theme])}
-          title="Theme: auto → day → night"
-        >
-          {LABEL[theme]}
-        </button>
+        <ThemeMenu />
       </nav>
     </header>
   );

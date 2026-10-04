@@ -154,28 +154,6 @@
   color: var(--mark);
 }
 
-.tok {
-  color: var(--tl, inherit);
-}
-
-:root[data-theme="dark"] .tok {
-  color: var(--td, inherit);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .tok {
-    color: var(--td, inherit);
-  }
-}
-
-.tok[data-b] {
-  font-weight: 650;
-}
-
-.tok[data-i] {
-  font-style: italic;
-}
-
 .caption {
   margin-top: var(--s-2);
   padding-left: var(--gutter);

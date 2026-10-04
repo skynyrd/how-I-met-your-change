@@ -276,7 +276,7 @@
 }
 
 .note-list li[data-active] .note-num {
-  color: var(--paper);
+  color: var(--on-mark);
   background: var(--mark);
 }
 

@@ -208,25 +208,3 @@
   color: var(--ink-3);
   font-style: italic;
 }
-
-.tok {
-  color: var(--tl, inherit);
-}
-
-:root[data-theme="dark"] .tok {
-  color: var(--td, inherit);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .tok {
-    color: var(--td, inherit);
-  }
-}
-
-.tok[data-b] {
-  font-weight: 650;
-}
-
-.tok[data-i] {
-  font-style: italic;
-}

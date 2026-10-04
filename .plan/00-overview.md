@@ -31,13 +31,14 @@
 | 05 Inventory | Diff parser, signals, units (hunk-level), packer ✅ — tree-sitter units and deterministic retrieval (layer B) pending |
 | 06 Models | Runtime, router, validate/repair, ToolExecutor, MCP tool server, Claude Code runner ✅ — **live spike on the owner's machine pending**; API runner pending; effort, activity/partial streaming, silence watchdog, per-call diagnostics logs |
 | 07 Pipeline | Compact plan, all stages, prompts v1, checks, assembly, cache, events ✅ — evals (Epic 14) needed to tune |
-| 08 Design language | Tokens (day/night, AA contrast), fonts, Shiki themes, primitives, `/specimen` ✅ — icon set, sidenotes, review checklist pending |
+| 08 Design language | Tokens, fonts, primitives, `/specimen`, **15 themes** with their own palettes and fonts, AA-checked ✅ — icon set, review checklist pending |
 | 09 Story experience | **Horizontal stepper** (owner direction 2026-10-04): steps per chapter, git-diff blocks before/after with ordered numbered tooltips, notes list, pager, keyboard; live progress with per-step bars; consent in the browser; New story page with repository browser and model/effort choice ✅ — progressive chapters, read-state persistence pending |
 | 10 Diagrams | ELK layout + own SVG renderer, before → after morph, text alternatives ✅ — sequence/timeline, worker, hover notes pending |
 | 11 Code & diff | Split diff blocks in the story (wrapping, notes, emphasis), Diff mode (tier tree, filters, concept labels, `#ref=` highlight) ✅ — context expansion, virtualization pending |
 | 13 Security | Consent + egress preview, runner isolation, local server hardening (loopback, token, Host/Origin, CSP) ✅ — keychain secrets, fuzzing, redaction utility pending |
-| 14 Quality | Unit/integration tests (147), Playwright e2e + axe (27 tests, incl. the real engine with a fake `claude`) ✅ — evals and visual snapshots pending |
-| 12, 15, 16 | Not started |
+| 14 Quality | Unit/integration tests (167), Playwright e2e + axe for every theme (42 tests, incl. the real engine with a fake `claude`) ✅ — evals and visual snapshots pending |
+| 12 Questions | Ask per step or per note, model + effort per question, streamed answers kept with the story, RepoTools ✅ — structured answers with refs/evidence pending |
+| 15, 16 | Not started |
 
 Try it (Claude Code installed and logged in): `pnpm install && pnpm build:web && pnpm himyc doctor && pnpm himyc <PR URL | path | rev>` — the story opens in your browser.
 Read the reference stories: `pnpm dev:web`, then open `/fixture/retry-idempotency`. E2E: `pnpm e2e` (set `CHROMIUM` to use a preinstalled browser).

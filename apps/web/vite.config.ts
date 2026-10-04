@@ -19,7 +19,7 @@ export default defineConfig({
   css: { modules: { localsConvention: "camelCaseOnly" } },
   build: {
     target: "es2022",
-    sourcemap: true,
+    sourcemap: false,
     // fonts stay files: the engine's CSP allows `font-src 'self'` only
     assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
   },

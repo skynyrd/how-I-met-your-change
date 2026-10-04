@@ -1,5 +1,6 @@
 import { type CSSProperties, Fragment, useEffect, useRef } from "react";
 import { type Tok, useTokens } from "../code/highlight";
+import { TokSpan } from "../code/Tok";
 import { RichText } from "../richtext/RichText";
 import styles from "./SplitDiff.module.css";
 import type { Cell, DiffBlock, Note } from "./walkthrough";
@@ -186,19 +187,7 @@ function Side({
         )}
       </span>
       <span className={styles.code}>
-        {tokens
-          ? tokens.map((t, i) => (
-              <span
-                key={i}
-                style={{ "--tl": t.light, "--td": t.dark } as CSSProperties}
-                className={styles.tok}
-                data-b={t.bold || undefined}
-                data-i={t.italic || undefined}
-              >
-                {t.content}
-              </span>
-            ))
-          : cell.text}
+        {tokens ? tokens.map((t, i) => <TokSpan key={i} t={t} />) : cell.text}
         {cell.text === "" ? " " : null}
       </span>
     </div>

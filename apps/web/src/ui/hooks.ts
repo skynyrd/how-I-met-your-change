@@ -42,12 +42,13 @@ export function useActiveStep(ids: string[]): string | null {
   return active;
 }
 
-export type Theme = "system" | "light" | "dark";
+/** "system" follows the OS between Paper and Ink; anything else is a theme id (design/themes.ts). */
+export type Theme = string;
 
 export function useTheme(): [Theme, (t: Theme) => void] {
   const [theme, setTheme] = useState<Theme>(() => {
     try {
-      return (localStorage.getItem("himyc-theme") as Theme) || "system";
+      return localStorage.getItem("himyc-theme") || "system";
     } catch {
       return "system";
     }

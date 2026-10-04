@@ -2,67 +2,55 @@ import { useEffect, useState } from "react";
 import type { HighlighterGeneric, ThemedToken, ThemeRegistrationRaw } from "shiki";
 
 /**
- * Low-chroma, ink-weighted Shiki themes (Epic 08 "Color"): syntax is set
- * mostly with weight and tone, so the mark color stays the strongest signal.
+ * One Shiki theme whose colors are sentinels for token classes. Tokens carry
+ * the class, and CSS colors them with `var(--syn-<class>)` — so every UI
+ * theme (design/themes.ts) styles code without re-highlighting.
  */
-function theme(
-  name: string,
-  c: { fg: string; dim: string; faint: string; kw: string; str: string; num: string; type: string },
-): ThemeRegistrationRaw {
-  return {
-    name,
-    type: name.endsWith("night") ? "dark" : "light",
-    colors: { "editor.foreground": c.fg, "editor.background": "#00000000" },
-    settings: [
-      { settings: { foreground: c.fg } },
-      {
-        scope: ["comment", "punctuation.definition.comment"],
-        settings: { foreground: c.faint, fontStyle: "italic" },
-      },
-      {
-        scope: ["keyword", "storage", "storage.type", "keyword.operator.new", "keyword.control"],
-        settings: { foreground: c.kw, fontStyle: "bold" },
-      },
-      {
-        scope: ["string", "string.template", "punctuation.definition.string"],
-        settings: { foreground: c.str },
-      },
-      {
-        scope: ["constant.numeric", "constant.language", "constant.character"],
-        settings: { foreground: c.num },
-      },
-      {
-        scope: ["entity.name.type", "support.type", "entity.name.class", "support.class"],
-        settings: { foreground: c.type },
-      },
-      {
-        scope: ["entity.name.function", "support.function", "meta.function-call"],
-        settings: { foreground: c.fg },
-      },
-      { scope: ["punctuation", "meta.brace", "keyword.operator"], settings: { foreground: c.dim } },
-      { scope: ["variable.parameter"], settings: { foreground: c.fg, fontStyle: "italic" } },
-    ],
-  };
-}
+export const SYNTAX_CLASSES = ["fg", "dim", "faint", "kw", "str", "num", "type", "fn"] as const;
+export type SyntaxClass = (typeof SYNTAX_CLASSES)[number];
 
-const DAY = theme("himyc-day", {
-  fg: "#1b1a17",
-  dim: "#625e56",
-  faint: "#68635a",
-  kw: "#1b1a17",
-  str: "#4a583d",
-  num: "#6b5a3c",
-  type: "#3d4a5c",
-});
-const NIGHT = theme("himyc-night", {
-  fg: "#ece6da",
-  dim: "#a19b8f",
-  faint: "#9a9488",
-  kw: "#ece6da",
-  str: "#a9b796",
-  num: "#c9b288",
-  type: "#a7b6c9",
-});
+const SENTINEL = Object.fromEntries(
+  SYNTAX_CLASSES.map((c, i) => [c, `#0000${(i + 1).toString(16).padStart(2, "0")}`]),
+) as Record<SyntaxClass, string>;
+const CLASS_OF = new Map(SYNTAX_CLASSES.map((c) => [SENTINEL[c], c]));
+
+const SEMANTIC: ThemeRegistrationRaw = {
+  name: "himyc-semantic",
+  type: "light",
+  colors: { "editor.foreground": SENTINEL.fg, "editor.background": "#00000000" },
+  settings: [
+    { settings: { foreground: SENTINEL.fg } },
+    {
+      scope: ["comment", "punctuation.definition.comment"],
+      settings: { foreground: SENTINEL.faint, fontStyle: "italic" },
+    },
+    {
+      scope: ["keyword", "storage", "storage.type", "keyword.operator.new", "keyword.control"],
+      settings: { foreground: SENTINEL.kw, fontStyle: "bold" },
+    },
+    {
+      scope: ["string", "string.template", "punctuation.definition.string"],
+      settings: { foreground: SENTINEL.str },
+    },
+    {
+      scope: ["constant.numeric", "constant.language", "constant.character"],
+      settings: { foreground: SENTINEL.num },
+    },
+    {
+      scope: ["entity.name.type", "support.type", "entity.name.class", "support.class"],
+      settings: { foreground: SENTINEL.type },
+    },
+    {
+      scope: ["entity.name.function", "support.function", "meta.function-call"],
+      settings: { foreground: SENTINEL.fn },
+    },
+    {
+      scope: ["punctuation", "meta.brace", "keyword.operator"],
+      settings: { foreground: SENTINEL.dim },
+    },
+    { scope: ["variable.parameter"], settings: { foreground: SENTINEL.fg, fontStyle: "italic" } },
+  ],
+};
 
 const LANGS: Record<string, string> = {
   typescript: "typescript",
@@ -100,7 +88,7 @@ async function getHighlighter() {
   if (!highlighter)
     highlighter = import("shiki").then(
       ({ createHighlighter }) =>
-        createHighlighter({ themes: [DAY, NIGHT], langs: [] }) as Promise<
+        createHighlighter({ themes: [SEMANTIC], langs: [] }) as Promise<
           HighlighterGeneric<string, string>
         >,
     );
@@ -109,8 +97,7 @@ async function getHighlighter() {
 
 export type Tok = {
   content: string;
-  light?: string;
-  dark?: string;
+  cls: SyntaxClass;
   bold?: boolean;
   italic?: boolean;
 };
@@ -128,18 +115,14 @@ export async function tokenize(code: string, language: string): Promise<Tok[][] 
     await h.loadLanguage(lang as never);
     loaded.add(lang);
   }
-  const { tokens } = h.codeToTokens(code, {
-    lang,
-    themes: { light: "himyc-day", dark: "himyc-night" },
-    defaultColor: false,
-  });
+  const { tokens } = h.codeToTokens(code, { lang, theme: "himyc-semantic" });
   const out = tokens.map((line: ThemedToken[]) =>
     line.map((t) => {
-      const style = (t.htmlStyle ?? {}) as Record<string, string>;
       const fs = Number(t.fontStyle ?? 0);
-      const tok: Tok = { content: t.content };
-      if (style["--shiki-light"]) tok.light = style["--shiki-light"];
-      if (style["--shiki-dark"]) tok.dark = style["--shiki-dark"];
+      const tok: Tok = {
+        content: t.content,
+        cls: CLASS_OF.get(t.color?.toLowerCase() ?? "") ?? "fg",
+      };
       if (fs & 2) tok.bold = true;
       if (fs & 1) tok.italic = true;
       return tok;

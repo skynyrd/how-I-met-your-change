@@ -124,16 +124,20 @@ test("check-yourself mode hides answers until revealed", async ({ page }) => {
   await expect(reveal).toHaveCount(6);
 });
 
-test("theme toggle cycles and persists", async ({ page }) => {
+test("the theme menu switches colors and fonts, and remembers the choice", async ({ page }) => {
   await page.goto(STORY);
   const html = page.locator("html");
-  await page.getByRole("button", { name: "Auto" }).click();
-  await expect(html).toHaveAttribute("data-theme", "light");
-  await page.getByRole("button", { name: "Day" }).click();
-  await expect(html).toHaveAttribute("data-theme", "dark");
+  const menu = page.getByRole("button", { name: /^Theme/ });
+  await menu.click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(16); // Auto + 15 themes
+  await page.getByRole("menuitemradio", { name: /Dracula/ }).click();
+  await expect(html).toHaveAttribute("data-theme", "dracula");
+  const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+  expect(font).toContain("Fraunces");
   await page.reload();
-  await expect(html).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Night" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dracula");
+  await menu.click();
+  await page.getByRole("menuitemradio", { name: /^Auto/ }).click();
   await expect(html).not.toHaveAttribute("data-theme", /.*/);
 });
 

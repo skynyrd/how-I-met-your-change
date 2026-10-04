@@ -206,6 +206,10 @@ light and dark.
 - Agents tend to fall back to generic styles. The anti-pattern list and the
   specimen page are the guardrails. Do UI reviews against this file.
 
+## Themes (2026-10-04, owner)
+
+Beyond the day/night editions there are 13 more themes, each with its own colors and its own serif/sans/mono trio (all open fonts, self-hosted). The editorial rules still hold (one accent, no cards or gradients); the accent of each theme comes from its source palette. Contrast is enforced for every theme (see the decision log). The theme menu in the top bar previews each theme in its own colors and fonts.
+
 ## TODO
 
 ### Foundations

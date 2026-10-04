@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { DisplayLine, StoryModel } from "../data/model";
 import styles from "./CodeExcerpt.module.css";
 import { type Tok, useTokens } from "./highlight";
+import { TokSpan } from "./Tok";
 
 export interface ExcerptProps {
   model: StoryModel;
@@ -127,20 +128,6 @@ function Line({
         </span>
       ) : null}
     </div>
-  );
-}
-
-function TokSpan({ t }: { t: Tok }) {
-  const style = { "--tl": t.light, "--td": t.dark } as CSSProperties;
-  return (
-    <span
-      className={styles.tok}
-      style={style}
-      data-b={t.bold || undefined}
-      data-i={t.italic || undefined}
-    >
-      {t.content}
-    </span>
   );
 }
 

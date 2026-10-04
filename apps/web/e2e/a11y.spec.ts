@@ -24,3 +24,32 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+// every theme keeps AA on a code step (story text, diff tints, syntax colors, the active note)
+const THEME_IDS = [
+  "solarized-light",
+  "solarized-dark",
+  "dracula",
+  "nord",
+  "gruvbox-dark",
+  "monokai",
+  "one-dark",
+  "github-light",
+  "tokyo-night",
+  "catppuccin-latte",
+  "catppuccin-mocha",
+  "rose-pine",
+  "ayu-light",
+];
+for (const id of THEME_IDS)
+  test(`theme ${id} has no serious accessibility violations`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem("himyc-theme", t), id);
+    await page.goto("/fixture/retry-idempotency#c-C3");
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", id);
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    const serious = violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => `${v.id}: ${v.nodes.length} e.g. ${v.nodes[0]?.target.join(" ")}`);
+    expect(serious).toEqual([]);
+  });
