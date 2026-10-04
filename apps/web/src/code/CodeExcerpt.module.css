@@ -119,6 +119,7 @@
 
 .text {
   padding: 0 1rem 0 0.9rem;
+  color: var(--syn-fg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   tab-size: 2;

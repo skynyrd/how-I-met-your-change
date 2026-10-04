@@ -93,8 +93,11 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
 ## TODO
 
 ### Highlighting
-- [ ] Shiki worker: lazy language loading, the Epic 08 themes, token
+- [x] Shiki worker: lazy language loading, the Epic 08 themes, token
       output cache keyed by (fileId, side, theme)
+      _2026-10-04: `code/highlight.worker.ts` runs Shiki with the Oniguruma (WASM) engine and loads grammars on demand; the newest view is answered first. Tokens carry theme-free classes, so one cache keyed by (language, code) serves every theme. Without a worker (tests) or when it fails, the same `highlightCode` runs on the main thread; the offline page stubs the client out (precomputed tokens only)_
+- [x] Token results are committed about 8 blocks per animation frame, newest view first (`code/delivery.ts`), never all at once
+- [x] A light token DOM: adjacent tokens of one style are merged (whitespace joins a neighbour), plain tokens are bare text and styled ones carry `syn-*` classes from the global `code/syntax.css`; the code font's bold and italic faces are loaded up front (a late face re-laid out a whole step)
 - [x] A language-detection mapping from the inventory language → Shiki
       language ID
 - [ ] Plain-text fallback for unsupported or huge files
