@@ -75,11 +75,14 @@
 }
 
 .dateline {
+  --sep: var(--s-3);
   display: flex;
   flex: 1 1 18rem;
   flex-wrap: wrap;
-  gap: 0 var(--s-3);
+  gap: 0 var(--sep);
   min-width: 0;
+  /* clips the separator of a part that starts a row (see below) */
+  overflow: hidden;
   font-family: var(--font-sans);
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-kicker);
@@ -87,10 +90,18 @@
   color: var(--ink-2);
 }
 
-/* the dot ends a line when the dateline wraps, it never starts one */
-.dateline span:not(:last-child)::after {
+/*
+ * The dot between two parts sits in the gap before a part; a part that
+ * starts a row has its dot outside the dateline, clipped. So a wrapped
+ * dateline neither ends nor starts a row with a dot.
+ */
+.dateline span + span::before {
   content: "·";
-  margin-left: var(--s-3);
+  display: inline-block;
+  width: var(--sep);
+  margin-left: calc(-1 * var(--sep));
+  letter-spacing: 0;
+  text-align: center;
   color: var(--ink-3);
 }
 
@@ -98,7 +109,12 @@
   white-space: nowrap;
 }
 
+/* a long repository name ends in "…"; its full name or path is its title */
 .repo {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--ink);
   font-weight: 600;
 }
@@ -526,22 +542,6 @@
   border: 0;
 }
 
-.view-switch button {
-  padding: 1px 0;
-  border-bottom: 1px solid transparent;
-  color: var(--ink-2);
-  letter-spacing: 0.02em;
-}
-
-.view-switch button:hover {
-  color: var(--ink);
-}
-
-.view-switch button[aria-pressed="true"] {
-  color: var(--ink);
-  border-bottom-color: var(--mark);
-}
-
 .visual {
   position: relative;
   min-width: 0;
@@ -705,10 +705,15 @@
   border-top: var(--rule-w) solid var(--rule);
 }
 
-/* beside a step without code, the colophon keeps the text's measure */
-.single .colophon {
+/* beside a step without code, the colophon keeps the text's measure, in the middle */
+.measure + .colophon {
   max-width: 44rem;
   margin-inline: auto;
+}
+
+/* on Other changes it keeps the page's left edge, like the list above it */
+.ask-other + .colophon {
+  max-width: 52rem;
 }
 
 .keys {
@@ -723,16 +728,6 @@
   padding: 0 0.3em;
   border: var(--rule-w) solid var(--rule);
   border-radius: 2px;
-}
-
-.keys-toggle {
-  color: var(--ink-2);
-  text-decoration: underline dotted;
-  text-underline-offset: 0.25em;
-}
-
-.keys-toggle:hover {
-  color: var(--ink);
 }
 
 .ask-other {
@@ -752,11 +747,16 @@
     padding: var(--s-2) var(--gutter);
   }
   .dateline {
-    gap: 0 var(--s-2);
+    --sep: var(--s-2);
+    flex-basis: 12rem;
     letter-spacing: 0.06em;
   }
-  .dateline span:not(:last-child)::after {
-    margin-left: var(--s-2);
+  /* Export shares the dateline's last row; a longer label (an offline copy's) wraps under it */
+  .head-top {
+    column-gap: var(--s-3);
+  }
+  .head-actions {
+    align-self: flex-end;
   }
   .headline {
     font-size: 1.2rem;
@@ -768,6 +768,10 @@
   }
   .position {
     display: none;
+  }
+  /* the counts take two lines rather than end in "…" */
+  .pane-count {
+    white-space: normal;
   }
 }
 

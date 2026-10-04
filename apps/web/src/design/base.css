@@ -107,6 +107,29 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+/*
+ * A toggle or a switch (Wrap lines, Auto · Split · Unified, Keyboard
+ * shortcuts): sentence case and quiet; pressed, it is underlined in the
+ * accent. Caps with letter spacing are for kickers and labels only.
+ */
+.control {
+  padding: 1px 0;
+  border-bottom: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+}
+
+.control:hover {
+  color: var(--ink);
+}
+
+.control[aria-pressed="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--mark);
+}
+
 @media (max-width: 700px) {
   .page-frame {
     padding: var(--s-6) var(--s-4) var(--s-8);

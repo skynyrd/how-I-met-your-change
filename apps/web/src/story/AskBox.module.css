@@ -150,7 +150,15 @@
   margin-top: var(--s-2);
 }
 
+/* a long model label never widens the box (a note's box on a phone is narrow) */
+.select {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .select select {
+  max-width: 100%;
+  text-overflow: ellipsis;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--ink);

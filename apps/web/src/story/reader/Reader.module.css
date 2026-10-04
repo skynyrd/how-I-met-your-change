@@ -112,7 +112,7 @@
   margin-top: var(--s-5);
   max-height: min(45vh, 60%);
   overflow-y: auto;
-  overscroll-behavior: contain;
+  /* no overscroll containment: at its end the wheel goes on to the explanation below */
   scrollbar-width: thin;
   scrollbar-color: var(--rule) transparent;
   border-bottom: var(--rule-w) solid var(--rule);

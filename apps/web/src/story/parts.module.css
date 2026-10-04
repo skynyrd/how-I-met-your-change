@@ -484,7 +484,8 @@
 
 .ledger-main {
   display: grid;
-  grid-template-columns: 12rem minmax(0, 1fr) minmax(0, 14rem) 5.5rem 3rem;
+  /* the paths get the room: Kotlin and monorepo paths are long */
+  grid-template-columns: 12rem minmax(0, 1fr) minmax(14rem, 1.4fr) 5.5rem 3rem;
   gap: var(--s-4);
   width: 100%;
   padding: var(--s-3) 0;

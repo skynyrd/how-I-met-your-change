@@ -18,9 +18,24 @@ test("a phone shows the diff unified, with the open note inline", async ({ page 
   await expect(block).toHaveAttribute("data-view", "unified");
   const note = page.getByRole("note", { name: "Note 1 of 2" });
   await expect(note).toBeVisible();
-  const [b, n] = [(await block.boundingBox())!, (await note.boundingBox())!];
-  expect(n.x).toBeGreaterThanOrEqual(b.x - 1);
-  expect(n.x + n.width).toBeLessThanOrEqual(b.x + b.width + 1);
+  // the step slides in: both boxes are read in one frame, once it has settled
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity),
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const b = document
+          .querySelector('figure[aria-label="src/payments/service.ts"]')!
+          .getBoundingClientRect();
+        const n = document.querySelector('[role="note"][aria-label="Note 1 of 2"]')!;
+        const r = n.getBoundingClientRect();
+        return r.left >= b.left - 1 && r.right <= b.right + 1;
+      }),
+    )
+    .toBe(true);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

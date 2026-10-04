@@ -1,4 +1,4 @@
-import { type ChangeStory, describeSource, richTextToPlain } from "@himyc/schema";
+import { type ChangeStory, libraryRepo, richTextToPlain } from "@himyc/schema";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { StoryModel } from "../data/model";
@@ -193,7 +193,13 @@ export function StoryStepper({
       const p = parsePlace(location.hash, stepIds);
       if (!p) return;
       const i = stepIds.indexOf(p.stepId);
-      if (i === at.current.index && (p.note === null || p.note === at.current.note)) return;
+      if (i === at.current.index) {
+        // another note of this step: open it and bring it into view, as → does
+        const total = steps[i]!.notes.length;
+        if (p.note !== null && p.note !== at.current.note && total)
+          setNote(Math.min(Math.max(1, p.note), total));
+        return;
+      }
       go(i, p.note ?? "first");
     };
     addEventListener("hashchange", onNav);
@@ -202,7 +208,7 @@ export function StoryStepper({
       removeEventListener("hashchange", onNav);
       removeEventListener("popstate", onNav);
     };
-  }, [stepIds, go]);
+  }, [stepIds, steps, go, setNote]);
 
   // a new step: the keyboard focus goes to its title when it was in the old one
   // biome-ignore lint/correctness/useExhaustiveDependencies: when the step changes
@@ -318,7 +324,7 @@ export function StoryStepper({
         ) : null}
         <button
           type="button"
-          className={styles.keysToggle}
+          className="control"
           aria-pressed={keysOn}
           onClick={() => setKeys(keysOn ? "off" : null)}
         >
@@ -441,6 +447,7 @@ function Header({
 }) {
   const s = model.story;
   const st = model.stats;
+  const repo = libraryRepo(s.source);
   const [full, setFull] = useState(false);
   const date = s.meta.mergedAt ?? s.meta.createdAt;
   const kind =
@@ -453,8 +460,8 @@ function Header({
     <section className={styles.header} id="start" aria-label="About this change">
       <div className={styles.headTop}>
         <p className={styles.dateline}>
-          <span className={styles.repo}>
-            {describeSource(s.source, { short: true }).split(/[#@ ]/)[0]}
+          <span className={styles.repo} title={repo.full}>
+            {repo.name}
           </span>
           <span>{kind}</span>
           {date ? <span>{fmtDate(date)}</span> : null}

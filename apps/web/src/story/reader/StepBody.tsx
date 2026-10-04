@@ -387,6 +387,7 @@ export function StepBody({
                     <button
                       key={v.id}
                       type="button"
+                      className="control"
                       aria-pressed={viewPref === v.id}
                       onClick={() => setViewPref(v.id)}
                       title={

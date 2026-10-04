@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { engineLikeStory, MOCK_STORY, serveStory } from "./story-fixtures";
+import { engineLikeStory, fixture, MOCK_STORY, openMock, serveStory } from "./story-fixtures";
 
 const STORY = "/fixture/retry-idempotency";
 
@@ -151,6 +151,21 @@ test("undocumented motivation is labelled and its evidence opens inline", async 
   await expect(page.getByRole("complementary", { name: /^Evidence for:/ })).toBeVisible();
   await page.getByRole("button", { name: "Close evidence" }).click();
   await expect(page.getByRole("complementary", { name: /^Evidence for:/ })).toHaveCount(0);
+});
+
+test("the header names the repository, also a folder with a space in its name", async ({
+  page,
+}) => {
+  const payload = fixture("retry-idempotency");
+  payload.story.source = {
+    kind: "local-commit",
+    repoPath: "/Users/me/code/Lunch App",
+    rev: "HEAD",
+  };
+  await openMock(page, payload);
+  const repo = page.getByRole("region", { name: "About this change" }).locator("p span").first();
+  await expect(repo).toHaveText("Lunch App");
+  await expect(repo).toHaveAttribute("title", "/Users/me/code/Lunch App");
 });
 
 test("a partial story says so up front", async ({ page }) => {

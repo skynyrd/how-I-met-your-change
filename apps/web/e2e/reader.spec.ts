@@ -100,6 +100,18 @@ test.describe("keeping the reader's place", () => {
     await expect.poll(() => activeLineInView(page)).toBe(true);
   });
 
+  test("an address naming another note of this step opens it in view", async ({ page }) => {
+    await openMock(page, bigStory(), `#${SYNTH_STEP}/30`);
+    await expect(tooltip(page)).toHaveAccessibleName("Note 30 of 250");
+    await expect.poll(() => activeLineInView(page)).toBe(true);
+    await page.evaluate((step) => {
+      location.hash = `#${step}/45`;
+    }, SYNTH_STEP);
+    await expect(tooltip(page)).toHaveAccessibleName("Note 45 of 250");
+    await expect.poll(() => activeLineInView(page)).toBe(true);
+    await expect(tooltip(page)).toBeInViewport();
+  });
+
   test("a link to a step goes there ('See the list.')", async ({ page }) => {
     await page.goto(`${STORY}#fits`);
     await page.getByRole("link", { name: "See the list." }).click();

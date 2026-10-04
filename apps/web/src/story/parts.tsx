@@ -132,6 +132,9 @@ export function OtherChanges({ model }: { model: StoryModel }) {
                 ),
               ];
               const isOpen = open === g.id;
+              const paths = files
+                .map((f) => model.bundle.inventory.files.find((x) => x.id === f)!.path)
+                .join(", ");
               return (
                 <li key={g.id} className={styles.ledgerRow} data-open={isOpen || undefined}>
                   <button
@@ -142,10 +145,8 @@ export function OtherChanges({ model }: { model: StoryModel }) {
                   >
                     <span className={styles.ledgerLabel}>{g.label}</span>
                     <span className={styles.ledgerReason}>{g.reason}</span>
-                    <span className={styles.ledgerFiles}>
-                      {files
-                        .map((f) => model.bundle.inventory.files.find((x) => x.id === f)!.path)
-                        .join(", ")}
+                    <span className={styles.ledgerFiles} title={paths}>
+                      {paths}
                     </span>
                     <span className={styles.ledgerStats}>
                       <span className={styles.plus}>+{g.stats.additions}</span>{" "}
