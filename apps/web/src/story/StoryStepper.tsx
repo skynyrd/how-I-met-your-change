@@ -177,12 +177,13 @@ export function StoryStepper({
   // the place follows every move (the address without a history entry, and this tab's session);
   // opening the page leaves its address as it came
   const moved = useRef(false);
+  const address = useRef(`${location.pathname}${location.search}`);
   useEffect(() => {
     const place = { stepId: step.id, note: note ?? (last || null) };
     storePlace(basePath, place);
     if (!moved.current && index === start.index && (note ?? last) === (start.note ?? 0)) return;
     moved.current = true;
-    writePlace(place);
+    writePlace(place, address.current);
   }, [step.id, index, note, last, basePath, start]);
 
   // a link to a step (`#other`, `#c-C2/3`) or Back/Forward within the story goes there

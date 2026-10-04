@@ -50,9 +50,16 @@ export function storePlace(basePath: string, place: Place) {
  * Writes the place into the address without a history entry. The router's
  * own entry state is kept (Back from the Diff page relies on it).
  */
-export function writePlace(place: Place) {
+export function writePlace(place: Place, storyAddress: string) {
   const hash = placeHash(place.stepId, place.note);
   if (location.hash === hash) return;
+  // a late move must not land on another page's address: `d` changes it to the
+  // Diff page (or, offline, to `#diff`) before React runs this step's last effects
+  if (
+    `${location.pathname}${location.search}` !== storyAddress ||
+    location.hash.startsWith("#diff")
+  )
+    return;
   try {
     history.replaceState(history.state, "", `${location.pathname}${location.search}${hash}`);
   } catch {}

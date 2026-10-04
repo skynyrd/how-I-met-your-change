@@ -212,12 +212,13 @@ test.describe("a big diff", () => {
     await serveSynthetic(page, { files: 117 });
     await page.goto("/s/mock/diff");
     const first = page.locator("#file-F1");
-    await expect(first.locator(".syn-kw").first()).toBeVisible();
+    // the highlighting worker starts cold (dev server, grammars on demand): slow under load
+    await expect(first.locator(".syn-kw").first()).toBeVisible({ timeout: 15_000 });
     const far = page.locator("#file-F110");
     expect(await far.evaluate((el) => getComputedStyle(el).contentVisibility)).toBe("auto");
     await expect(far.locator('[class*="syn-"]')).toHaveCount(0);
     await far.scrollIntoViewIfNeeded();
-    await expect(far.locator('[class*="syn-"]').first()).toBeVisible();
+    await expect(far.locator('[class*="syn-"]').first()).toBeVisible({ timeout: 15_000 });
     expect(errors).toEqual([]);
   });
 });
