@@ -43,7 +43,8 @@ names a model says which version wrote it ("Opus 5.5"). See
 
 The app spawns *your* installed and logged-in `claude` CLI (your Claude plan),
 locked down: no tools besides read-only repository tools, an empty working
-directory (never your repository). It never reads your credentials. A runner
-for an Anthropic API key exists in the code but isn't wired into the app yet.
+directory (never your repository). It never reads your credentials. Running
+with an Anthropic API key instead is planned (`AnthropicApiRunner`, Epic 06)
+but not built yet.
 See [`docs/claude-code.md`](docs/claude-code.md), and
 [`.plan/research/ai-execution.md`](.plan/research/ai-execution.md) for why.

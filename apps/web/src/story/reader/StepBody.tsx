@@ -1,6 +1,7 @@
 import { richTextToPlain } from "@himyc/schema";
 import {
   type CSSProperties,
+  Fragment,
   type ReactNode,
   startTransition,
   useCallback,
@@ -378,7 +379,13 @@ export function StepBody({
                   count(step.notes.length, "note"),
                 ]
                   .filter(Boolean)
-                  .join(" · ")}
+                  // on a phone the counts wrap between counts, never inside one ("58 / notes")
+                  .map((c, i) => (
+                    <Fragment key={c}>
+                      {i ? " · " : null}
+                      <span className={styles.paneCountPart}>{c}</span>
+                    </Fragment>
+                  ))}
               </span>
               {changed.length ? (
                 <fieldset className={styles.viewSwitch}>

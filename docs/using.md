@@ -193,9 +193,10 @@ Code steps show the change as **diff blocks**. The switch at the top of the
 code pane reads **Auto · Split · Unified**, and your choice is remembered.
 Auto decides per file: a file is shown before | after side by side when its
 lines fit, and in one column when they are long — its header then says
-"unified · long lines". New and deleted files are always one column ("new
-file", "deleted"). Split still falls back to one column when a side would be
-too narrow to read ("unified · narrow").
+"unified · long lines". New and deleted files, and blocks that only add or
+only remove lines, are always one column ("new file", "deleted", "added
+lines", "removed lines"). Split still falls back to one column when a side
+would be too narrow to read ("unified · narrow").
 
 A file's first block has the full header: path, hunk, Before | After for
 side-by-side blocks, and **diff ↗** to the Diff page. Its later hunks have a

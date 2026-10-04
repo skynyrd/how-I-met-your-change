@@ -64,7 +64,7 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(r.stderr).toContain(
       "  Sent to        Opus 5.5 for the analysis and writing; Haiku 4.5 for sorting the changes",
     );
-    expect(r.stderr).toMatch(/ {2}Size {11}\d+ changed lines? to read/);
+    expect(r.stderr).toMatch(/ {2}Size {11}[\d,]+ changed lines? to read/);
     expect(r.stderr).toContain("Never sent     1 generated/lock/vendored/binary file");
     expect(r.stderr).toContain("Re-run with --yes");
   });

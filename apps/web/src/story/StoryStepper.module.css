@@ -533,6 +533,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pane-count-part {
+  white-space: nowrap;
+}
+
 .view-switch {
   display: inline-flex;
   flex: none;

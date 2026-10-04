@@ -454,6 +454,7 @@ export function RunningStory({
             const st = s.steps[id]!;
             const elapsed =
               st.startedAt !== undefined ? (st.endedAt ?? now) - st.startedAt : undefined;
+            const meta = stepMeta(st, elapsed);
             return (
               <li key={id} data-state={st.state} data-activity={st.activity}>
                 <span className={styles.glyph} aria-hidden>
@@ -463,9 +464,12 @@ export function RunningStory({
                   <div className={styles.stepHead}>
                     <span className={styles.stageText}>
                       {text}
-                      <span className="visually-hidden">, {STATE_NAME[st.state]}</span>
+                      {/* said once: "done by Haiku 4.5" already names the state */}
+                      {meta.startsWith(STATE_NAME[st.state]) ? null : (
+                        <span className="visually-hidden">, {STATE_NAME[st.state]}</span>
+                      )}
                     </span>
-                    <span className={styles.stepMeta}>{stepMeta(st, elapsed)}</span>
+                    <span className={styles.stepMeta}>{meta}</span>
                   </div>
                   {st.state === "current" ? (
                     <div
