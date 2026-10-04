@@ -4,6 +4,7 @@
 // must be declared in package.json.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const RULES = {
   schema: [],
@@ -20,7 +21,7 @@ const RULES = {
   "apps/web": ["schema"],
 };
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const errors = [];
 
 function walk(dir, out = []) {

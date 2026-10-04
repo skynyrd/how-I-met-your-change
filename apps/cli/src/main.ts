@@ -362,18 +362,31 @@ async function doctor(engine: Engine): Promise<number> {
   return r.checks.every((c) => c.ok) ? 0 : 1;
 }
 
-main(process.argv.slice(2)).then(
-  (code) => process.exit(code),
-  (e: unknown) => {
-    if (isEngineError(e)) {
-      process.stderr.write(
-        `\n✗ ${e.message}\n${e.hint ? `  ${e.hint.replace(/\n/g, "\n  ")}\n` : ""}`,
-      );
-      if (process.env.HIMYC_DEBUG && e.details)
-        process.stderr.write(`${JSON.stringify(e.details, null, 2)}\n`);
-      process.exit(e.code === "CANCELLED" ? 130 : 1);
-    }
-    process.stderr.write(`\n✗ Unexpected error: ${(e as Error).stack ?? e}\n`);
-    process.exit(2);
-  },
-);
+/**
+ * Exit once stdout and stderr have flushed. Writes to a pipe are asynchronous
+ * on macOS and Windows, so exiting at once cut `himyc --json | …` and
+ * `himyc export … -o -` short at 64 KB there.
+ */
+function exitWhenFlushed(code: number): void {
+  process.exitCode = code;
+  let open = 2;
+  const done = () => {
+    if (--open === 0) process.exit(code);
+  };
+  process.stdout.write("", done);
+  process.stderr.write("", done);
+}
+
+main(process.argv.slice(2)).then(exitWhenFlushed, (e: unknown) => {
+  if (isEngineError(e)) {
+    process.stderr.write(
+      `\n✗ ${e.message}\n${e.hint ? `  ${e.hint.replace(/\n/g, "\n  ")}\n` : ""}`,
+    );
+    if (process.env.HIMYC_DEBUG && e.details)
+      process.stderr.write(`${JSON.stringify(e.details, null, 2)}\n`);
+    exitWhenFlushed(e.code === "CANCELLED" ? 130 : 1);
+    return;
+  }
+  process.stderr.write(`\n✗ Unexpected error: ${(e as Error).stack ?? e}\n`);
+  exitWhenFlushed(2);
+});
