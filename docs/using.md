@@ -70,6 +70,26 @@ nothing for 45 seconds you'll see **Claude Code is quiet** with its last error
 lines — see [troubleshooting](troubleshooting.md). **Stop** cancels the run;
 finished stages stay cached.
 
+## Your library
+
+Every story you tell is kept, and `himyc open` shows them on the home page as
+cards, newest first, with stories still being told on top (their cards turn
+into the finished story on their own; open one to follow along). A run that
+fails part-way stays listed as **Failed** until you stop the reader; open it
+to see why.
+
+A card shows the headline, the repository (`owner/repo`, or the folder name
+of a local repository — hover it for the full path), the change (`PR #123`,
+`commit 5975565`, `branch feature`, `main..topic`), its status (**Partial**
+and **Failed** stand out), the models that wrote it with their versions
+(`Opus 5.5 · Haiku 4.5`; hover for effort and how many calls each made), and
+the number of files, steps and warnings. Click anywhere on a card to open it.
+
+With five or more stories you can filter by repository and by words in the
+headline; the filter is kept in the address. **Delete** (on hover, or
+keyboard focus) removes a story and its saved questions after you confirm.
+`himyc ls` lists the same library in the terminal.
+
 ## Reading a story
 
 - The **stepper** at the top: The problem, The solution, one step per

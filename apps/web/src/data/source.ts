@@ -10,6 +10,7 @@ import {
   type DoctorReport,
   JobEvent,
   type LibraryItem,
+  libraryItem,
   type ModelOption,
   type QuestionRequest,
   type RepoSummary,
@@ -20,11 +21,14 @@ export interface StoryPayload {
   bundle: DiffBundle;
 }
 
-export interface StoryListItem {
-  id: string;
-  title: string;
-  subtitle: string;
+/**
+ * A library card. Engine stories and reference stories share the engine's
+ * `LibraryItem` shape (both come from `libraryItem()` in @himyc/schema).
+ */
+export interface StoryListItem extends LibraryItem {
   kind: "fixture" | "story";
+  /** What a reference story is there to show. */
+  note?: string;
 }
 
 /**
@@ -60,12 +64,17 @@ export class FixtureDataSource implements DataSource {
       description: string;
       headline: string;
     }[];
-    return index.map((i) => ({
-      id: i.name,
-      title: i.headline,
-      subtitle: i.description,
-      kind: "fixture",
-    }));
+    return Promise.all(
+      index.map(async (i): Promise<StoryListItem> => {
+        const { story, bundle } = await this.get(i.name);
+        return {
+          ...libraryItem(story, bundle.inventory.stats),
+          id: i.name,
+          kind: "fixture",
+          note: i.description,
+        };
+      }),
+    );
   }
 
   async get(id: string): Promise<StoryPayload> {
@@ -106,7 +115,12 @@ export class ApiDataSource implements DataSource {
   async list(): Promise<StoryListItem[]> {
     if (!this.token) return [];
     const items = (await (await this.request("/api/stories")).json()) as LibraryItem[];
-    return items.map((s) => ({ id: s.id, title: s.title, subtitle: s.source, kind: "story" }));
+    return items.map((s) => ({ ...s, kind: "story" }));
+  }
+
+  /** Removes a story (and its saved questions) from the library. */
+  async deleteStory(id: string): Promise<void> {
+    await this.request(`/api/stories/${encodeURIComponent(id)}`, { method: "DELETE" });
   }
 
   async get(id: string): Promise<StoryPayload | { pendingJob: string }> {

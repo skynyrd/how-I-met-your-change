@@ -76,12 +76,27 @@ collaboration.
 ## TODO
 
 ### Library
-- [ ] Library index (`stories/index.json`), maintained atomically on story
+- [x] Library index (`stories/index.json`), maintained atomically on story
       create, update and delete
-- [ ] `GET /api/stories` (list, filters: repo, source kind, status) and
+      _`@himyc/store`: one card per story (`libraryItem()` in `@himyc/schema`), valid while
+      story.json's mtime+size is unchanged; stories saved by older versions are read once and
+      added; a damaged index is rebuilt. Only the index is read while nothing changed.
+      Cards are rebuilt when `LIBRARY_CARD_VERSION` changes; unreadable stories are remembered
+      (as `null`) so they aren't re-read on every listing._
+- [x] `GET /api/stories` (list, filters: repo, source kind, status) and
       `DELETE /api/stories/:id`
-- [ ] Home page list (with Epic 15): title, repo, PR/commit, date, status,
-      model profile; reopen; regenerate with another profile; delete
+      _Cards carry repo, source kind + label, change and story dates, status, models (served
+      model, effort), files/steps/warnings; stories being told are listed first (with `jobId`).
+      Filtering happens in the reader (repository, headline words), not on the server.
+      DELETE is token-protected like every `/api` route and refuses (409) while a story is
+      being told._
+- [x] Home page cards (with Epic 15): headline, repository badge, PR/commit/branch/range,
+      dates, status (partial/failed/running distinct), models with versions, counts; the
+      card opens the story; filter by repository and headline; delete with a confirmation
+      _While a story is being told the page looks again every 4 s, so its card becomes the
+      finished story without a reload._
+- [ ] Regenerate a story with another profile from its card
+- [ ] Server-side filters/paging, if libraries grow to hundreds of stories
 - [ ] "Regenerate" creates a new story version linked to the previous one,
       and shows both in the library
 

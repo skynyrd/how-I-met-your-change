@@ -99,7 +99,8 @@
     padding: 0 var(--s-4);
     grid-template-columns: 1fr auto;
   }
-  .source {
+  .source,
+  .bar > span:empty {
     display: none;
   }
   .right {
@@ -124,6 +125,18 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+}
+
+/* phones: the mark alone (the link keeps its name), so the bar stays one line */
+@media (max-width: 440px) {
+  .mark {
+    font-size: 0;
+    gap: 0;
+  }
+  .slash {
+    width: 18px;
+    height: 18px;
   }
 }
 

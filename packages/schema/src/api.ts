@@ -1,6 +1,7 @@
 // Engine API DTOs (Epic 02 routes). Shared by packages/server and apps/web.
 import { z } from "zod";
-import { SourceRef } from "./source";
+import { modelLabel } from "./models";
+import { describeSource, type GitHubPrRef, SourceRef } from "./source";
 import { ChangeStory } from "./story";
 
 /** What would leave the machine, shown before any model call (Epic 13 D13.1). */
@@ -116,14 +117,234 @@ export const JobInfo = z.object({
 });
 export type JobInfo = z.infer<typeof JobInfo>;
 
+// ── the library (Epic 16): what a story card needs, without the story ──
+
+/** The repository a story is about: `owner/repo` on GitHub, the folder name locally. */
+export const LibraryRepo = z.object({
+  /** Short name for badges and filters: "acme/shop", "bovi". */
+  name: z.string(),
+  /** The full location, for a tooltip: "github.com/acme/shop", "/Users/me/code/bovi". */
+  full: z.string(),
+  kind: z.enum(["github", "local"]),
+});
+export type LibraryRepo = z.infer<typeof LibraryRepo>;
+
+/** One model that wrote (part of) a story, as recorded in its provenance. */
+export const LibraryModel = z.object({
+  /** What was asked for: an alias ("opus") or a full name. */
+  model: z.string(),
+  /** What answered, when the runner reported it ("claude-opus-5-5"). */
+  servedModel: z.string().optional(),
+  /** Readable name with the version when known: "Opus 5.5" (or "Hand-written"). */
+  label: z.string(),
+  /** The effort levels it ran at, if recorded. */
+  efforts: z.array(z.string()).optional(),
+  /** How many stage calls it made. */
+  stages: z.number().int().nonnegative(),
+});
+export type LibraryModel = z.infer<typeof LibraryModel>;
+
+export const LibrarySourceKind = z.enum(["pr", "commit", "range", "branch"]);
+export type LibrarySourceKind = z.infer<typeof LibrarySourceKind>;
+
 export const LibraryItem = z.object({
   id: z.string(),
+  /** The story's headline, as written (inline `code` marks included). */
   title: z.string(),
+  /** `describeSource()` in full, e.g. "acme/shop#482", "/Users/me/code/bovi@5975565". */
   source: z.string(),
   generatedAt: z.string(),
-  status: z.string(),
+  status: z.enum(["running", "partial", "complete", "failed"]),
+  repo: LibraryRepo.optional(),
+  sourceKind: LibrarySourceKind.optional(),
+  /** "PR #482", "commit 5975565", "main..feature", "branch feature". */
+  sourceLabel: z.string().optional(),
+  /** When the change itself happened (merged, opened or committed). */
+  changedAt: z.string().optional(),
+  /** Models in order of how much of the story they wrote. */
+  models: z.array(LibraryModel).optional(),
+  files: z.number().int().nonnegative().optional(),
+  additions: z.number().int().nonnegative().optional(),
+  deletions: z.number().int().nonnegative().optional(),
+  /** Steps in the reader: problem, solution, one per concept, big picture, other changes. */
+  steps: z.number().int().nonnegative().optional(),
+  warnings: z.number().int().nonnegative().optional(),
+  /** Set while the story is being told: follow `/run/:jobId`. */
+  jobId: z.string().optional(),
+  /** The run waits for the user's go-ahead (the egress preview). */
+  needsConsent: z.boolean().optional(),
 });
 export type LibraryItem = z.infer<typeof LibraryItem>;
+
+const SHA = /^[0-9a-f]{7,40}$/i;
+const folderName = (path: string) =>
+  path
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/)
+    .filter(Boolean)
+    .pop() ?? path;
+
+/** The repository of a source, for badges: never the full home path as the name. */
+export function libraryRepo(ref: SourceRef): LibraryRepo {
+  if (ref.kind === "local-commit" || ref.kind === "local-range")
+    return { name: folderName(ref.repoPath), full: ref.repoPath, kind: "local" };
+  return {
+    name: `${ref.owner}/${ref.repo}`,
+    full: `${ref.host}/${ref.owner}/${ref.repo}`,
+    kind: "github",
+  };
+}
+
+/**
+ * A best guess at the repository from what the user typed, for a story that is
+ * still being told: a GitHub URL or `owner/repo#123`, or a local path.
+ */
+export function libraryRepoFromInput(input: string): LibraryRepo | undefined {
+  const s = input.trim();
+  const gh =
+    /(?:^|\/\/|@)(github\.[\w.-]+)[/:]([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/#?@]|$)/.exec(s) ??
+    /^()([\w.-]+)\/([\w.-]+)#\d+$/.exec(s);
+  if (gh)
+    return {
+      name: `${gh[2]}/${gh[3]}`,
+      full: `${gh[1] || "github.com"}/${gh[2]}/${gh[3]}`,
+      kind: "github",
+    };
+  if (/^(~|\/|[A-Za-z]:[\\/]|\.{1,2}[\\/])/.test(s)) {
+    const path = s.replace(/@[^\\/]*$/, "");
+    const name = folderName(path);
+    if (name && name !== "." && name !== "..") return { name, full: path, kind: "local" };
+  }
+  return undefined;
+}
+
+/** What kind of change, and a short label for it: "PR #482", "commit 5975565". */
+export function librarySource(
+  ref: SourceRef,
+  headSha?: string,
+): { kind: LibrarySourceKind; label: string } {
+  const short = (rev: string) => (SHA.test(rev) ? rev.slice(0, 7) : rev);
+  const pr = (p?: GitHubPrRef) => (p ? ` · PR #${p.number}` : "");
+  switch (ref.kind) {
+    case "github-pr":
+      return { kind: "pr", label: `PR #${ref.number}` };
+    case "github-commit":
+      return { kind: "commit", label: `commit ${short(ref.sha)}` };
+    case "github-compare":
+      return { kind: "range", label: `${short(ref.base)}...${short(ref.head)}` };
+    case "local-commit": {
+      // "HEAD" or "main~2" mean little later; the commit they resolved to does
+      const rev = !SHA.test(ref.rev) && headSha && SHA.test(headSha) ? headSha : ref.rev;
+      return { kind: "commit", label: `commit ${short(rev)}${pr(ref.enrichedFrom)}` };
+    }
+    case "local-range":
+      // base...head is a branch since it left base (like a pull request)
+      return ref.mergeBase && !SHA.test(ref.head) && ref.head !== "HEAD"
+        ? { kind: "branch", label: `branch ${ref.head}${pr(ref.enrichedFrom)}` }
+        : {
+            kind: "range",
+            label: `${short(ref.base)}${ref.mergeBase ? "..." : ".."}${short(ref.head)}${pr(ref.enrichedFrom)}`,
+          };
+  }
+}
+
+/**
+ * The models a story was written with, the busiest first: a model used by more
+ * kinds of stages (structure, narrative, concepts…) comes before one that only
+ * sorted changes (triage).
+ */
+export function libraryModels(stages: ChangeStory["provenance"]["stages"]): LibraryModel[] {
+  // a stage that didn't report what answered (a cached one, say) ran on what the
+  // same request was served elsewhere in the story: "opus" → "claude-opus-5-5",
+  // so the card says "Opus 5.5", not "Opus 5.5 · Opus" (only when unambiguous)
+  const served = new Map<string, Set<string>>();
+  for (const s of stages)
+    if (s.servedModel && s.runner !== "human")
+      served.set(s.model, (served.get(s.model) ?? new Set()).add(s.servedModel));
+  const servedFor = (model: string) => {
+    const set = served.get(model);
+    return set?.size === 1 ? [...set][0] : undefined;
+  };
+  const by = new Map<
+    string,
+    LibraryModel & { kinds: Set<string>; first: number; effortSet: Set<string> }
+  >();
+  stages.forEach((s, i) => {
+    const human = s.runner === "human";
+    const servedModel = human ? undefined : (s.servedModel ?? servedFor(s.model));
+    const key = human ? "human" : (servedModel ?? s.model);
+    let m = by.get(key);
+    if (!m) {
+      m = {
+        model: s.model,
+        label: human ? "Hand-written" : modelLabel(key),
+        stages: 0,
+        kinds: new Set(),
+        first: i,
+        effortSet: new Set(),
+      };
+      if (servedModel) m.servedModel = servedModel;
+      by.set(key, m);
+    }
+    m.stages++;
+    m.kinds.add(s.name.split(":")[0]!);
+    if (s.effort) m.effortSet.add(s.effort);
+  });
+  return [...by.values()]
+    .sort((a, b) => b.kinds.size - a.kinds.size || a.first - b.first)
+    .map(({ kinds: _k, first: _f, effortSet, ...m }) =>
+      effortSet.size ? { ...m, efforts: [...effortSet] } : m,
+    );
+}
+
+/** The reader's step count for a story (see the web app's stepper). */
+function stepCount(s: ChangeStory): number {
+  const concepts = new Set(s.concepts.map((c) => c.id));
+  return (
+    (s.problem ? 1 : 0) +
+    (s.solution ? 1 : 0) +
+    s.teachingOrder.filter((id) => concepts.has(id)).length +
+    (s.synthesis ? 1 : 0) +
+    1 // other changes
+  );
+}
+
+/**
+ * Bump whenever `libraryItem()` would build a different card from the same
+ * story: the engine's index (`stories/index.json`) keeps cards until it does.
+ */
+export const LIBRARY_CARD_VERSION = 2;
+
+/**
+ * A story's library card, from the story and (when at hand) the diff stats.
+ * The engine's index and the reader's reference stories both use this, so they
+ * share one shape.
+ */
+export function libraryItem(
+  story: ChangeStory,
+  stats?: { files: number; additions: number; deletions: number },
+): LibraryItem {
+  const source = librarySource(story.source, story.meta.headSha);
+  const last = story.meta.commits.at(-1)?.date;
+  const changedAt = story.meta.mergedAt ?? story.meta.createdAt ?? last;
+  return {
+    id: story.id,
+    title: story.headline,
+    source: describeSource(story.source),
+    generatedAt: story.provenance.generatedAt,
+    status: story.status,
+    repo: libraryRepo(story.source),
+    sourceKind: source.kind,
+    sourceLabel: source.label,
+    ...(changedAt ? { changedAt } : {}),
+    models: libraryModels(story.provenance.stages),
+    ...(stats
+      ? { files: stats.files, additions: stats.additions, deletions: stats.deletions }
+      : {}),
+    steps: stepCount(story),
+    warnings: story.warnings.length,
+  };
+}
 
 /** `GET /api/stories/:id` while the story is still being generated. */
 export const StoryPending = z.object({ status: z.literal("running"), jobId: z.string() });

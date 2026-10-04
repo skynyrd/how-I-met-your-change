@@ -7,11 +7,18 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, posix, win32 } from "node:path";
-import { ChangeStory, DiffBundle, describeSource } from "@himyc/schema";
+import {
+  ChangeStory,
+  DiffBundle,
+  LIBRARY_CARD_VERSION,
+  type LibraryItem,
+  libraryItem,
+} from "@himyc/schema";
 
 /** Platform data directory (XDG / macOS / Windows), overridable via HIMYC_DATA_DIR. */
 export function dataDir(
@@ -77,8 +84,11 @@ export class Store {
 
   saveStory(story: ChangeStory, bundle: DiffBundle): string {
     const dir = this.storyDir(story.id);
-    writeJson(join(dir, "story.json"), story);
     writeJson(join(dir, "bundle.json"), bundle);
+    writeJson(join(dir, "story.json"), story);
+    const stamp = stampOf(join(dir, "story.json"));
+    if (stamp)
+      this.updateIndex(story.id, { stamp, item: this.indexEntry(story.id, story, bundle) ?? null });
     return dir;
   }
 
@@ -90,30 +100,75 @@ export class Store {
     return { story: ChangeStory.parse(story), bundle: DiffBundle.parse(bundle) };
   }
 
-  listStories(): {
-    id: string;
-    title: string;
-    source: string;
-    generatedAt: string;
-    status: string;
-  }[] {
+  /**
+   * The library, newest first (Epic 16 D16.6). Each card comes from
+   * `stories/index.json`; a story the index doesn't know yet (or that changed
+   * since) is read once and added, so listing stays fast with many stories.
+   */
+  listStories(): LibraryItem[] {
     const dir = join(this.root, "stories");
     if (!existsSync(dir)) return [];
-    return readdirSync(dir)
-      .map((id) => {
-        const s = readJson<ChangeStory>(join(dir, id, "story.json"));
-        return s
-          ? {
-              id,
-              title: s.headline,
-              source: describeSource(s.source),
-              generatedAt: s.provenance.generatedAt,
-              status: s.status,
-            }
-          : undefined;
-      })
-      .filter((x): x is NonNullable<typeof x> => !!x)
+    const index = this.readIndex();
+    const next: LibraryIndex = { version: INDEX_VERSION, items: {} };
+    let changed = false;
+    for (const id of readdirSync(dir)) {
+      const stamp = stampOf(join(dir, id, "story.json"));
+      if (!stamp) continue; // not a story (yet)
+      const known = index.items[id];
+      if (known && known.stamp === stamp) {
+        next.items[id] = known;
+        continue;
+      }
+      changed = true;
+      // a story this version can't read is remembered too (null), so it isn't read every time
+      next.items[id] = { stamp, item: this.indexEntry(id) ?? null };
+    }
+    if (changed || Object.keys(index.items).some((id) => !next.items[id])) this.writeIndex(next);
+    return Object.values(next.items)
+      .flatMap((e) => (e.item ? [e.item] : []))
       .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
+  }
+
+  private get indexPath() {
+    return join(this.root, "stories", "index.json");
+  }
+
+  private readIndex(): LibraryIndex {
+    const raw = readJson<LibraryIndex>(this.indexPath);
+    return raw?.version === INDEX_VERSION && raw.items
+      ? raw
+      : { version: INDEX_VERSION, items: {} };
+  }
+
+  /** Best effort: losing a race with another himyc process only costs a re-read later. */
+  private writeIndex(index: LibraryIndex) {
+    try {
+      writeJson(this.indexPath, index);
+    } catch {}
+  }
+
+  /** A story's card, from its files (the diff only for its file and line counts). */
+  private indexEntry(
+    id: string,
+    story?: ChangeStory,
+    bundle?: DiffBundle,
+  ): LibraryItem | undefined {
+    const dir = this.storyDir(id);
+    const s = story ?? readJson<ChangeStory>(join(dir, "story.json"));
+    if (!s?.provenance || !s.source) return undefined;
+    const stats = (bundle ?? readJson<DiffBundle>(join(dir, "bundle.json")))?.inventory?.stats;
+    try {
+      return { ...libraryItem(s, stats), id };
+    } catch {
+      return undefined; // not a story this version understands
+    }
+  }
+
+  private updateIndex(id: string, entry?: LibraryIndex["items"][string]) {
+    const index = this.readIndex();
+    if (entry) index.items[id] = entry;
+    else delete index.items[id];
+    this.writeIndex(index);
   }
 
   /** Questions and answers about a story (Epic 12), oldest first. */
@@ -128,6 +183,7 @@ export class Store {
 
   deleteStory(id: string) {
     rmSync(join(this.root, "stories", id), { recursive: true, force: true });
+    this.updateIndex(id);
   }
 
   // ── settings & consent (Epic 13) ──────────────────────────────
@@ -161,6 +217,28 @@ export class Store {
       s.consents.push({ repo, runner, at: new Date().toISOString() });
     this.saveSettings(s);
   }
+}
+
+/** Cards built by another version of `libraryItem()` are built again. */
+const INDEX_VERSION = LIBRARY_CARD_VERSION;
+
+/** Changes whenever the file is rewritten (mtime alone can be coarse on some file systems). */
+function stampOf(path: string): string | undefined {
+  try {
+    const s = statSync(path);
+    return s.isFile() ? `${s.mtimeMs}:${s.size}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * `stories/index.json`: one card per story, valid while its story.json is
+ * unchanged (`null` for a story that couldn't be read).
+ */
+interface LibraryIndex {
+  version: number;
+  items: Record<string, { stamp: string; item: LibraryItem | null }>;
 }
 
 export interface Settings {

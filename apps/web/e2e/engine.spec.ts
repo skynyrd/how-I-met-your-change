@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { ENGINE_TOKEN } from "./engine-env";
@@ -89,7 +89,11 @@ test("tell a story from the browser: consent, progress, then the story", async (
   await expect(page.getByRole("navigation", { name: "Changed files" })).toContainText("a.ts");
 
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Your stories" })).toContainText("@HEAD");
+  const card = page
+    .getByRole("region", { name: /Your stories/ })
+    .getByRole("listitem")
+    .filter({ hasText: basename(repo) });
+  await expect(card).toContainText(/commit [0-9a-f]{7}/); // HEAD, resolved
   expect(errors).toEqual([]);
 });
 

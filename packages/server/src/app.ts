@@ -14,6 +14,7 @@ import { listDir, repoLog, repoSummary } from "./browse";
 import { doctor } from "./doctor";
 import type { Engine } from "./engine";
 import { type JobRunner, toApiError } from "./jobs";
+import { library } from "./library";
 import { QuestionRunner } from "./questions";
 import { guard, securityHeaders } from "./security";
 import { serveWeb } from "./static";
@@ -76,7 +77,8 @@ export function createApp(opts: AppOptions) {
     return c.json([{ ...r.info, status: await r.status() }]);
   });
 
-  app.get("/api/stories", (c) => c.json(engine.store.listStories() satisfies LibraryItem[]));
+  // the library: saved stories plus the ones being told right now
+  app.get("/api/stories", (c) => c.json(library(engine, jobs) satisfies LibraryItem[]));
 
   app.get("/api/stories/:id", (c) => {
     const id = c.req.param("id");
@@ -92,6 +94,11 @@ export function createApp(opts: AppOptions) {
   app.delete("/api/stories/:id", (c) => {
     const id = c.req.param("id");
     if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
+    if (jobs.forStory(id))
+      return c.json(
+        error("CONFLICT", "This story is still being told.", "Stop it first, then delete it."),
+        409,
+      );
     engine.store.deleteStory(id);
     return c.body(null, 204);
   });
