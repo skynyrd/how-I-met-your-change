@@ -230,27 +230,43 @@
 
 /*
  * Wrapped lines hang: continuation lines start two columns right of the
- * line's own indentation (--indent), so they read as a continuation. Breaks
- * prefer spaces and the <wbr> offered at member accesses, brackets and
- * commas; splitting a name is the last resort.
+ * line's own indentation (--indent), so they read as a continuation. The
+ * first row starts at --indent through text-indent (the indentation's own
+ * spaces are hidden, see .lead): spaces or a box there would be a wrap
+ * opportunity and could leave the first row empty. Breaks prefer spaces and
+ * the <wbr> offered at member accesses, brackets and commas; splitting a
+ * name is the last resort.
  */
 .file[data-wrap] .text {
   --indent: calc(var(--cols, 0) * var(--indent-scale, 1) * 1ch);
+  position: relative;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding-left: calc(var(--indent) + 2ch);
-  text-indent: calc(-1 * (var(--indent) + 2ch));
+  text-indent: -2ch;
   padding-right: var(--s-3);
 }
 
-/* the line's own indentation, as wide as --indent (narrow screens: half) */
+/* the line's own indentation: still in the text (copied code keeps it), not drawn */
 .lead {
-  display: inline-block;
-  width: var(--indent);
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  vertical-align: top;
+  clip-path: inset(50%);
   white-space: pre;
-  text-indent: 0;
+}
+
+/* ColumnProbe: one invisible line, measured for the columns that fit */
+.file.probe {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  border: 0;
+  content-visibility: visible;
 }
 
 /*

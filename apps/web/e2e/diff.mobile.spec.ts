@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { syntheticStory } from "./diff-fixtures";
+import { blankFirstRows, syntheticStory } from "./diff-fixtures";
 import { serveStory } from "./story-fixtures";
 
 // The Diff page on a phone (Pixel 7): deep links land below the top bar,
@@ -74,6 +74,9 @@ test("deep Kotlin wraps on a phone; a label gets its own row under its line", as
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
   const scroller = kotlin.locator('[id^="L-"]').first().locator("xpath=../..");
   expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  // every line's code starts on its first row
+  await expect(kotlin.locator(".syn-kw").first()).toBeVisible();
+  expect(await blankFirstRows(kotlin)).toEqual([]);
   // the label sits below its line's code, never beside or over it
   const line = kotlin.locator('[id^="L-"]', { has: page.getByRole("button", { name: /↗/ }) });
   const label = line.first().getByRole("button");

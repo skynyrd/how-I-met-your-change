@@ -60,10 +60,16 @@ async function highlight(code: string, lang: string): Promise<Tok[][] | null> {
 
 const keyOf = (code: string, language: string) => `${shikiLang(language)}\u0000${code}`;
 
+/** Code no highlighter will color: no language, plain text, or one Shiki does not know. */
+const plain = (language: string) => {
+  const lang = shikiLang(language);
+  return !lang || lang === "text" || unknown.has(lang);
+};
+
 export async function tokenize(code: string, language: string): Promise<Tok[][] | null> {
   if (precomputed) return fromPrecomputed(code, language);
   const lang = shikiLang(language);
-  if (!lang || lang === "text" || unknown.has(lang)) return null;
+  if (plain(language)) return null;
   const key = keyOf(code, language);
   const hit = cache.get(key);
   if (hit) return hit;
@@ -99,6 +105,9 @@ export function useTokens(lines: string[], language: string): Tok[][] | null {
       );
       return;
     }
+    // nothing will arrive: no highlighter for this code (or the offline
+    // page's table has no colors for it) — no delivery to wait for
+    if (precomputed || plain(language)) return;
     let alive = true;
     const generation = currentGeneration();
     const settle = (tokens: Tok[][] | null) =>

@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { fixture } from "./story-fixtures";
 
 // biome-ignore lint/suspicious/noExplicitAny: fixture JSON, adjusted freely by tests
@@ -285,6 +286,8 @@ const KINDS: {
         "add",
         '                .putMetadata("counterPaid", order.paidAtCounter.toString()).putMetadata("orderId", order.id.toString())',
       ],
+      // short enough to get no break points, too long to sit beside its indent in a narrow column
+      ["add", "                .setStatementDescriptor(restaurant.statementName())"],
       ["add", "                .build()"],
       [
         "add",
@@ -339,3 +342,35 @@ const KINDS: {
     ],
   },
 ];
+
+/**
+ * Lines of `file` (a Diff-page section) whose code does not start on the
+ * line's first row: an empty first row under the line number, as when a
+ * line's first name does not fit beside its indentation. Returns their ids.
+ */
+export function blankFirstRows(file: Locator): Promise<string[]> {
+  return file.evaluate((section) => {
+    const out: string[] = [];
+    for (const line of section.querySelectorAll<HTMLElement>('[id^="L-"]')) {
+      const cell = line.children[4] as HTMLElement | undefined;
+      if (!cell) continue;
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      let first: Node | null = null;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        // the hidden indentation is not drawn
+        if (getComputedStyle(n.parentElement!).position === "absolute") continue;
+        if (n.textContent?.trim()) {
+          first = n;
+          break;
+        }
+      }
+      if (!first) continue;
+      const range = document.createRange();
+      range.selectNodeContents(first);
+      const glyphs = range.getClientRects()[0];
+      const top = cell.getBoundingClientRect().top;
+      if (glyphs && glyphs.top - top > 4) out.push(line.id);
+    }
+    return out;
+  });
+}

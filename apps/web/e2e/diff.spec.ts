@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { syntheticStory } from "./diff-fixtures";
+import { blankFirstRows, syntheticStory } from "./diff-fixtures";
 import { serveStory } from "./story-fixtures";
 
 // The Diff page (Epic 11): deep links land, `d` goes back, long lines wrap,
@@ -179,6 +179,27 @@ test.describe("long lines", () => {
     await expect(page.getByRole("button", { name: "Wrap lines" })).toHaveAttribute(
       "aria-pressed",
       "false",
+    );
+  });
+});
+
+test.describe("long lines in a narrow column", () => {
+  test.use({ viewport: { width: 1024, height: 800 } });
+
+  test("a wrapped line starts beside its indent, and breaks between names", async ({ page }) => {
+    await serveSynthetic(page, { files: 6 });
+    await page.goto("/s/mock/diff#file-F3");
+    const kotlin = page.locator("#file-F3");
+    await expect(kotlin.locator(".syn-kw").first()).toBeVisible();
+    // `.setStatementDescriptor(restaurant.statementName())` does not fit beside
+    // its 8 columns of indentation here: it used to leave its first row empty
+    expect(await blankFirstRows(kotlin)).toEqual([]);
+    // the column holds fewer than 60 columns, so shorter lines get break points too
+    const line = kotlin.locator('[id^="L-"]', { hasText: "setStatementDescriptor" }).first();
+    expect(await line.locator("wbr").count()).toBeGreaterThan(0);
+    // the indentation is still in the text
+    expect(await line.evaluate((el) => el.children[4]!.textContent)).toMatch(
+      /^ {8}\.setStatementDescriptor\(/,
     );
   });
 });

@@ -29,8 +29,11 @@ export interface DiffFileProps {
   wrap?: boolean;
   /** The file a link points at: open, rendered and highlighted in full at once. */
   targeted?: boolean;
-  /** A phone-sized window: wrapped lines offer break points sooner. */
-  narrow?: boolean;
+  /**
+   * Wrapped lines longer than this many columns offer break points (`<wbr>`):
+   * at most 60, fewer when the code column is narrower (`ColumnProbe`).
+   */
+  breakAfter?: number;
 }
 
 /** Rough heights (px) for a file not rendered yet (`contain-intrinsic-size`). */
@@ -49,7 +52,7 @@ export function DiffFile({
   onConcept,
   wrap,
   targeted,
-  narrow,
+  breakAfter = WRAP_HINT_COLS,
 }: DiffFileProps) {
   const file = model.bundle.inventory.files.find((f) => f.id === fileId)!;
   const role = model.fileRole(fileId);
@@ -147,7 +150,7 @@ export function DiffFile({
                 language={file.language ?? "text"}
                 units={units}
                 wrap={!!wrap}
-                narrow={!!narrow}
+                breakAfter={breakAfter}
                 eager={!!targeted || !!compact}
                 {...(highlightLines ? { highlightLines } : {})}
                 {...(onConcept ? { onConcept } : {})}
@@ -159,6 +162,48 @@ export function DiffFile({
     </section>
   );
 }
+
+/**
+ * How many columns of code fit on one row of a wrapped line: an invisible
+ * line laid out with the files' own styles (so it follows the window, the
+ * phone layout and the code font), measured whenever it changes size. Put
+ * it at the top of the files' container (`position: relative`).
+ */
+export function ColumnProbe({ onColumns }: { onColumns: (cols: number) => void }) {
+  const cell = useRef<HTMLSpanElement>(null);
+  const zeros = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const c = cell.current;
+    const z = zeros.current;
+    if (!c || !z || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const ch = z.getBoundingClientRect().width / PROBE.length;
+      const room = c.clientWidth - Number.parseFloat(getComputedStyle(c).paddingRight);
+      if (ch > 0 && room > 0) onColumns(Math.floor(room / ch));
+    };
+    // the cell follows the window; the zeros, the code font arriving
+    const ro = new ResizeObserver(measure);
+    ro.observe(c);
+    ro.observe(z);
+    return () => ro.disconnect();
+  }, [onColumns]);
+  return (
+    <div className={`${styles.file} ${styles.probe}`} data-wrap aria-hidden>
+      <div className={styles.line}>
+        <span className={styles.no} />
+        <span className={styles.no} />
+        <span className={styles.gutter} />
+        <span className={styles.sign} />
+        <span className={styles.text} ref={cell}>
+          <span ref={zeros}>{PROBE}</span>
+        </span>
+        <span className={styles.partCol} />
+      </div>
+    </div>
+  );
+}
+
+const PROBE = "0000000000";
 
 /** A path that wraps after its slashes rather than inside a name. */
 function PathText({ path }: { path: string }) {
@@ -186,7 +231,7 @@ const HunkView = memo(function HunkView({
   language,
   units,
   wrap,
-  narrow,
+  breakAfter,
   eager,
   highlightLines,
   onConcept,
@@ -196,7 +241,7 @@ const HunkView = memo(function HunkView({
   language: string;
   units: ChangeUnit[];
   wrap: boolean;
-  narrow: boolean;
+  breakAfter: number;
   eager: boolean;
   highlightLines?: Set<string>;
   onConcept?: (c: string) => void;
@@ -273,7 +318,7 @@ const HunkView = memo(function HunkView({
             <span className={styles.sign}>
               {l.kind === "add" ? "+" : l.kind === "del" ? "−" : " "}
             </span>
-            <Code text={shown.lines[i]!} tokens={tokens?.[i]} wrap={wrap} narrow={narrow} />
+            <Code text={shown.lines[i]!} tokens={tokens?.[i]} wrap={wrap} breakAfter={breakAfter} />
             <span className={styles.partCol}>
               {starts && startInfo ? (
                 startInfo.conceptId ? (
@@ -298,25 +343,30 @@ const HunkView = memo(function HunkView({
   );
 });
 
-/** Lines longer than this offer break points (`<wbr>`) when they wrap (narrow screens: 32). */
-const WRAP_HINT_COLS = 60;
-const WRAP_HINT_COLS_NARROW = 32;
+/** Wrapped lines longer than this offer break points (`<wbr>`), at most. */
+export const WRAP_HINT_COLS = 60;
 
 /**
  * One line of code. Wrapped, it hangs under its own indentation (shown at
  * half width on narrow screens, see the CSS) and long lines prefer to
  * break at member accesses, brackets and commas.
+ *
+ * The indentation itself is drawn by `text-indent`, not by its spaces: a
+ * break after leading spaces (or after an inline box) is a wrap opportunity,
+ * so a line whose first name did not fit beside its indentation would leave
+ * the indentation alone on an empty first row. The spaces stay in the text,
+ * hidden, so copied code keeps them.
  */
 function Code({
   text,
   tokens,
   wrap,
-  narrow,
+  breakAfter,
 }: {
   text: string;
   tokens: Tok[] | undefined;
   wrap: boolean;
-  narrow: boolean;
+  breakAfter: number;
 }) {
   if (text === "") return <span className={styles.text}> </span>;
   const toks = tokens && tokens.map((t) => t.content).join("") === text ? tokens : undefined;
@@ -330,11 +380,10 @@ function Code({
   const body = text.slice(lead.length);
   const bodyToks = toks && lead ? dropLead(toks, lead.length) : toks;
   const style = { "--cols": String(indentWidth(text)) } as CSSProperties;
-  const hint = narrow ? WRAP_HINT_COLS_NARROW : WRAP_HINT_COLS;
   return (
     <span className={styles.text} style={style}>
       {lead ? <span className={styles.lead}>{lead}</span> : null}
-      {text.length > hint
+      {text.length > breakAfter
         ? withBreaks(
             body,
             bodyToks,

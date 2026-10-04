@@ -4,10 +4,9 @@
  *
  * Plain tokens render as bare text (Tok.tsx), so lines of code carry the
  * plain color themselves: the story's diff lines ([data-line], SplitDiff)
- * and `.syn-text` (the Diff page and code excerpts).
+ * here; the Diff page's and code excerpts' text cells in their own modules.
  */
 [data-line],
-.syn-text,
 .syn-fg {
   color: var(--syn-fg);
 }

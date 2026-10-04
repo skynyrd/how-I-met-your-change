@@ -150,7 +150,8 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
       story region, `d` back to Story (to the concept of the focused
       region)
       _2026-10-04: `d` and "← Back to the story" go back in history when the story opened the Diff page (`state.from === "story"`; the story restores its place), else to the story's start; `n`/`p`/`]`/`[` not yet_
-- [x] Long lines: a "Wrap lines" toggle (on below a 1600 px window, remembered in `himyc-diff-wrap`); wrapped, a hunk's shared indentation is hidden ("indent −N"), lines hang under their own indent (half width on phones) and lines over 60 columns (32 on phones) offer `<wbr>` at member accesses, brackets and commas
+- [x] Long lines: a "Wrap lines" toggle (on below a 1600 px window, remembered in `himyc-diff-wrap`); wrapped, a hunk's shared indentation is hidden ("indent −N"), lines hang under their own indent (half width on phones) and lines longer than the code column — at most 60 columns — offer `<wbr>` at member accesses, brackets and commas
+      _2026-10-04 (review): the first row's indent is drawn by `text-indent` and the indentation's spaces are kept hidden in the text (they still copy) — a wrap opportunity after leading spaces or an inline box left an empty first row whenever a line's first name did not fit beside its indent (bovi at 1024 px: 12 such lines). The columns that fit are measured by an invisible line in the files' own styles (`ColumnProbe`), so a 1024 px window offers break points from ~44 columns instead of splitting `lowercas|e()`_
 - [x] A visually hidden h1 ("Diff of …"); on phones the file list folds away behind "N changed files"
 
 ### Other Changes integration

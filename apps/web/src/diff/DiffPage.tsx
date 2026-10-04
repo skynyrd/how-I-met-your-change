@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { StoryModel } from "../data/model";
-import { DiffFile } from "./DiffFile";
+import { ColumnProbe, DiffFile, WRAP_HINT_COLS } from "./DiffFile";
 import styles from "./DiffPage.module.css";
 import { land } from "./land";
 import { useNarrow, useWrapLines } from "./wrap";
@@ -22,6 +22,12 @@ export function DiffPage({ model, basePath }: { model: StoryModel; basePath: str
   const [filter, setFilter] = useState<Filter>("all");
   const [wrap, setWrap] = useWrapLines();
   const narrow = useNarrow();
+  // wrapped lines longer than the code column offer break points: at most
+  // 60 columns, fewer in a narrow column (rounded down to a multiple of 4,
+  // so resizing re-renders the files only now and then)
+  const [fits, setFits] = useState<number | null>(null);
+  const onColumns = useCallback((cols: number) => setFits(Math.max(16, cols - (cols % 4))), []);
+  const breakAfter = Math.min(WRAP_HINT_COLS, fits ?? (narrow ? 32 : WRAP_HINT_COLS));
   // on a phone the list of files folds away above the diff
   const [listOpen, setListOpen] = useState(false);
   const files = model.bundle.inventory.files;
@@ -133,7 +139,7 @@ export function DiffPage({ model, basePath }: { model: StoryModel; basePath: str
           aria-controls="diff-file-list"
           onClick={() => setListOpen((o) => !o)}
         >
-          {listOpen ? "▾" : "▸"} {files.length} changed files
+          <span aria-hidden>{listOpen ? "▾" : "▸"}</span> {files.length} changed files
         </button>
         <fieldset className={styles.filters} aria-label="Filter files">
           {(["all", "story", "other"] as const).map((f) => (
@@ -190,6 +196,7 @@ export function DiffPage({ model, basePath }: { model: StoryModel; basePath: str
         </p>
       </nav>
       <main className={styles.main}>
+        <ColumnProbe onColumns={onColumns} />
         <div className={styles.summary}>
           <p className={styles.counts}>
             {files.length} files ·{" "}
@@ -223,7 +230,7 @@ export function DiffPage({ model, basePath }: { model: StoryModel; basePath: str
                 : {})}
               targeted={target?.fileId === f.id}
               wrap={wrap}
-              narrow={narrow}
+              breakAfter={breakAfter}
               onConcept={toConcept}
             />
           ))}
