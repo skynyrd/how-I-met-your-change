@@ -12,7 +12,7 @@ import {
   modelsTitle,
   plainTitle,
   reposOf,
-} from "../src/home/library";
+} from "../src/home/libraryModel";
 import { defaultRange, modelsLine, rel, toldCommits } from "../src/new/browse";
 import { buildSteps } from "../src/story/walkthrough";
 

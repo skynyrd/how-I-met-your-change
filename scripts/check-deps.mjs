@@ -63,6 +63,28 @@ for (const [key, allowed] of Object.entries(RULES)) {
   }
 }
 
+// Names that differ only in case (`library.ts` next to `Library.tsx`) resolve to the
+// same module on case-insensitive file systems (macOS, Windows) and break the build there.
+{
+  const { execFileSync } = await import("node:child_process");
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
+    .split("\0")
+    .filter(Boolean);
+  const byKey = new Map();
+  for (const f of tracked) {
+    const slash = f.lastIndexOf("/");
+    const dir = f.slice(0, slash + 1);
+    const stem = f.slice(slash + 1).replace(/\.[^/]*$/, "");
+    const key = `${dir}${stem}`.toLowerCase();
+    const names = byKey.get(key) ?? new Set();
+    names.add(`${dir}${stem}`);
+    byKey.set(key, names);
+  }
+  for (const names of byKey.values())
+    if (names.size > 1)
+      errors.push(`names differ only in case (breaks macOS/Windows): ${[...names].join(", ")}`);
+}
+
 if (errors.length) {
   console.error(`Dependency rule violations:\n  ${errors.join("\n  ")}`);
   process.exit(1);
