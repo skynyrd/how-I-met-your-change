@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ApiDataSource } from "../data/source";
+import { type ApiDataSource, savedAnswers } from "../data/source";
 import { EFFORT_LEVELS } from "../new/modelChoice";
 import styles from "./AskBox.module.css";
 import { Markdown } from "./Markdown";
@@ -51,7 +51,9 @@ export const AskBox = forwardRef<
   }
 >(function AskBox({ api, storyId, stepId, stepLabel, note, onClearNote, suggestions }, ref) {
   const [question, setQuestion] = useState("");
-  const [answers, setAnswers] = useState<Answer[]>([]);
+  // an exported offline page shows its saved questions, read-only (Epic 16)
+  const saved = savedAnswers(stepId);
+  const [answers, setAnswers] = useState<Answer[]>(() => saved ?? []);
   const [live, setLive] = useState<Live | null>(null);
   const [models, setModels] = useState<ModelOption[]>([]);
   const [setting, setSetting] = useState<ModelSetting>(loadSetting);
@@ -131,10 +133,12 @@ export const AskBox = forwardRef<
     void ask(question);
   };
 
+  if (saved && !answers.length) return null;
+
   return (
     <section className={styles.ask} aria-labelledby={`ask-${stepId}`}>
       <h3 id={`ask-${stepId}`} className={styles.title}>
-        Ask about {note ? `note ${note.n}` : "this step"}
+        {saved ? "Saved questions" : `Ask about ${note ? `note ${note.n}` : "this step"}`}
       </h3>
 
       {answers.length || live ? (
@@ -251,7 +255,7 @@ export const AskBox = forwardRef<
             </ul>
           ) : null}
         </form>
-      ) : (
+      ) : saved ? null : (
         <p className={styles.off}>
           Questions are answered by your Claude Code through the local engine. Open a story you told
           with <code>himyc</code> to ask about it.

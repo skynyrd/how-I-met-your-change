@@ -107,6 +107,7 @@ const cache = new Map<string, Tok[][]>();
 export async function tokenize(code: string, language: string): Promise<Tok[][] | null> {
   const lang = LANGS[language];
   if (!lang) return null;
+  if (precomputed) return fromPrecomputed(code, lang);
   const key = `${lang}\u0000${code}`;
   const hit = cache.get(key);
   if (hit) return hit;
@@ -135,9 +136,11 @@ export async function tokenize(code: string, language: string): Promise<Tok[][] 
 /** Tokens for a list of lines, or null while loading / for unknown languages. */
 export function useTokens(lines: string[], language: string): Tok[][] | null {
   const code = lines.join("\n");
-  const [tokens, setTokens] = useState<Tok[][] | null>(
-    () => cache.get(`${LANGS[language]}\u0000${code}`) ?? null,
-  );
+  const [tokens, setTokens] = useState<Tok[][] | null>(() => {
+    const lang = LANGS[language];
+    if (precomputed) return lang ? fromPrecomputed(code, lang) : null;
+    return cache.get(`${lang}\u0000${code}`) ?? null;
+  });
   useEffect(() => {
     let alive = true;
     tokenize(code, language)
@@ -148,4 +151,120 @@ export function useTokens(lines: string[], language: string): Tok[][] | null {
     };
   }, [code, language]);
   return tokens;
+}
+
+// ── precomputed tokens (Epic 16, D16.3) ─────────────────────────────
+// The offline page ships no Shiki: the exporting reader tokenizes every diff
+// line with the code above and embeds the result; the page looks lines up.
+
+const BOLD = 16;
+const ITALIC = 32;
+
+/** language → line text → runs of [length, style, …] (style = class index | BOLD | ITALIC). */
+type TokenTable = Record<string, Record<string, number[]>>;
+
+let precomputed: {
+  exact: Map<string, Map<string, number[]>>;
+  /** by the line without its indentation (the reader may dedent code) */
+  trimmed: Map<string, Map<string, string>>;
+} | null = null;
+
+function encode(line: Tok[]): number[] {
+  const out: number[] = [];
+  for (const t of line) {
+    if (!t.content) continue;
+    const style = SYNTAX_CLASSES.indexOf(t.cls) | (t.bold ? BOLD : 0) | (t.italic ? ITALIC : 0);
+    if (out.length && out[out.length - 1] === style) out[out.length - 2]! += t.content.length;
+    else out.push(t.content.length, style);
+  }
+  return out;
+}
+
+function decode(text: string, runs: number[]): Tok[] | null {
+  const out: Tok[] = [];
+  let at = 0;
+  for (let i = 0; i + 1 < runs.length; i += 2) {
+    const len = runs[i]!;
+    const style = runs[i + 1]!;
+    const tok: Tok = { content: text.slice(at, at + len), cls: SYNTAX_CLASSES[style & 15] ?? "fg" };
+    if (style & BOLD) tok.bold = true;
+    if (style & ITALIC) tok.italic = true;
+    out.push(tok);
+    at += len;
+  }
+  return at === text.length ? out : null;
+}
+
+function lookup(text: string, lang: string): Tok[] | null {
+  const exact = precomputed?.exact.get(lang)?.get(text);
+  if (exact) return decode(text, exact);
+  // a dedented (or re-indented) copy of a known line keeps its colors
+  const body = text.trimStart();
+  const original = body ? precomputed?.trimmed.get(lang)?.get(body) : undefined;
+  if (original === undefined) return null;
+  const toks = decode(original, precomputed!.exact.get(lang)!.get(original)!);
+  if (!toks) return null;
+  let skip = original.length - body.length;
+  const rest: Tok[] = [];
+  for (const t of toks) {
+    if (skip >= t.content.length) {
+      skip -= t.content.length;
+      continue;
+    }
+    rest.push(skip ? { ...t, content: t.content.slice(skip) } : t);
+    skip = 0;
+  }
+  const indent = text.slice(0, text.length - body.length);
+  return indent ? [{ content: indent, cls: "fg" }, ...rest] : rest;
+}
+
+function fromPrecomputed(code: string, lang: string): Tok[][] | null {
+  if (!precomputed?.exact.has(lang)) return null;
+  return code.split("\n").map((text) => lookup(text, lang) ?? [{ content: text, cls: "fg" }]);
+}
+
+/** The offline page: highlight from these tokens only, never load Shiki. */
+export function installPrecomputedTokens(table: TokenTable) {
+  const exact = new Map<string, Map<string, number[]>>();
+  const trimmed = new Map<string, Map<string, string>>();
+  for (const [lang, lines] of Object.entries(table)) {
+    const e = new Map(Object.entries(lines));
+    const t = new Map<string, string>();
+    for (const text of e.keys()) {
+      const body = text.trimStart();
+      if (body && !t.has(body)) t.set(body, text);
+    }
+    exact.set(lang, e);
+    trimmed.set(lang, t);
+  }
+  precomputed = { exact, trimmed };
+}
+
+/**
+ * Tokens for export: each block is highlighted as a whole (so multi-line
+ * strings and comments color right), then stored per line. Plain lines are
+ * left out — the page shows them plain anyway.
+ */
+export async function precomputeTokens(
+  blocks: { language: string; lines: string[] }[],
+): Promise<TokenTable> {
+  const out: TokenTable = {};
+  for (const [i, b] of blocks.entries()) {
+    const lang = LANGS[b.language];
+    if (!lang || !b.lines.length) continue;
+    // big changes: let the page paint its progress now and then
+    if (i % 25 === 24) await new Promise((r) => setTimeout(r, 0));
+    const toks = await tokenize(b.lines.join("\n"), b.language);
+    if (!toks) continue;
+    const table = out[lang] ?? {};
+    out[lang] = table;
+    b.lines.forEach((text, i) => {
+      const line = toks[i];
+      if (!line || !text || text in table) return;
+      const runs = encode(line);
+      if (runs.length === 2 && runs[1] === 0) return; // all plain
+      table[text] = runs;
+    });
+  }
+  return out;
 }

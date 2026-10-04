@@ -8,6 +8,10 @@ import {
   DiffBundle,
   type DirListing,
   type DoctorReport,
+  describeSource,
+  EXPORT_DATA_ID,
+  EXPORT_GZIP_TYPE,
+  ExportEnvelope,
   JobEvent,
   type LibraryItem,
   type ModelOption,
@@ -204,6 +208,13 @@ export class ApiDataSource implements DataSource {
     return this.sse(`/api/answers/${answerId}/events`, AnswerEvent, onEvent, signal);
   }
 
+  /** A story rendered by the engine for download (Epic 16): Markdown or JSON. */
+  async exportFile(storyId: string, format: "md" | "json", opts: { qa: boolean }): Promise<Blob> {
+    const q = new URLSearchParams({ format, qa: opts.qa ? "1" : "0" });
+    const res = await this.request(`/api/stories/${encodeURIComponent(storyId)}/export?${q}`);
+    return res.blob();
+  }
+
   private async sse<T>(
     path: string,
     schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } },
@@ -261,3 +272,73 @@ function readToken(): string | undefined {
 
 /** The page's connection to the local engine (one per tab). */
 export const api = new ApiDataSource();
+
+// ── static (embedded) data: the exported offline page (Epic 16) ──────────
+
+let offline: ExportEnvelope | null = null;
+
+/** True inside an exported offline page: read-only, no engine. */
+export function isOfflinePage(): boolean {
+  return offline !== null;
+}
+
+/** Saved questions about one step in an offline page; null in the live reader. */
+export function savedAnswers(stepId: string): Answer[] | null {
+  return offline ? offline.answers.filter((a) => a.stepId === stepId) : null;
+}
+
+/** The story embedded in an offline page (D16.1): no network, nothing else to list. */
+export class StaticDataSource implements DataSource {
+  private constructor(readonly envelope: ExportEnvelope) {}
+
+  /** Reads and checks the story data embedded in the page. */
+  static async fromDocument(doc: Document = document): Promise<StaticDataSource> {
+    const el = doc.getElementById(EXPORT_DATA_ID);
+    const text = el?.textContent?.trim();
+    if (!el || !text || text === "null") throw new Error("This page has no story in it.");
+    let raw: unknown;
+    try {
+      raw = await decodeExportData(el.getAttribute("type") ?? "", text);
+    } catch {
+      throw new Error("The story in this file could not be read; the file may be damaged.");
+    }
+    const parsed = ExportEnvelope.safeParse(raw);
+    if (!parsed.success)
+      throw new Error(
+        "The story in this file is damaged, or was exported by an incompatible version.",
+      );
+    offline = parsed.data;
+    return new StaticDataSource(parsed.data);
+  }
+
+  get storyId(): string {
+    return this.envelope.story.id;
+  }
+
+  async list(): Promise<StoryListItem[]> {
+    const { story } = this.envelope;
+    return [
+      {
+        id: story.id,
+        title: story.headline,
+        subtitle: describeSource(story.source),
+        kind: "story",
+      },
+    ];
+  }
+
+  async get(id: string): Promise<StoryPayload> {
+    if (id !== this.storyId) throw new Error("This file holds a different story.");
+    return { story: this.envelope.story, bundle: this.envelope.bundle };
+  }
+}
+
+/** The embedded data: JSON, or gzipped JSON in base64 for big stories. */
+export async function decodeExportData(type: string, text: string): Promise<unknown> {
+  if (type !== EXPORT_GZIP_TYPE) return JSON.parse(text);
+  const bin = atob(text);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(stream).text());
+}

@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@himyc/export": "workspace:*",
     "@himyc/inventory": "workspace:*",
     "@himyc/models": "workspace:*",
     "@himyc/pipeline": "workspace:*",

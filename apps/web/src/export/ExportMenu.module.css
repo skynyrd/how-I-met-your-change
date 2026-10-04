@@ -1,0 +1,228 @@
+.wrap {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2) var(--s-4);
+  margin-top: var(--s-3);
+}
+
+.button {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.4em;
+  white-space: nowrap;
+}
+
+.button:hover,
+.button[aria-expanded="true"] {
+  color: var(--ink);
+  text-decoration-color: var(--mark);
+}
+
+.status {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* ── the menu (a floating popover) ─────────────────────── */
+.menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + var(--s-2));
+  z-index: 40;
+  display: grid;
+  gap: 2px;
+  width: min(24rem, calc(100vw - 2rem));
+  padding: var(--s-2);
+  background: var(--paper);
+  border: var(--rule-w) solid var(--rule);
+  box-shadow: 0 10px 40px -16px rgb(0 0 0 / 0.35);
+}
+
+.item {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-2) var(--s-3);
+  text-align: left;
+}
+
+.item:hover:not(:disabled),
+.item:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: -2px;
+}
+
+.item:disabled {
+  cursor: not-allowed;
+}
+
+.item-label {
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.item:disabled .item-label {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.ext {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.item-detail {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* ── the privacy summary (D16.5) ───────────────────────── */
+.dialog {
+  width: min(38rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: var(--s-6);
+  font-family: var(--font-serif);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--rule-w) solid var(--rule);
+  border-top: 2px solid var(--mark);
+  box-shadow: 0 24px 80px -24px rgb(0 0 0 / 0.45);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.kicker {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--mark-ink);
+}
+
+.title {
+  margin-top: var(--s-2);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: var(--s-2) var(--s-4);
+  margin-top: var(--s-5);
+  font-size: 1rem;
+}
+
+.summary dt {
+  padding-top: 0.3em;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+}
+
+.check {
+  display: inline;
+  cursor: pointer;
+}
+
+.check input {
+  accent-color: var(--mark);
+  margin: 0 var(--s-1) 0 0;
+  vertical-align: -0.1em;
+}
+
+.warning {
+  margin-top: var(--s-5);
+  padding-left: var(--s-3);
+  border-left: 2px solid var(--mark);
+  font-weight: 500;
+}
+
+.error {
+  margin-top: var(--s-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--mark-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-5);
+  margin-top: var(--s-5);
+}
+
+.primary,
+.secondary {
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 1px;
+}
+
+.primary {
+  color: var(--mark-ink);
+  text-decoration-color: var(--mark);
+  font-weight: 500;
+}
+
+.secondary {
+  color: var(--ink-2);
+  text-decoration-color: var(--rule);
+}
+
+.primary:hover,
+.secondary:hover {
+  text-decoration-thickness: 2px;
+}
+
+.primary:disabled,
+.secondary:disabled {
+  cursor: progress;
+}
+
+@media (max-width: 600px) {
+  .dialog {
+    padding: var(--s-5) var(--s-4);
+  }
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .summary dd {
+    margin-bottom: var(--s-3);
+  }
+}

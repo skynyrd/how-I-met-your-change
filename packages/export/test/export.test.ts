@@ -1,0 +1,314 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
+import {
+  type Answer,
+  ChangeStory,
+  DiffBundle,
+  EXPORT_TEMPLATE_SLOTS,
+  ExportEnvelope,
+  exportedCode,
+  exportFileName,
+  fillExportTemplate,
+  readExportData,
+  type SourceRef,
+} from "@himyc/schema";
+import { describe, expect, it } from "vitest";
+import {
+  buildEnvelope,
+  privacySummary,
+  renderExportHtml,
+  storyJson,
+  storyModels,
+  storyToMarkdown,
+} from "../src";
+
+function fixture(name: string) {
+  const raw = JSON.parse(
+    readFileSync(join(import.meta.dirname, "../../fixtures/data", `${name}.json`), "utf8"),
+  ) as { story: unknown; bundle: unknown };
+  return { story: ChangeStory.parse(raw.story), bundle: DiffBundle.parse(raw.bundle) };
+}
+
+/** The reader template's shape (apps/web vite.export.config.ts), minus the app. */
+const TEMPLATE = `<!doctype html>
+${EXPORT_TEMPLATE_SLOTS.html}
+<head><meta charset="utf-8"><title>How I Met Your Change</title>
+${EXPORT_TEMPLATE_SLOTS.fonts}
+</head>
+<body><div id="root"></div>
+${EXPORT_TEMPLATE_SLOTS.data}
+<script type="module">document.title = "<\\/script> stays as built";</script>
+</body></html>
+`;
+
+const answer = (over: Partial<Answer> = {}): Answer => ({
+  id: "a1",
+  storyId: "fixture-retry-idempotency",
+  threadId: "step:c-C3",
+  stepId: "c-C3",
+  note: { n: 1, text: "our side" },
+  question: "Why check the table first?",
+  answer: "Because a lost **response** doesn't mean a lost payment.",
+  model: "claude-opus-5-5",
+  effort: "high",
+  createdAt: "2026-10-04T10:00:00Z",
+  filesRead: [],
+  status: "done",
+  ...over,
+});
+
+describe("Markdown export", () => {
+  const { story, bundle } = fixture("retry-idempotency");
+  const md = storyToMarkdown(story, bundle);
+
+  it("tells the story in the reader's order: problem, solution, steps, big picture", () => {
+    expect(md.startsWith("# Payment retries now carry an idempotency key")).toBe(true);
+    const headings = md.split("\n").filter((l) => l.startsWith("## "));
+    expect(headings).toEqual([
+      "## 01 · The problem",
+      "## 02 · The solution",
+      "## 03 · One key per payment attempt",
+      "## 04 · Remembering keys in the database",
+      "## 05 · Charging at most once",
+      "## 06 · A timeout, then a harmless retry",
+      "## 07 · The big picture",
+      "## Other changes",
+    ]);
+    expect(md).toContain("**acme/shop#482** · pull request");
+  });
+
+  it("puts each step's notes under the code they explain, as fenced diffs", () => {
+    const step = md.slice(md.indexOf("## 05 ·"), md.indexOf("## 06 ·"));
+    expect(step).toContain("`src/payments/service.ts` · lines 1–28");
+    expect(step).toContain('```diff\n import { db } from "../db/client";');
+    expect(step).toContain('+import { idempotencyKey } from "./keys";');
+    expect(step).toContain("-  const result = await stripe.charges.create({");
+    expect(step).toMatch(/1\. \*\*line \d+\*\* — our side: already recorded\?/);
+    expect(step).toMatch(/2\. \*\*line \d+\*\* — Stripe's side: same key, same charge/);
+    expect(step.indexOf("```diff")).toBeLessThan(step.indexOf("1. **line"));
+  });
+
+  it("turns references, concepts and claims into readable Markdown", () => {
+    expect(md).toContain("`keys.ts:7–9`"); // {{ref:…}} → file:lines
+    expect(md).toContain("*One key per payment attempt* (step 03)"); // {{concept:…}}
+    expect(md).toMatch(
+      /\[\^P2\]: 14 double charges were reported in one week\. \*Observed\* — issue #212/,
+    );
+    expect(md).not.toMatch(/\{\{(ref|concept|claim):/);
+  });
+
+  it("draws diagrams as Mermaid and lists other changes with their reasons", () => {
+    expect(md).toContain("```mermaid\nflowchart");
+    expect(md).toContain('n2 -->|"retry = new charge ✕"| n3');
+    expect(md).toContain("| Change | Why it isn't in the story | Files | Lines |");
+    expect(md).toContain("| 1 dependency bump | Bumps the Stripe SDK from 14.2 to 14.5");
+    expect(md).toContain("`pnpm-lock.yaml` | +2 −2 |");
+  });
+
+  it("answers the seven questions", () => {
+    expect(md).toContain("1. **What problem was solved?** When checkout timed out");
+    expect(md).toContain("5. **What are the important pieces?**");
+    expect(md).toContain("   - idempotencyKey(): one stable key per payment attempt (step 03)");
+  });
+
+  it("names the models that wrote the story, with their versions", () => {
+    expect(md).toContain("written by hand");
+    const generated = ChangeStory.parse({
+      ...story,
+      provenance: {
+        ...story.provenance,
+        stages: [
+          {
+            name: "triage",
+            runner: "claude-code-cli",
+            model: "haiku",
+            servedModel: "claude-haiku-4-5-20251001",
+            durationMs: 1,
+            cached: false,
+          },
+          {
+            name: "write",
+            runner: "claude-code-cli",
+            model: "opus",
+            servedModel: "claude-opus-5-5",
+            durationMs: 1,
+            cached: false,
+          },
+          {
+            name: "order",
+            runner: "claude-code-cli",
+            model: "claude-opus-5-5",
+            durationMs: 1,
+            cached: true,
+          },
+        ],
+      },
+    });
+    expect(storyModels(generated)).toEqual(["Haiku 4.5", "Opus 5.5"]);
+    expect(storyToMarkdown(generated, bundle)).toContain(
+      "written by Haiku 4.5 and Opus 5.5 through Claude Code",
+    );
+  });
+
+  it("appends saved questions, and shortens long snippets", () => {
+    const withQa = storyToMarkdown(story, bundle, {
+      answers: [answer(), answer({ id: "a2", status: "error", question: "Broken?" })],
+    });
+    expect(withQa).toContain("## Questions asked about this story");
+    expect(withQa).toContain("**Why check the table first?**");
+    expect(withQa).toContain(
+      "About *Charging at most once*, note 1 · answered by Opus 5.5 (high effort)",
+    );
+    expect(withQa).not.toContain("Broken?");
+
+    const short = storyToMarkdown(story, bundle, { maxSnippetLines: 6 });
+    expect(short).toMatch(/@@ … \d+ lines? not shown … @@/);
+  });
+
+  it("keeps code fences intact when the code has backticks", () => {
+    const step = md.slice(md.indexOf("## 03 ·"), md.indexOf("## 04 ·"));
+    // the key template literal has backticks: the fence stays three, the code intact
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the code under test
+    expect(step).toContain("+  return `order:${order.id}:attempt:${order.paymentAttempt}`;");
+    // code with a fence of its own gets a longer one
+    const hunk = bundle.inventory.hunks.find((h) => h.fileId === "F7")!;
+    const fenced = DiffBundle.parse({
+      ...bundle,
+      inventory: {
+        ...bundle.inventory,
+        hunks: bundle.inventory.hunks.map((h) =>
+          h === hunk
+            ? { ...h, lines: h.lines.map((l, i) => (i === 1 ? { ...l, text: "```js" } : l)) }
+            : h,
+        ),
+      },
+    });
+    const out = storyToMarkdown(story, fenced);
+    expect(out).toContain("````diff");
+    expect(out).toContain("+```js");
+  });
+
+  it("renders a partial story with what it has", () => {
+    const partial = fixture("retry-idempotency-partial");
+    const out = storyToMarkdown(partial.story, partial.bundle);
+    expect(out).toContain("Parts of this story could not be written.");
+  });
+});
+
+describe("offline page and story data", () => {
+  const { story, bundle } = fixture("retry-idempotency");
+
+  it("builds a valid envelope with only this story's finished answers", () => {
+    const env = buildEnvelope({
+      story,
+      bundle,
+      exportedBy: "cli",
+      answers: [
+        answer(),
+        answer({ id: "x", storyId: "other" }),
+        answer({ id: "y", status: "error" }),
+      ],
+      exportedAt: "2026-10-04T12:00:00Z",
+    });
+    expect(ExportEnvelope.parse(env).answers.map((a) => a.id)).toEqual(["a1"]);
+    expect(env).toMatchObject({ kind: "himyc-export", formatVersion: 1, exportedBy: "cli" });
+  });
+
+  it("embeds the envelope as JSON that can't break out of its element", () => {
+    const evil = ChangeStory.parse({
+      ...story,
+      meta: { ...story.meta, title: 'A </script><script>alert(1)</script> "title"' },
+      headline: "Ends here </script>",
+    });
+    const env = buildEnvelope({ story: evil, bundle, exportedBy: "cli", theme: "dark" });
+    const html = renderExportHtml(TEMPLATE, env, { fontCss: "@font-face{font-family:X}" });
+    const data = readExportData(html)!;
+    expect(data.encoding).toBe("json");
+    expect(ExportEnvelope.parse(JSON.parse(data.data)).story.headline).toBe("Ends here </script>");
+    // only the template's own script tag remains
+    expect(html.match(/<script/g)).toHaveLength(2);
+    expect(html).toContain(
+      "<title>A &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &quot;title&quot; — How I Met Your Change</title>",
+    );
+    expect(html).toContain('<html lang="en" data-theme="dark">');
+    expect(html).toContain('<style id="himyc-fonts">@font-face{font-family:X}</style>');
+    // the app script is untouched (its CSP hash stays valid)
+    expect(html).toContain(
+      '<script type="module">document.title = "<\\/script> stays as built";</script>',
+    );
+  });
+
+  it("gzips big stories", () => {
+    const env = buildEnvelope({ story, bundle, exportedBy: "engine" });
+    const html = renderExportHtml(TEMPLATE, env, { compressAbove: 0 });
+    const data = readExportData(html)!;
+    expect(data.encoding).toBe("gzip-base64");
+    const json = gunzipSync(Buffer.from(data.data, "base64")).toString("utf8");
+    expect(ExportEnvelope.parse(JSON.parse(json))).toEqual(env);
+    expect(html.length).toBeLessThan(JSON.stringify(env).length);
+  });
+
+  it("refuses anything that isn't the reader template", () => {
+    expect(() =>
+      fillExportTemplate("<!doctype html><title>x</title>", {
+        data: "{}",
+        encoding: "json",
+        title: "t",
+      }),
+    ).toThrow(/template/);
+    expect(readExportData(TEMPLATE)).toBeNull();
+  });
+
+  it("writes {story, bundle} like --out does", () => {
+    const parsed = JSON.parse(storyJson(story, bundle));
+    expect(ChangeStory.parse(parsed.story)).toEqual(story);
+    expect(storyJson(story, bundle)).toBe(JSON.stringify({ story, bundle }, null, 2));
+  });
+
+  it("summarizes the code an export carries", () => {
+    expect(exportedCode(bundle)).toEqual({ files: 11, contextFiles: 1, lines: 133 });
+    expect(privacySummary({ story, bundle, answers: [answer()] })).toEqual([
+      "Includes 11 changed files and 1 unchanged file read for context: 133 lines of code, and 1 saved question.",
+      "Anyone with this file can read this code.",
+    ]);
+  });
+
+  it("names files after the repository and the change", () => {
+    const names = (
+      [
+        { kind: "github-pr", host: "github.com", owner: "acme", repo: "shop", number: 482 },
+        {
+          kind: "github-commit",
+          host: "github.com",
+          owner: "acme",
+          repo: "Shop",
+          sha: "5975565aa".padEnd(40, "0"),
+        },
+        {
+          kind: "github-compare",
+          host: "github.com",
+          owner: "acme",
+          repo: "shop",
+          base: "main",
+          head: "feat/x",
+        },
+        { kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "5975565" },
+        {
+          kind: "local-range",
+          repoPath: "C:\\code\\my app",
+          base: "HEAD~3",
+          head: "HEAD",
+          mergeBase: true,
+        },
+      ] satisfies SourceRef[]
+    ).map((s) => exportFileName(s, "html"));
+    expect(names).toEqual([
+      "shop-pr482-story.html",
+      "shop-5975565-story.html",
+      "shop-main-feat-x-story.html",
+      "bovi-5975565-story.html",
+      "my-app-head-3-head-story.html",
+    ]);
+  });
+});

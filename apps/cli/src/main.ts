@@ -23,6 +23,7 @@ import {
 import { Engine, type RunningServer, doctor as runDoctor, startServer } from "@himyc/server";
 import { INPUT_EXAMPLES, parseInput } from "@himyc/sources";
 import { Store } from "@himyc/store";
+import { EXPORT_HELP, exportCommand } from "./export";
 import { renderPreview, renderSummary, StageNarrator } from "./output";
 
 const HELP = `How I Met Your Change — understand a commit or pull request as a story.
@@ -32,6 +33,8 @@ Usage
   himyc open                open your library of stories in the browser
   himyc doctor              check git, Claude Code and GitHub access
   himyc ls                  list stories you generated
+  himyc export <story>      write a story as an offline page, Markdown or JSON
+                            (himyc export --help for details)
 
 Input
   ${INPUT_EXAMPLES.join("\n  ")}
@@ -75,8 +78,16 @@ async function main(argv: string[]): Promise<number> {
       port: { type: "string" },
       dev: { type: "boolean" },
       help: { type: "boolean", short: "h" },
+      // himyc export
+      format: { type: "string" },
+      output: { type: "string", short: "o" },
+      "no-qa": { type: "boolean" },
     },
   });
+  if (positionals[0] === "export" && values.help) {
+    process.stdout.write(EXPORT_HELP);
+    return 0;
+  }
   if (values.help || positionals.length === 0) {
     process.stdout.write(HELP);
     return positionals.length === 0 && !values.help ? 1 : 0;
@@ -90,6 +101,20 @@ async function main(argv: string[]): Promise<number> {
       console.log(`${s.id}  ${s.generatedAt.slice(0, 16)}  ${s.status.padEnd(8)}  ${s.title}`);
     return 0;
   }
+  if (positionals[0] === "export")
+    return exportCommand(
+      store,
+      {
+        target: positionals[1],
+        ...(values.format ? { format: values.format } : {}),
+        ...(values.output ? { output: values.output } : {}),
+        qa: !values["no-qa"],
+      },
+      () => {
+        const root = webRoot();
+        return root ? join(root, "export", "reader.html") : undefined;
+      },
+    );
   const engine = new Engine({ store });
   if (positionals[0] === "doctor") return doctor(engine);
   if (positionals[0] === "open") {
@@ -208,13 +233,18 @@ function webRoot(): string | undefined {
 
 /** In a source checkout: is any file the reader is built from newer than the build? */
 function readerIsStale(app: string, dist: string): boolean {
-  const built = mtime(join(dist, "index.html"));
+  // the live reader and the offline one (Epic 16 export template)
+  const built = Math.min(
+    mtime(join(dist, "index.html")),
+    mtime(join(dist, "export", "reader.html")),
+  );
   if (built === 0) return true;
   const root = join(app, "..", "..");
   const sources = [
     join(app, "src"),
     join(app, "index.html"),
     join(app, "vite.config.ts"),
+    join(app, "vite.export.config.ts"),
     join(app, "package.json"),
     join(root, "packages", "schema", "src"),
     join(root, "packages", "fixtures", "data"),
@@ -242,11 +272,13 @@ function newest(p: string): number {
 function buildReader(app: string) {
   process.stderr.write("Building the reader (it changed since the last build)…\n");
   const vite = join(app, "node_modules", "vite", "bin", "vite.js");
-  const r = spawnSync(process.execPath, [vite, "build", "--logLevel", "warn"], {
-    cwd: app,
-    stdio: ["ignore", "ignore", "inherit"],
-  });
-  if (r.status !== 0)
+  const build = (...config: string[]) =>
+    spawnSync(process.execPath, [vite, "build", ...config, "--logLevel", "warn"], {
+      cwd: app,
+      stdio: ["ignore", "ignore", "inherit"],
+    }).status === 0;
+  // the live reader first (it empties dist/), then the offline reader template
+  if (!build() || !build("-c", "vite.export.config.ts"))
     process.stderr.write("The reader could not be built — run `pnpm build:web` to see why.\n");
 }
 
