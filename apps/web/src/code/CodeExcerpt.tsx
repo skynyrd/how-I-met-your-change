@@ -1,5 +1,4 @@
 import type { ResolvedRef } from "@himyc/schema";
-import type { CSSProperties } from "react";
 import type { DisplayLine, StoryModel } from "../data/model";
 import styles from "./CodeExcerpt.module.css";
 import { type Tok, useTokens } from "./highlight";

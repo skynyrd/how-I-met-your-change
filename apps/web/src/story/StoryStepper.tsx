@@ -1,23 +1,38 @@
-import { describeSource, richTextToPlain } from "@himyc/schema";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeStory, describeSource, richTextToPlain } from "@himyc/schema";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { StoryModel } from "../data/model";
 import { api } from "../data/source";
 import { Diagram, Morph } from "../diagram/Diagram";
 import { ExportMenu } from "../export/ExportMenu";
 import { RichText } from "../richtext/RichText";
+import { useMedia } from "../ui/hooks";
 import { AskBox, type AskBoxHandle } from "./AskBox";
 import { StoryContext } from "./context";
+import { Divider } from "./Divider";
 import { EVIDENCE, fmtDate, OtherChanges, PERSPECTIVE, Provenance, SevenAnswers } from "./parts";
-import { SplitDiff } from "./SplitDiff";
+import { usePref } from "./prefs";
+import { type DiffView, SplitDiff } from "./SplitDiff";
 import styles from "./StoryStepper.module.css";
-import { buildSteps, type Note, type Step } from "./walkthrough";
+import { buildSteps, type DiffBlock, type Note, type Step } from "./walkthrough";
+
+/** Two panes that scroll on their own; below this the page is one column. */
+export const WIDE = "(min-width: 1100px) and (min-height: 560px)";
+/** Below this code-pane width the diff is unified unless the reader chose otherwise. */
+const SPLIT_MIN_PX = 800;
+
+const parseFraction = (raw: string) => {
+  const f = Number.parseFloat(raw);
+  return f > 0 && f < 1 ? f : null;
+};
+const parseView = (raw: string) => (raw === "split" || raw === "unified" ? raw : null);
 
 /**
  * The story as a horizontal stepper (owner's direction, 2026-10-04): one step
- * at a time; code steps show the change as git-diff blocks with an ordered
- * walkthrough of notes on the after side. Next/previous walk the notes first,
- * then the steps.
+ * at a time. On wide screens a step fills the window as two panes that scroll
+ * independently — the explanation and the code — with a divider between
+ * them. Code steps show the change as git-diff blocks with a walkthrough of
+ * numbered notes; next/previous walk the notes first, then the steps.
  */
 export function StoryStepper({
   model,
@@ -47,6 +62,7 @@ export function StoryStepper({
   }, []);
   const step = steps[index]!;
   const stepperRef = useRef<HTMLOListElement>(null);
+  const wide = useMedia(WIDE);
 
   const go = useCallback(
     (i: number, n: "first" | "last" | null = "first") => {
@@ -56,7 +72,7 @@ export function StoryStepper({
       setNoteState(
         s.notes.length ? (n === "last" ? s.notes.length : n === "first" ? 1 : null) : null,
       );
-      setFocusToken(0);
+      setFocusToken(n === "last" ? 1 : 0);
       history.replaceState(null, "", `#${s.id}`);
       scrollTo({ top: 0, behavior: "smooth" });
     },
@@ -77,7 +93,12 @@ export function StoryStepper({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+      if (
+        (e.target as HTMLElement).closest(
+          "input, textarea, select, [contenteditable], [role=separator]",
+        )
+      )
+        return;
       if (e.key === "ArrowRight" || e.key === "j") {
         e.preventDefault();
         forward();
@@ -96,20 +117,31 @@ export function StoryStepper({
   // keep the current step visible in the stepper
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step changes
   useEffect(() => {
-    stepperRef.current
-      ?.querySelector('[aria-current="step"]')
-      ?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    const list = stepperRef.current;
+    const el = list?.querySelector('[aria-current="step"]')?.closest("li");
+    if (!el || !list || list.scrollWidth <= list.clientWidth) return;
+    const [r, lr] = [el.getBoundingClientRect(), list.getBoundingClientRect()];
+    list.scrollBy({ left: r.left - lr.left - (lr.width - r.width) / 2, behavior: "smooth" });
   }, [index]);
 
+  // references in the text: hovering marks their lines, clicking goes to them
+  const [preview, setPreview] = useState<string | null>(null);
+  const [follow, setFollow] = useState<{ refId: string; token: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new step starts clean
+  useEffect(() => {
+    setPreview(null);
+    setFollow(null);
+  }, [step.id]);
   const ctx = {
     model,
-    previewRef: () => {},
+    previewRef: setPreview,
     focusRef: (refId: string) => {
-      // a reference in the text: open the note anchored on its code, if any
-      const r = model.resolve(refId);
-      const ids = new Set(r?.lines.map((l) => l.id) ?? []);
+      // a reference in the text: open the note anchored on its code, else show the code
+      const ids = linesOfRef(model, refId);
       const hit = step.notes.find((n) => ids.has(n.lineId));
       if (hit) setNote(hit.n);
+      else if (step.blocks.some((b) => b.lines.some((l) => ids.has(l.id))))
+        setFollow({ refId, token: Date.now() });
       else navigate(`${basePath}/diff#ref=${refId}`);
     },
     openInDiff: (refId: string) => navigate(`${basePath}/diff#ref=${refId}`),
@@ -117,74 +149,92 @@ export function StoryStepper({
       const i = steps.findIndex((s) => s.concept?.id === conceptId);
       if (i !== -1) go(i);
     },
-    previewedRef: null,
+    previewedRef: preview,
   };
+  const highlight = useMemo(
+    () => ({
+      lineIds: linesOfRef(model, preview ?? follow?.refId ?? null),
+      reveal: preview ? 0 : (follow?.token ?? 0),
+    }),
+    [model, preview, follow],
+  );
+
+  const colophon = (
+    <footer className={styles.colophon}>
+      <Provenance model={model} />
+      <p className={styles.keys}>
+        <kbd>←</kbd> <kbd>→</kbd> notes and steps · <kbd>[</kbd> <kbd>]</kbd> steps · <kbd>d</kbd>{" "}
+        diff · <kbd>Esc</kbd> closes a note
+      </p>
+    </footer>
+  );
 
   return (
     <StoryContext.Provider value={ctx}>
-      <Header model={model} storyId={storyId} />
-      <nav className={styles.stepperWrap} aria-label="Steps">
-        <ol className={styles.stepper} ref={stepperRef}>
-          {steps.map((s, i) => (
-            <li
-              key={s.id}
-              data-state={i < index ? "done" : i === index ? "current" : "next"}
-              data-kind={s.kind}
-            >
-              <button
-                type="button"
-                onClick={() => go(i)}
-                aria-current={i === index ? "step" : undefined}
-                title={s.title}
+      <div className={styles.reader}>
+        <Header model={model} storyId={storyId} />
+        <nav className={styles.stepperWrap} aria-label="Steps">
+          <ol className={styles.stepper} ref={stepperRef}>
+            {steps.map((s, i) => (
+              <li
+                key={s.id}
+                data-state={i < index ? "done" : i === index ? "current" : "next"}
+                data-kind={s.kind}
               >
-                <span className={styles.stepNum}>{s.numeral || "—"}</span>
-                <span className={styles.stepLabel}>{s.label}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </nav>
+                <button
+                  type="button"
+                  onClick={() => go(i)}
+                  aria-current={i === index ? "step" : undefined}
+                  title={s.title}
+                >
+                  <span className={styles.stepNum}>{s.numeral || "—"}</span>
+                  <span className={styles.stepLabel}>{s.label}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
 
-      <main className={styles.step} data-step={step.id} data-kind={step.kind} key={step.id}>
-        <StepBody
-          storyId={storyId}
-          step={step}
-          note={note}
-          setNote={setNote}
-          focusToken={focusToken}
-          model={model}
-          basePath={basePath}
-        />
-      </main>
+        <main className={styles.step} data-step={step.id} data-kind={step.kind} key={step.id}>
+          <StepBody
+            storyId={storyId}
+            step={step}
+            note={note}
+            setNote={setNote}
+            focusToken={focusToken}
+            model={model}
+            basePath={basePath}
+            wide={wide}
+            highlight={highlight}
+            colophon={wide ? colophon : null}
+          />
+        </main>
 
-      <nav className={styles.pager} aria-label="Walkthrough">
-        <button type="button" onClick={back} disabled={index === 0 && (note ?? 1) <= 1}>
-          ← Previous
-        </button>
-        <span className={styles.position}>
-          Step {index + 1} of {steps.length}
-          {step.notes.length && note ? ` · note ${note} of ${step.notes.length}` : ""}
-        </span>
-        <button
-          type="button"
-          onClick={forward}
-          disabled={index === steps.length - 1 && (note ?? 0) >= step.notes.length}
-          className={styles.next}
-        >
-          {note !== null && note < step.notes.length
-            ? "Next note →"
-            : index < steps.length - 1
-              ? `Next: ${steps[index + 1]!.label} →`
-              : "The end"}
-        </button>
-      </nav>
-      <footer className={styles.colophon}>
-        <Provenance model={model} />
-        <p className={styles.keys}>
-          <kbd>←</kbd> <kbd>→</kbd> notes and steps · <kbd>[</kbd> <kbd>]</kbd> steps · <kbd>d</kbd>{" "}
-          diff
-        </p>
-      </footer>
+        <nav className={styles.pager} aria-label="Walkthrough">
+          <button type="button" onClick={back} disabled={index === 0 && (note ?? 1) <= 1}>
+            ← Previous
+          </button>
+          <span className={styles.position}>
+            Step {index + 1} of {steps.length}
+            {step.notes.length && note ? ` · note ${note} of ${step.notes.length}` : ""}
+          </span>
+          <button
+            type="button"
+            onClick={forward}
+            disabled={index === steps.length - 1 && (note ?? 0) >= step.notes.length}
+            className={styles.next}
+          >
+            {note !== null && note < step.notes.length
+              ? "Next note →"
+              : note === null && step.notes.length
+                ? "First note →"
+                : index < steps.length - 1
+                  ? `Next: ${steps[index + 1]!.label} →`
+                  : "The end"}
+          </button>
+        </nav>
+      </div>
+      {wide ? null : colophon}
     </StoryContext.Provider>
   );
 }
@@ -201,30 +251,57 @@ function Header({ model, storyId }: { model: StoryModel; storyId: string | null 
         : "range";
   return (
     <header className={styles.header} id="start">
-      <p className={styles.dateline}>
-        <span>{describeSource(s.source, { short: true }).split(/[#@ ]/)[0]}</span>
-        <span>{kind}</span>
-        {date ? <span>{fmtDate(date)}</span> : null}
-        <span>{s.meta.authors.map((a) => a.name).join(", ")}</span>
-        <span>
-          {st.files} files · {st.storyFiles} in the story
-        </span>
-      </p>
+      <div className={styles.headTop}>
+        <p className={styles.dateline}>
+          <span className={styles.repo}>
+            {describeSource(s.source, { short: true }).split(/[#@ ]/)[0]}
+          </span>
+          <span>{kind}</span>
+          {date ? <span>{fmtDate(date)}</span> : null}
+          {s.meta.authors.length ? (
+            <span>{s.meta.authors.map((a) => a.name).join(", ")}</span>
+          ) : null}
+          <span>
+            {st.files} file{st.files === 1 ? "" : "s"} · {st.storyFiles} in the story
+          </span>
+        </p>
+        <div className={styles.headActions}>
+          <ExportMenu model={model} storyId={storyId} />
+        </div>
+      </div>
       <h1 className={styles.headline}>
         <RichText text={s.headline} as="span" />
       </h1>
-      <ExportMenu model={model} storyId={storyId} />
-      {s.status !== "complete" || s.warnings.length ? (
-        <p className={styles.notice} role="note">
-          {s.status === "partial" ? (
-            <strong>Parts of this story could not be written. </strong>
-          ) : null}
-          {s.warnings.map((w) => (
-            <span key={w.code + w.message}>{w.message} </span>
-          ))}
-        </p>
-      ) : null}
+      <StoryNotice story={s} />
     </header>
+  );
+}
+
+/** Partial stories say so up front; a long list of warnings folds into one line. */
+function StoryNotice({ story: s }: { story: ChangeStory }) {
+  const partial = s.status === "partial" || s.status === "failed";
+  if (!partial && s.warnings.length === 0) return null;
+  const brief = s.warnings.length <= 1 && (s.warnings[0]?.message.length ?? 0) <= 140;
+  return (
+    <div className={styles.notice} role="note" aria-label="About this story">
+      {partial ? (
+        <strong className={styles.noticeLead}>Parts of this story could not be written.</strong>
+      ) : null}
+      {brief ? (
+        s.warnings.map((w) => <span key={w.code + w.message}> {w.message}</span>)
+      ) : (
+        <details className={styles.noticeMore}>
+          <summary>
+            {s.warnings.length} note{s.warnings.length === 1 ? "" : "s"} about this story
+          </summary>
+          <ul>
+            {s.warnings.map((w, i) => (
+              <li key={i}>{w.message}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
 
@@ -236,6 +313,9 @@ function StepBody({
   focusToken,
   model,
   basePath,
+  wide,
+  highlight,
+  colophon,
 }: {
   storyId: string | null;
   step: Step;
@@ -244,18 +324,38 @@ function StepBody({
   focusToken: number;
   model: StoryModel;
   basePath: string;
+  wide: boolean;
+  highlight: { lineIds: Set<string>; reveal: number };
+  colophon: React.ReactNode;
 }) {
   const navigate = useNavigate();
   const s = model.story;
   const [morph, setMorph] = useState<"before" | "after">("before");
   const [askNote, setAskNote] = useState<{ n: number; text: string } | null>(null);
   const askRef = useRef<AskBoxHandle>(null);
+  const panesRef = useRef<HTMLDivElement>(null);
+  const codeRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const [split, setSplit] = usePref("himyc-explain-width", parseFraction);
+  const [viewPref, setViewPref] = usePref<DiffView>("himyc-diff-view", parseView);
+  const codeWidth = useWidth(codeRef);
+  const view: DiffView = viewPref ?? (codeWidth >= SPLIT_MIN_PX ? "split" : "unified");
   const live = !!storyId && api.connected;
   const askAbout = (n: Note) => {
     setAskNote({ n: n.n, text: n.text });
     askRef.current?.focus();
   };
   const c = step.concept;
+
+  // the note list follows the walkthrough (inside its own pane only)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: when the reader moves
+  useEffect(() => {
+    if (!wide || !focusToken) return;
+    listRef.current
+      ?.querySelector("[data-active]")
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [focusToken]);
+
   const ask = (
     <AskBox
       ref={askRef}
@@ -271,14 +371,16 @@ function StepBody({
 
   if (step.kind === "other")
     return (
-      <div className={styles.full}>
+      <Pane className={styles.single} kind="text" label="Other changes">
         <OtherChanges model={model} />
         <div className={styles.askOther}>{ask}</div>
-      </div>
+        {colophon}
+      </Pane>
     );
 
+  const blockOf = new Map(step.blocks.map((b) => [b.key, b]));
   const text = (
-    <div className={styles.text}>
+    <>
       {step.kicker ? <p className={styles.kicker}>{step.kicker}</p> : null}
       <h2 className={styles.title}>{step.title}</h2>
       {step.kind === "problem" && s.problem ? (
@@ -315,23 +417,20 @@ function StepBody({
         </>
       ) : null}
       {step.notes.length ? (
-        <ol className={styles.noteList} aria-label="Notes in this step">
-          {step.notes.map((n) => (
-            <li key={n.n} data-active={n.n === note || undefined}>
-              <button type="button" onClick={() => setNote(n.n === note ? null : n.n)}>
-                <span className={styles.noteNum}>{n.n}</span>
-                <span>{firstSentence(n.text)}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
+        <NoteList
+          listRef={listRef}
+          notes={step.notes}
+          active={note}
+          blockOf={blockOf}
+          onSelect={setNote}
+        />
       ) : null}
       {c?.bridge.learned ? (
         <p className={styles.learned}>
           <RichText text={c.bridge.learned} as="span" />
         </p>
       ) : null}
-    </div>
+    </>
   );
 
   const diagrams = [
@@ -339,49 +438,223 @@ function StepBody({
     ...(step.kind === "solution" ? (s.solution?.body ?? []) : []),
     ...(c?.body ?? []),
   ].flatMap((b) => (b.type === "diagram" ? [b.diagram] : []));
+  const hasMorph = step.kind === "solution" && !!s.solution?.beforeAfter;
+  const hasSynthesis = step.kind === "synthesis" && !!s.synthesis;
+  const hasVisual = hasMorph || hasSynthesis || diagrams.length > 0 || step.blocks.length > 0;
+  const changed = step.blocks.filter((b) => !b.context);
+  const files = new Set(step.blocks.map((b) => b.path)).size;
+  const revealIn = step.blocks.find((b) => b.lines.some((l) => highlight.lineIds.has(l.id)))?.key;
 
-  const visual = (
-    <div className={styles.visual}>
-      {step.kind === "solution" && s.solution?.beforeAfter ? (
-        <Morph value={s.solution.beforeAfter} show={morph} onShow={setMorph} />
-      ) : null}
-      {step.kind === "synthesis" && s.synthesis ? (
-        <>
-          <Diagram spec={s.synthesis.flow} />
-          <SevenAnswers />
-        </>
-      ) : null}
-      {diagrams.map((d) => (
-        <Diagram key={d.id} spec={d} />
-      ))}
-      {step.blocks.map((b) => (
-        <SplitDiff
-          key={b.key}
-          block={b}
-          notes={step.notes.filter((n) =>
-            b.rows.some((r) => r.left?.id === n.lineId || r.right?.id === n.lineId),
-          )}
-          active={note}
-          total={step.notes.length}
-          onSelect={setNote}
-          focusToken={focusToken}
-          {...(live ? { onAsk: askAbout } : {})}
-          onOpenDiff={() => navigate(`${basePath}/diff#file-${b.fileId}`)}
-        />
-      ))}
-    </div>
-  );
+  if (!hasVisual)
+    return (
+      <Pane className={styles.single} kind="text" label="Explanation">
+        <div className={styles.measure}>
+          {text}
+          {ask}
+        </div>
+        {colophon}
+      </Pane>
+    );
 
   return (
     <>
-      <div className={styles.layout} data-has-code={step.blocks.length > 0 || undefined}>
-        {text}
-        {visual}
+      <div
+        className={styles.panes}
+        ref={panesRef}
+        data-has-code={step.blocks.length > 0 || undefined}
+        style={
+          split ? ({ "--explain-w": `${(split * 100).toFixed(2)}%` } as CSSProperties) : undefined
+        }
+      >
+        <Pane className={styles.textPane} id={`explain-${step.id}`} kind="text" label="Explanation">
+          {text}
+          {wide ? ask : null}
+          {colophon}
+        </Pane>
+        {wide ? (
+          <Divider
+            panes={panesRef}
+            value={split}
+            onChange={setSplit}
+            controls={`explain-${step.id}`}
+          />
+        ) : null}
+        <Pane
+          className={styles.codePane}
+          ref={codeRef}
+          kind="code"
+          label={step.blocks.length ? "The change" : "Figures"}
+        >
+          {step.blocks.length ? (
+            <div className={styles.paneHead}>
+              <span className={styles.paneCount}>
+                {[
+                  count(changed.length, "changed block"),
+                  count(step.blocks.length - changed.length, "unchanged excerpt"),
+                  count(files, "file"),
+                  count(step.notes.length, "note"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              {changed.length ? (
+                <fieldset className={styles.viewSwitch}>
+                  <legend className="visually-hidden">Diff layout</legend>
+                  {(["split", "unified"] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={view === v}
+                      onClick={() => setViewPref(v)}
+                    >
+                      {v === "split" ? "Split" : "Unified"}
+                    </button>
+                  ))}
+                </fieldset>
+              ) : null}
+            </div>
+          ) : null}
+          <div className={styles.visual}>
+            {hasMorph ? (
+              <Morph value={s.solution!.beforeAfter!} show={morph} onShow={setMorph} />
+            ) : null}
+            {hasSynthesis ? (
+              <>
+                <Diagram spec={s.synthesis!.flow} />
+                <SevenAnswers />
+              </>
+            ) : null}
+            {diagrams.map((d) => (
+              <Diagram key={d.id} spec={d} />
+            ))}
+            {step.blocks.map((b) => (
+              <SplitDiff
+                key={b.key}
+                block={b}
+                notes={step.notes.filter((n) => n.blockKey === b.key)}
+                active={note}
+                total={step.notes.length}
+                view={view}
+                onSelect={setNote}
+                focusToken={focusToken}
+                highlight={
+                  highlight.lineIds.size
+                    ? {
+                        lineIds: highlight.lineIds,
+                        reveal: b.key === revealIn ? highlight.reveal : 0,
+                      }
+                    : null
+                }
+                {...(live ? { onAsk: askAbout } : {})}
+                onOpenDiff={() => navigate(`${basePath}/diff#file-${b.fileId}`)}
+              />
+            ))}
+          </div>
+        </Pane>
       </div>
-      {ask}
+      {wide ? null : <div className={styles.askNarrow}>{ask}</div>}
     </>
   );
 }
+
+/**
+ * A pane of the step. In the wide layout each pane scrolls on its own, so it
+ * takes keyboard focus (arrow keys and Page Up/Down scroll it) — a scrollable
+ * region must be reachable without a mouse.
+ */
+function Pane({
+  className,
+  kind,
+  label,
+  id,
+  ref,
+  children,
+}: {
+  className: string | undefined;
+  kind: "text" | "code";
+  label: string;
+  id?: string;
+  ref?: React.Ref<HTMLElement>;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      className={className}
+      id={id}
+      ref={ref}
+      data-pane={kind}
+      aria-label={label}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-reachable (WCAG 2.1.1)
+      tabIndex={0}
+    >
+      {children}
+    </section>
+  );
+}
+
+/** The walkthrough as a list beside the code, with the file named where it changes. */
+function NoteList({
+  listRef,
+  notes,
+  active,
+  blockOf,
+  onSelect,
+}: {
+  listRef: React.RefObject<HTMLOListElement | null>;
+  notes: Note[];
+  active: number | null;
+  blockOf: Map<string, DiffBlock>;
+  onSelect: (n: number | null) => void;
+}) {
+  const paths = new Set(notes.map((n) => blockOf.get(n.blockKey)?.path));
+  return (
+    <ol className={styles.noteList} aria-label="Notes in this step" ref={listRef}>
+      {notes.map((n, i) => {
+        const path = blockOf.get(n.blockKey)?.path ?? "";
+        const prev = i ? blockOf.get(notes[i - 1]!.blockKey)?.path : null;
+        return (
+          <li key={n.n} data-active={n.n === active || undefined} data-source={n.source}>
+            {paths.size > 1 && path !== prev ? (
+              <span className={styles.noteFile} title={path}>
+                {path.slice(path.lastIndexOf("/") + 1)}
+              </span>
+            ) : null}
+            <button type="button" onClick={() => onSelect(n.n === active ? null : n.n)}>
+              <span className={styles.noteNum} data-source={n.source}>
+                {n.n}
+              </span>
+              <span className={styles.noteText}>
+                {firstSentence(n.text)}
+                {n.source === "summary" ? (
+                  <span className="visually-hidden"> (summary of this change)</span>
+                ) : null}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** The width of an element, kept up to date. */
+function useWidth(ref: React.RefObject<HTMLElement | null>): number {
+  const [w, setW] = useState(() => (typeof innerWidth === "number" ? innerWidth * 0.6 : 1000));
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(e!.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return w;
+}
+
+/** The diff lines a reference covers. */
+const linesOfRef = (model: StoryModel, refId: string | null) =>
+  new Set(refId ? (model.resolve(refId)?.lines.map((l) => l.id) ?? []) : []);
+
+const count = (n: number, what: string) => (n ? `${n} ${what}${n === 1 ? "" : "s"}` : "");
 
 /** A plain first sentence for the note list (tokens dropped: no nested buttons). */
 function firstSentence(t: string): string {

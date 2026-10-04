@@ -3,20 +3,30 @@ import type { StoryModel } from "../data/model";
 
 /**
  * The stepper's model (pure): one step per chapter; each code step shows the
- * change as git-diff blocks (before | after) and an ordered walkthrough of
- * numbered notes anchored to lines — tooltips on the after side.
+ * change as git-diff blocks (before | after) and a walkthrough of numbered
+ * notes anchored to lines, numbered in reading order — top to bottom through
+ * the blocks as displayed, so "next note" walks down the page. Every changed
+ * block carries at least one note: a block nothing else explains gets the
+ * one-line summary of its change.
  */
 
 export type StepKind = "problem" | "solution" | "concept" | "synthesis" | "other";
 
 export interface Note {
-  /** 1-based position in the step's walkthrough. */
+  /** 1-based position in the step's walkthrough (reading order). */
   n: number;
   lineId: string;
   side: "old" | "new";
   /** RichText (may contain {{ref}}, {{claim}}, {{concept}} tokens). */
   text: string;
-  source: "annotation" | "prose";
+  /**
+   * annotation: the model's walkthrough; prose: a paragraph that cites this
+   * code; summary: the change's own one-line summary (story.classification),
+   * for a block nothing else explains.
+   */
+  source: "annotation" | "prose" | "summary";
+  /** The block the note's line is shown in. */
+  blockKey: string;
 }
 
 export interface Cell {
@@ -32,6 +42,15 @@ export interface Row {
   right?: Cell;
 }
 
+/** One line of a unified diff, with both line numbers. */
+export interface Line {
+  id: string;
+  oldNo?: number;
+  newNo?: number;
+  text: string;
+  kind: "add" | "del" | "context";
+}
+
 export interface DiffBlock {
   key: string;
   fileId: string;
@@ -40,7 +59,10 @@ export interface DiffBlock {
   header: string;
   /** Unchanged code the model read for context (one column). */
   context: boolean;
+  /** Split view: before | after. */
   rows: Row[];
+  /** Unified view: the lines in diff order. */
+  lines: Line[];
   /** Line ids of the step's emphasis (highlighted). */
   emphasis: Set<string>;
 }
@@ -59,6 +81,8 @@ export interface Step {
   /** Prose that is not attached to a line (shown beside the code). */
   prose: Block[];
 }
+
+type Draft = Omit<Note, "n" | "blockKey">;
 
 const REF_TOKEN = /\{\{ref:(R\d+)\}\}/g;
 const refsIn = (text: string) => [...text.matchAll(REF_TOKEN)].map((m) => m[1]!);
@@ -109,7 +133,7 @@ class StepBuilder {
   private readonly hunkIds: string[] = [];
   private readonly contextRefs: ResolvedRef[] = [];
   private readonly emphasis = new Set<string>();
-  readonly notes: Omit<Note, "n">[] = [];
+  readonly notes: Draft[] = [];
   readonly prose: Block[] = [];
 
   constructor(private readonly m: StoryModel) {}
@@ -179,7 +203,7 @@ class StepBuilder {
   build(base: Omit<Step, "blocks" | "notes" | "prose">): Step {
     const hunks = this.m.bundle.inventory.hunks;
     const files = this.m.bundle.inventory.files;
-    // blocks follow the walkthrough (the hunk of note 1 first), then git's order
+    // blocks follow the walkthrough (the hunk of the model's first note first), then git's order
     const firstNote = (h: Hunk) => {
       const i = this.notes.findIndex((n) => n.lineId.startsWith(`${h.id}.`));
       return i === -1 ? Number.POSITIVE_INFINITY : i;
@@ -198,6 +222,13 @@ class StepBuilder {
         header: h.header,
         context: false,
         rows: splitRows(h.lines),
+        lines: h.lines.map((l) => ({
+          id: l.id,
+          text: l.text,
+          kind: l.kind,
+          ...(l.oldNo !== undefined ? { oldNo: l.oldNo } : {}),
+          ...(l.newNo !== undefined ? { newNo: l.newNo } : {}),
+        })),
         emphasis: this.emphasis,
       };
     });
@@ -207,23 +238,108 @@ class StepBuilder {
         key: `ctx-${r.ref.id}`,
         fileId: r.ref.fileId,
         path: r.path,
-        language: "",
+        language: languageOfPath(r.path),
         header: `unchanged · lines ${r.startLine}–${r.endLine}`,
         context: true,
         rows: lines.map((l) => ({ right: { id: l.id, no: l.no, text: l.text, kind: "context" } })),
+        lines: lines.map((l) => ({ id: l.id, newNo: l.no, text: l.text, kind: "context" })),
         emphasis: this.emphasis,
       });
     }
-    // notes keep walkthrough order; one note per line (later ones merge in)
+    const at = displayOrder(blocks);
+    // one note per line (later ones merge in), on lines that are on screen
     const seen = new Map<string, Omit<Note, "n">>();
     for (const n of this.notes) {
+      const where = at.get(n.lineId);
+      if (!where) continue;
       const prev = seen.get(n.lineId);
       if (prev) prev.text = `${prev.text}\n\n${n.text}`;
-      else seen.set(n.lineId, { ...n });
+      else seen.set(n.lineId, { ...n, blockKey: where.block });
     }
-    const notes = [...seen.values()].map((n, i) => ({ ...n, n: i + 1 }));
+    const drafts = [...seen.values()];
+    drafts.push(...summaryNotes(this.m, blocks, drafts));
+    const notes = drafts
+      .sort((a, b) => at.get(a.lineId)!.pos - at.get(b.lineId)!.pos)
+      .map((n, i) => ({ ...n, n: i + 1 }));
     return { ...base, blocks, notes, prose: this.prose };
   }
+}
+
+/**
+ * Where each line is displayed: its block and a sortable position (block,
+ * then row of the split view; on a shared row the after side comes first).
+ */
+export function displayOrder(blocks: DiffBlock[]): Map<string, { block: string; pos: number }> {
+  const at = new Map<string, { block: string; pos: number }>();
+  let pos = 0;
+  for (const b of blocks)
+    for (const row of b.rows) {
+      for (const c of [row.right, row.left])
+        if (c && !at.has(c.id)) at.set(c.id, { block: b.key, pos });
+      pos++;
+    }
+  return at;
+}
+
+/**
+ * A note for every changed block nothing explains yet: the one-line summary
+ * of each change unit in it (story.classification), anchored on the unit's
+ * first changed line in the block — after side, or before side if it only
+ * deletes.
+ */
+export function summaryNotes(
+  m: StoryModel,
+  blocks: DiffBlock[],
+  existing: Omit<Note, "n">[],
+): Omit<Note, "n">[] {
+  const out: Omit<Note, "n">[] = [];
+  for (const b of blocks) {
+    if (b.context || existing.some((n) => n.blockKey === b.key)) continue;
+    const said = new Set<string>();
+    for (const u of m.bundle.inventory.units) {
+      if (!u.hunkIds.includes(b.key)) continue;
+      const summary = m.story.classification[u.id]?.summary.trim();
+      if (!summary || said.has(summary)) continue;
+      const mine = new Set(u.lineIds);
+      const changed = b.lines.filter((l) => l.kind !== "context" && (!mine.size || mine.has(l.id)));
+      const anchor = changed.find((l) => l.kind === "add") ?? changed[0];
+      if (!anchor) continue;
+      said.add(summary);
+      out.push({
+        lineId: anchor.id,
+        side: anchor.kind === "del" ? "old" : "new",
+        text: summary,
+        source: "summary",
+        blockKey: b.key,
+      });
+    }
+  }
+  return out;
+}
+
+const EXT_LANGUAGE: Record<string, string> = {
+  ts: "typescript",
+  mts: "typescript",
+  tsx: "tsx",
+  js: "javascript",
+  mjs: "javascript",
+  jsx: "jsx",
+  py: "python",
+  go: "go",
+  rs: "rust",
+  java: "java",
+  kt: "kotlin",
+  kts: "kotlin",
+  dart: "dart",
+  swift: "swift",
+  rb: "ruby",
+  proto: "proto",
+  sql: "sql",
+};
+
+/** A Shiki language id from a path (unchanged context files carry none). */
+export function languageOfPath(path: string): string {
+  return EXT_LANGUAGE[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "";
 }
 
 const short = (s: string, max = 28) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);

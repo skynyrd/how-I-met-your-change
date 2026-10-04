@@ -1,10 +1,10 @@
-import { describeSource } from "@himyc/schema";
 import { useState } from "react";
 import type { StoryModel } from "../data/model";
 import { DiffFile } from "../diff/DiffFile";
 import { RichText } from "../richtext/RichText";
 import { useStory as useStoryModel } from "./context";
 import styles from "./parts.module.css";
+import { modelsLine } from "./provenance";
 
 // Pieces of the story shared by the stepper (Epic 09): the title, the seven
 // answers, the Other Changes ledger and the provenance line.
@@ -176,11 +176,14 @@ export function Provenance({ model }: { model: StoryModel }) {
   const calls = p.stages.filter((s) => !s.cached && s.runner !== "human").length;
   const runner = p.stages.find((s) => s.runner !== "human")?.runner;
   const extra = model.story.contextFiles.length;
+  const models = modelsLine(p.stages);
   return (
     <p className={styles.provenance}>
       {runner === undefined
-        ? "Written by hand as a reference story."
-        : `Generated ${fmtDate(p.generatedAt)} with ${runner === "claude-code-cli" ? "your Claude Code" : runner} · ${calls} model call${calls === 1 ? "" : "s"}`}
+        ? "Written by hand as a reference story"
+        : `Generated ${fmtDate(p.generatedAt)} with ${runner === "claude-code-cli" ? "your Claude Code" : runner}`}
+      {models ? ` · ${models}` : ""}
+      {runner === undefined ? "" : ` · ${calls} model call${calls === 1 ? "" : "s"}`}
       {extra
         ? ` · the model read ${extra} unchanged file${extra === 1 ? "" : "s"} for context`
         : ""}

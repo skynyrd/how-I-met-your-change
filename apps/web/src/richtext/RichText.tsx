@@ -70,43 +70,72 @@ export function Inlines({
   openClaim?: string | null;
   onClaim?: (id: string) => void;
 }): ReactNode {
-  return nodes.map((n, i) => {
-    switch (n.t) {
-      case "text":
-        return <Fragment key={i}>{n.v}</Fragment>;
-      case "code":
-        return (
-          <code key={i} className={styles.code}>
-            {n.v}
-          </code>
-        );
-      case "em":
-        return (
-          <em key={i}>
-            <Inlines nodes={n.c} openClaim={openClaim} {...(onClaim ? { onClaim } : {})} />
-          </em>
-        );
-      case "strong":
-        return (
-          <strong key={i} className={styles.strong}>
-            <Inlines nodes={n.c} openClaim={openClaim} {...(onClaim ? { onClaim } : {})} />
-          </strong>
-        );
-      case "token":
-        if (n.kind === "ref") return <RefToken key={i} refId={n.id} />;
-        if (n.kind === "concept") return <ConceptToken key={i} conceptId={n.id} />;
-        return (
-          <ClaimMarker
-            key={i}
-            claimId={n.id}
-            open={openClaim === n.id}
-            onToggle={() => onClaim?.(n.id)}
-          />
-        );
-      default:
-        return null;
-    }
-  });
+  // a reference or evidence marker keeps the punctuation after it on its line
+  const out: ReactNode[] = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i]!;
+    const next = nodes[i + 1];
+    const el = inline(n, i, openClaim, onClaim);
+    const punct =
+      n.t === "token" && n.kind !== "concept" && next?.t === "text"
+        ? /^[.,;:!?)\]]+/.exec(next.v)?.[0]
+        : undefined;
+    if (punct && next?.t === "text") {
+      out.push(
+        <span key={i} className={styles.glue}>
+          {el}
+          {punct}
+        </span>,
+      );
+      if (next.v.length > punct.length)
+        out.push(<Fragment key={`${i}+`}>{next.v.slice(punct.length)}</Fragment>);
+      i++;
+    } else out.push(el);
+  }
+  return out;
+}
+
+function inline(
+  n: Inline,
+  i: number,
+  openClaim: string | null | undefined,
+  onClaim: ((id: string) => void) | undefined,
+): ReactNode {
+  switch (n.t) {
+    case "text":
+      return <Fragment key={i}>{n.v}</Fragment>;
+    case "code":
+      return (
+        <code key={i} className={styles.code}>
+          {n.v}
+        </code>
+      );
+    case "em":
+      return (
+        <em key={i}>
+          <Inlines nodes={n.c} openClaim={openClaim} {...(onClaim ? { onClaim } : {})} />
+        </em>
+      );
+    case "strong":
+      return (
+        <strong key={i} className={styles.strong}>
+          <Inlines nodes={n.c} openClaim={openClaim} {...(onClaim ? { onClaim } : {})} />
+        </strong>
+      );
+    case "token":
+      if (n.kind === "ref") return <RefToken key={i} refId={n.id} />;
+      if (n.kind === "concept") return <ConceptToken key={i} conceptId={n.id} />;
+      return (
+        <ClaimMarker
+          key={i}
+          claimId={n.id}
+          open={openClaim === n.id}
+          onToggle={() => onClaim?.(n.id)}
+        />
+      );
+    default:
+      return null;
+  }
 }
 
 function RefToken({ refId }: { refId: string }) {

@@ -173,6 +173,24 @@ The scrolling article was replaced by a **horizontal stepper**: one step at a ti
 - [ ] Expand context around a hunk inside a step
 - [ ] A `?` overlay listing the keys
 
+## Revision 2026-10-04 (owner feedback on a real story)
+
+After reading a large real commit (Kotlin, Dart, proto) the owner asked for the whole page, panes that scroll on their own, a note on every block and roomier code:
+
+- [x] The story uses the full window width (no 92rem cap); on wide screens the code pane gets most of it
+      _Gutters only; `--gutter` grows on very wide screens_
+- [x] From 1100 px wide (and ≥ 560 px tall) a step is two panes filling the window between stepper and pager; the explanation and the code scroll independently (`overscroll-behavior: contain`), the page itself does not scroll
+- [x] A draggable divider between the panes (`role=separator`, arrow keys, Home/End, double-click resets), remembered in `localStorage`
+- [x] Moving between notes scrolls the code pane to the note (never the window); the note list follows in its own pane
+- [x] Every changed block has a note: blocks the model did not annotate get their change's one-line summary (`classification[unit].summary`), marked as a summary (hollow marker, "Summary of this change")
+- [x] Notes are numbered in reading order (top to bottom through the blocks), so Next walks down the page
+- [x] Compact header: dateline + export slot on one row, a one-line headline; warnings fold into "N notes about this story"
+- [x] Steps without code read at a capped measure; Big picture keeps the diagram wide and the answers at a reading width
+- [x] The provenance line names the models with versions and effort ("Written by Opus 5.5 (xhigh) · sorted by Haiku 4.5")
+- [x] References in the text: hover marks their lines, click opens their note or scrolls the code to them
+- [ ] Visual snapshots of the two-pane layout in a few themes (Epic 14)
+- [ ] Collapse long runs of unchanged lines inside a block ("⋯ 40 unchanged lines")
+
 ## TODO
 
 ### Structure & routing
@@ -192,7 +210,7 @@ The scrolling article was replaced by a **horizontal stepper**: one step at a ti
 ### Layout
 - [x] Three-column wide layout (rail / reading + sidenotes / stage), with
       responsive collapse to single-column long-form under 1024 px
-      _Collapses below 1100 px_
+      _Collapses below 1100 px. Since 2026-10-04: two independently scrolling panes with a divider (see the revision above)_
 - [x] Chapter rail with read/current/unread states, hover titles, and
       click to jump
 - [x] Sticky stage container with internal scroll and transitions between

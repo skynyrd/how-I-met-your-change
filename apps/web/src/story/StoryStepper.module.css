@@ -1,14 +1,46 @@
+/*
+ * The story page uses the whole window. From 1100 px wide (and tall enough)
+ * it is an application-like layout: header, stepper, the step as two panes
+ * that scroll on their own, and the pager — no page scroll. Narrower, it is
+ * one scrolling column with the stepper and pager sticky.
+ * Keep the media query in sync with WIDE in StoryStepper.tsx.
+ */
+.reader {
+  --gutter: var(--s-6);
+}
+
+@media (min-width: 1100px) and (min-height: 560px) {
+  .reader {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--topbar-h));
+  }
+}
+
+@media (min-width: 1800px) {
+  .reader {
+    --gutter: var(--s-7);
+  }
+}
+
 /* ── header ─────────────────────────────────────────────── */
 .header {
-  max-width: 92rem;
-  margin: 0 auto;
-  padding: var(--s-6) var(--s-6) var(--s-4);
+  padding: var(--s-4) var(--gutter) var(--s-3);
+}
+
+.head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-5);
+  min-height: 1.75rem;
 }
 
 .dateline {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--s-4);
+  gap: 0 var(--s-3);
+  min-width: 0;
   font-family: var(--font-sans);
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-kicker);
@@ -16,29 +48,75 @@
   color: var(--ink-2);
 }
 
-.dateline span + span::before {
+/* the dot ends a line when the dateline wraps, it never starts one */
+.dateline span:not(:last-child)::after {
   content: "·";
-  margin-right: var(--s-4);
+  margin-left: var(--s-3);
   color: var(--ink-3);
 }
 
+.repo {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.head-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-3);
+}
+
 .headline {
-  margin-top: var(--s-3);
-  max-width: 40ch;
-  font-size: clamp(1.5rem, 2.6vw, var(--text-2xl));
+  margin-top: var(--s-1);
+  max-width: 72ch;
+  font-size: clamp(1.3rem, 1.05rem + 0.85vw, 1.95rem);
   font-weight: 500;
-  line-height: 1.15;
+  line-height: 1.18;
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
 .notice {
-  margin-top: var(--s-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-2);
+  margin-top: var(--s-2);
   padding-left: var(--s-3);
   border-left: 2px solid var(--mark);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--ink-2);
+}
+
+.notice-lead {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.notice-more summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
+
+.notice-more summary:hover {
+  color: var(--ink);
+}
+
+.notice-more[open] {
+  flex-basis: 100%;
+}
+
+.notice-more ul {
+  max-height: 28vh;
+  overflow-y: auto;
+  margin: var(--s-2) 0 var(--s-1);
+  padding: 0 0 0 var(--s-4);
+  font-size: var(--text-xs);
+  line-height: 1.6;
 }
 
 /* ── the stepper ────────────────────────────────────────── */
@@ -54,9 +132,8 @@
 
 .stepper {
   display: flex;
-  max-width: 92rem;
-  margin: 0 auto;
-  padding: 0 var(--s-6);
+  margin: 0;
+  padding: 0 var(--gutter);
   list-style: none;
   overflow-x: auto;
   scrollbar-width: none;
@@ -64,9 +141,8 @@
 
 .stepper li {
   position: relative;
-  flex: 1 0 auto;
+  flex: 1 1 0;
   min-width: 8.5rem;
-  max-width: 15rem;
 }
 
 /* the line that connects the steps */
@@ -78,6 +154,7 @@
   top: 0;
   height: 3px;
   background: var(--rule);
+  transition: background-color var(--dur-2) var(--ease-out);
 }
 
 .stepper li[data-state="done"]::before {
@@ -88,21 +165,30 @@
   background: var(--mark);
 }
 
+.stepper li[data-state="next"]:hover::before {
+  background: color-mix(in srgb, var(--ink-3) 60%, var(--rule));
+}
+
 .stepper button {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--s-2);
   align-items: baseline;
   width: 100%;
-  padding: var(--s-3) var(--s-4) var(--s-3) 0;
+  padding: 0.7rem var(--s-4) 0.6rem 0;
   text-align: left;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--ink-2);
 }
 
+.stepper button:focus-visible {
+  outline-offset: -2px;
+}
+
 .stepper li[data-state="current"] button {
   color: var(--ink);
+  font-weight: 500;
 }
 
 .stepper button:hover {
@@ -128,10 +214,7 @@
 
 /* ── one step ───────────────────────────────────────────── */
 .step {
-  max-width: 92rem;
   min-height: 60vh;
-  margin: 0 auto;
-  padding: var(--s-6) var(--s-6) var(--s-5);
   animation: step-in var(--dur-3) var(--ease-out);
 }
 
@@ -142,39 +225,178 @@
   }
 }
 
-.layout {
+.panes {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-6);
+  padding: var(--s-5) var(--gutter) var(--s-6);
 }
 
-@media (min-width: 1100px) {
-  .layout {
-    grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr);
-    gap: var(--s-7);
-    align-items: start;
-  }
-  .layout:not([data-has-code]) {
-    grid-template-columns: minmax(18rem, 32rem) minmax(0, 1fr);
-  }
-  .text {
-    position: sticky;
-    top: calc(var(--topbar-h) + 3.5rem + var(--s-5));
-  }
-}
-
-.text {
+.text-pane,
+.code-pane {
   min-width: 0;
+}
+
+.code-pane {
+  container-type: inline-size;
+}
+
+.single {
+  padding: var(--s-5) var(--gutter) var(--s-6);
+}
+
+.measure {
+  max-width: 44rem;
+}
+
+/* the wide layout: two panes, each its own scroller */
+@media (min-width: 1100px) and (min-height: 560px) {
+  .step {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .panes {
+    height: 100%;
+    padding: 0;
+    gap: 0;
+    grid-template-columns:
+      var(--explain-w, clamp(20rem, 27vw, 32rem))
+      0.75rem minmax(0, 1fr);
+  }
+  .panes:not([data-has-code]) {
+    grid-template-columns:
+      var(--explain-w, clamp(22rem, 32vw, 36rem))
+      0.75rem minmax(0, 1fr);
+  }
+  .text-pane,
+  .code-pane,
+  .single {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
+  }
+  .text-pane {
+    padding: var(--s-5) var(--s-4) var(--s-6) var(--gutter);
+  }
+  .code-pane {
+    --pane-head: 2.5rem;
+    padding: 0 var(--gutter) var(--s-6) var(--s-4);
+  }
+  .pane-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    height: var(--pane-head);
+  }
+}
+
+.text-pane:focus-visible,
+.code-pane:focus-visible,
+.single:focus-visible {
+  outline-offset: -2px;
+}
+
+/* the divider between the panes: drag, or arrow keys when focused */
+.divider {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.divider::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--rule);
+  transition:
+    width var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out);
+}
+
+.divider::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 2.25rem;
+  transform: translate(-50%, -50%);
+  border-left: 1px solid var(--ink-3);
+  border-right: 1px solid var(--ink-3);
+  background: var(--paper);
+}
+
+.divider:hover::before,
+.divider:focus-visible::before,
+.divider[data-dragging]::before {
+  width: 3px;
+  background: var(--mark);
+}
+
+.divider:hover::after,
+.divider:focus-visible::after,
+.divider[data-dragging]::after {
+  border-color: var(--mark);
+}
+
+.divider:focus-visible {
+  outline: none;
+}
+
+.pane-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-1) var(--s-4);
+  padding: var(--s-2) 0;
+  background: var(--paper);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.pane-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.view-switch {
+  display: inline-flex;
+  gap: var(--s-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.view-switch button {
+  padding: 1px 0;
+  border-bottom: 1px solid transparent;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
+}
+
+.view-switch button:hover {
+  color: var(--ink);
+}
+
+.view-switch button[aria-pressed="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--mark);
 }
 
 .visual {
   min-width: 0;
 }
 
-.full {
-  margin: 0 calc(-1 * var(--s-6));
-}
-
+/* ── the explanation ────────────────────────────────────── */
 .kicker {
   font-family: var(--font-sans);
   font-size: var(--text-xs);
@@ -186,9 +408,10 @@
 
 .title {
   margin-top: var(--s-2);
-  font-size: var(--text-xl);
+  font-size: clamp(1.45rem, 1.2rem + 0.5vw, var(--text-xl));
   font-weight: 500;
   line-height: var(--leading-tight);
+  letter-spacing: -0.005em;
   text-wrap: balance;
 }
 
@@ -205,7 +428,7 @@
 
 .thesis {
   margin-top: var(--s-3);
-  font-size: var(--text-lg);
+  font-size: 1.22rem;
   line-height: 1.45;
   font-style: italic;
   color: var(--ink-2);
@@ -214,6 +437,7 @@
 .prose {
   margin-top: var(--s-3);
   font-size: 1.05rem;
+  hyphens: auto;
 }
 
 .label {
@@ -245,39 +469,75 @@
   border-bottom: var(--rule-w) solid var(--rule);
 }
 
+.note-file {
+  display: block;
+  padding: var(--s-2) 0 0 calc(1.6rem + var(--s-2));
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .note-list button {
   display: grid;
   grid-template-columns: 1.6rem minmax(0, 1fr);
   gap: var(--s-2);
   width: 100%;
-  padding: var(--s-2) 0;
+  padding: 0.45rem 0;
   text-align: left;
   font-size: 0.95rem;
   line-height: 1.4;
   color: var(--ink-2);
 }
 
+.note-list button:hover {
+  color: var(--ink);
+}
+
 .note-list li[data-active] button {
   color: var(--ink);
 }
 
+.note-list li[data-active] {
+  box-shadow: inset 2px 0 0 var(--mark);
+  background: var(--paper-2);
+}
+
+.note-list li[data-active] .note-file,
+.note-list li[data-active] button {
+  padding-left: var(--s-2);
+}
+
+.note-list li[data-active] button {
+  grid-template-columns: calc(1.6rem - var(--s-2)) minmax(0, 1fr);
+}
+
+.note-list li[data-source="summary"] .note-text {
+  font-style: italic;
+}
+
+/* like the markers on the code: filled for the walkthrough, hollow for a summary */
 .note-num {
   display: inline-grid;
   place-items: center;
   width: 1.15rem;
   height: 1.15rem;
-  margin-top: 0.15rem;
+  margin-top: 0.12rem;
   border-radius: 50%;
   font-family: var(--font-sans);
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   font-weight: 600;
-  color: var(--mark-ink);
-  border: 1px solid var(--mark);
-}
-
-.note-list li[data-active] .note-num {
+  font-variant-numeric: tabular-nums;
   color: var(--on-mark);
   background: var(--mark);
+}
+
+.note-num[data-source="summary"] {
+  color: var(--mark-ink);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--mark);
 }
 
 /* ── pager ──────────────────────────────────────────────── */
@@ -289,9 +549,7 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--s-4);
-  max-width: 92rem;
-  margin: 0 auto;
-  padding: var(--s-3) var(--s-6);
+  padding: var(--s-2) var(--gutter);
   background: color-mix(in srgb, var(--paper) 94%, transparent);
   backdrop-filter: blur(6px);
   border-top: var(--rule-w) solid var(--rule);
@@ -299,11 +557,24 @@
   font-size: var(--text-sm);
 }
 
+@media (min-width: 1100px) and (min-height: 560px) {
+  .pager {
+    position: static;
+    flex: none;
+  }
+}
+
 .pager button {
+  padding: var(--s-1) 0;
   color: var(--ink-2);
   text-decoration: underline;
   text-decoration-color: var(--rule);
   text-underline-offset: 0.3em;
+}
+
+.pager button:hover:not(:disabled) {
+  color: var(--ink);
+  text-decoration-color: var(--ink-3);
 }
 
 .pager button:disabled {
@@ -318,20 +589,29 @@
   text-decoration-color: var(--mark);
 }
 
+.pager .next:hover:not(:disabled) {
+  color: var(--mark-ink);
+  text-decoration-color: var(--mark-ink);
+}
+
 .position {
   font-size: var(--text-xs);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
+/* ── colophon: in the explanation pane (wide), else at the end ─ */
 .colophon {
-  max-width: 92rem;
-  margin: 0 auto;
-  padding: var(--s-4) var(--s-6) var(--s-7);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--s-3);
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-4) var(--gutter, var(--s-6)) var(--s-7);
+}
+
+.text-pane .colophon,
+.single .colophon {
+  margin-top: var(--s-7);
+  padding: var(--s-3) 0 0;
+  border-top: var(--rule-w) solid var(--rule);
 }
 
 .keys {
@@ -342,29 +622,32 @@
 
 .keys kbd {
   font-family: var(--font-sans);
+  font-size: 0.95em;
   padding: 0 0.3em;
   border: var(--rule-w) solid var(--rule);
   border-radius: 2px;
 }
 
+.ask-other {
+  max-width: 52rem;
+}
+
+.ask-narrow {
+  padding: 0 var(--gutter) var(--s-5);
+}
+
 @media (max-width: 600px) {
-  .header,
-  .step,
-  .pager,
+  .reader {
+    --gutter: var(--s-4);
+  }
   .colophon {
     padding-left: var(--s-4);
     padding-right: var(--s-4);
   }
-  .stepper {
-    padding: 0 var(--s-4);
-  }
   .position {
     display: none;
   }
-}
-
-.ask-other {
-  max-width: 76rem;
-  margin: 0 auto;
-  padding: 0 var(--s-6);
+  .head-top {
+    align-items: flex-start;
+  }
 }

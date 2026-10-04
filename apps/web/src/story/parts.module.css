@@ -369,6 +369,7 @@
 
 /* ── synthesis ──────────────────────────────────────────── */
 .answers {
+  max-width: 52rem;
   margin-top: var(--s-6);
 }
 
@@ -443,10 +444,7 @@
 
 /* ── appendix: other changes ────────────────────────────── */
 .appendix {
-  max-width: 76rem;
-  margin: var(--s-8) auto 0;
-  padding: var(--s-7) var(--s-6) var(--s-8);
-  border-top: 3px double var(--rule);
+  max-width: 88rem;
   scroll-margin-top: var(--topbar-h);
 }
 

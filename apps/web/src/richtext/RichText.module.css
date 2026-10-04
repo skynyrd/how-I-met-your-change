@@ -22,6 +22,11 @@
   font-weight: 600;
 }
 
+/* a reference and the punctuation right after it stay on one line */
+.glue {
+  white-space: nowrap;
+}
+
 /* A reference reads like a citation, not a button: mono, small, underlined. */
 .ref {
   font-family: var(--font-mono);

@@ -81,12 +81,18 @@ const LANGS: Record<string, string> = {
   docker: "docker",
 };
 
+let shiki: Promise<typeof import("shiki")> | null = null;
 let highlighter: Promise<HighlighterGeneric<string, string>> | null = null;
 const loaded = new Set<string>();
 
+const loadShiki = () => {
+  shiki ??= import("shiki");
+  return shiki;
+};
+
 async function getHighlighter() {
   if (!highlighter)
-    highlighter = import("shiki").then(
+    highlighter = loadShiki().then(
       ({ createHighlighter }) =>
         createHighlighter({ themes: [SEMANTIC], langs: [] }) as Promise<
           HighlighterGeneric<string, string>
@@ -94,6 +100,9 @@ async function getHighlighter() {
     );
   return highlighter;
 }
+
+/** The Shiki id for an inventory language id (most are the same: dart, proto, scala…). */
+const shikiLang = (language: string) => LANGS[language] ?? language;
 
 export type Tok = {
   content: string;
@@ -105,11 +114,12 @@ export type Tok = {
 const cache = new Map<string, Tok[][]>();
 
 export async function tokenize(code: string, language: string): Promise<Tok[][] | null> {
-  const lang = LANGS[language];
-  if (!lang) return null;
+  const lang = shikiLang(language);
+  if (!lang || lang === "text") return null;
   const key = `${lang}\u0000${code}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  if (!LANGS[language] && !Object.hasOwn((await loadShiki()).bundledLanguages, lang)) return null;
   const h = await getHighlighter();
   if (!loaded.has(lang)) {
     await h.loadLanguage(lang as never);
@@ -136,7 +146,7 @@ export async function tokenize(code: string, language: string): Promise<Tok[][] 
 export function useTokens(lines: string[], language: string): Tok[][] | null {
   const code = lines.join("\n");
   const [tokens, setTokens] = useState<Tok[][] | null>(
-    () => cache.get(`${LANGS[language]}\u0000${code}`) ?? null,
+    () => cache.get(`${shikiLang(language)}\u0000${code}`) ?? null,
   );
   useEffect(() => {
     let alive = true;

@@ -74,18 +74,39 @@ finished stages stay cached.
 
 - The **stepper** at the top: The problem, The solution, one step per
   concept, Big picture, Other changes. Click any step.
-- Code steps show **diff blocks**: before on the left, after on the right
-  (stacked on narrow screens). Numbered markers sit on the lines the notes
-  explain; the active note opens as a tooltip. The notes are also listed next
-  to the code.
-- References in the text (`service.ts:7–11`) open the matching note, or —
-  with ⌘/Ctrl-click — the Diff view at those lines.
+- The story uses the whole window. On a wide screen (from about 1100 px) a
+  step is two panes that **scroll on their own**: the explanation on the left,
+  the code on the right. Drag the divider between them — or focus it and use
+  ← / → (Shift for bigger steps, Home / End for the limits) — to give either
+  side more room; double-click resets it. The width is remembered in this
+  browser. Narrower screens show one scrolling column.
+- Code steps show **diff blocks**: before on the left, after on the right, or
+  **Unified** (one column, deletions above additions) — switch at the top of
+  the code pane; the choice is remembered. Without a choice, narrow code panes
+  and phones get the unified view.
+- Indentation every line of a block shares is hidden ("indent −12" in the
+  block's header), and long lines wrap at a dot, bracket or comma where they
+  can, with continuation lines indented under their line.
+- Numbered markers sit on the lines the notes explain, numbered top to bottom,
+  so **Next note** walks down the page. The open note appears as a row right
+  under its line (the code below moves down, nothing is covered), with
+  ↑ Previous / Next ↓ and **Ask about this note**. Every changed block has at
+  least one note: where the model wrote none, the block shows its change's
+  one-line summary — a hollow marker labelled **Summary of this change**.
+  The notes are also listed in the explanation pane, grouped by file.
+- References in the text (`service.ts:7–11`) open the matching note or scroll
+  the code to those lines; hovering one marks its lines. ⌘/Ctrl-click opens
+  the Diff view at those lines.
 - Evidence markers (● observed, ○ inferred, ◌ uncertain) open what a claim is
   based on.
 - **Big picture** has a flow diagram and seven answers, with a
   "Check yourself" mode that hides them until you reveal each one.
 - **Other changes** lists everything set aside, with the reason; every row
   expands to its diff.
+- A story that could only be partly written says so under the headline; its
+  warnings fold into one line ("N notes about this story") you can open.
+- The end of the explanation pane says which models wrote the story, with
+  versions and effort ("Written by Opus 5.5 (xhigh) · sorted by Haiku 4.5").
 
 | Key | Action |
 |---|---|

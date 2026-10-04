@@ -9,7 +9,7 @@ export function TopBar({ source, basePath }: { source?: string; basePath?: strin
     <header className={styles.bar}>
       <Link to="/" className={styles.mark} aria-label="How I Met Your Change — home">
         <span className={styles.slash} aria-hidden />
-        How I Met Your Change
+        <span className={styles.brand}>How I Met Your Change</span>
       </Link>
       {source ? <span className={styles.source}>{source}</span> : <span />}
       <nav className={styles.right} aria-label="View">
@@ -69,7 +69,7 @@ function ClaudeStatus() {
       title={status ? status.detail : "Checking Claude Code…"}
     >
       <span className={styles.dot} aria-hidden />
-      <span>Claude Code</span>
+      <span className={styles.statusLabel}>Claude Code</span>
       <span className="visually-hidden">
         {status ? (status.ok ? " connected" : " not connected") : " checking"}
       </span>
