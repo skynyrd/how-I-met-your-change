@@ -33,7 +33,14 @@ to attach.
 - **Refusing to run: unexpected tools were loaded** — Claude Code loaded
   something the isolation check didn't expect (for example a newer Claude Code
   with a new built-in). Update How I Met Your Change, or report the message.
-- **The reader isn't built yet** — run `pnpm build:web`.
+- **The browser shows an old version of the reader** — `himyc` rebuilds the
+  reader automatically when its source is newer than the build (you'll see
+  "Building the reader…"). If you run it from somewhere else, run
+  `pnpm build:web` yourself.
+- **N changes could not be classified** — the sorting answer for those units
+  stayed unusable even after retries; they are listed under Other changes. A
+  different sorting model (`--light-model sonnet`) usually helps on very large
+  changes.
 - **Open stories through the link himyc prints** — the page was opened without
   the launch token. Use the link from the terminal, or run `pnpm himyc open`.
 

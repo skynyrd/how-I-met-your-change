@@ -84,8 +84,16 @@ const diagram = (id: string, nodes: [string, string, string][], edges: [string, 
 });
 
 function scriptedModel(
-  opts: { failPresentFor?: string; firstTriageIncomplete?: boolean } = {},
+  opts: {
+    failPresentFor?: string;
+    firstTriageIncomplete?: boolean;
+    /** answer tiers that don't match the category */
+    wrongTiers?: boolean;
+    /** any triage call that lists the formatting unit gets an unusable answer */
+    unusableForFormatting?: boolean;
+  } = {},
 ): FakeHandler {
+  let triageCalls = 0;
   return (call, attempt) => {
     const { unit, lines, file } = ids(input.inventory);
     const svc = unit("service.ts").id;
@@ -96,9 +104,14 @@ function scriptedModel(
     switch (call.schemaName) {
       case "triage": {
         const listed = [...call.prompt.matchAll(/^### (U\d+)/gm)].map((m) => m[1]!);
+        const first = attempt === 0 && triageCalls++ === 0;
+        if (opts.unusableForFormatting && listed.includes(fmt)) return { value: { nope: true } };
         const units = listed.map((id) => ({
           unitId: id,
-          tier: (id === fmt ? "other" : "meaningful") as "other" | "meaningful",
+          tier: (opts.wrongTiers ? "supporting" : id === fmt ? "other" : "meaningful") as
+            | "other"
+            | "meaningful"
+            | "supporting",
           category: (id === fmt
             ? "formatting"
             : id === test
@@ -128,7 +141,7 @@ function scriptedModel(
               ],
               repoGist: "A small shop backend.",
             },
-            units: opts.firstTriageIncomplete && attempt === 0 ? units.slice(1) : units,
+            units: opts.firstTriageIncomplete && first ? units.slice(1) : units,
           },
         };
       }
@@ -463,13 +476,34 @@ describe("analyzeChange (fake model, real git + inventory)", () => {
     expect(events.filter((e) => e.type === "partial").length).toBeGreaterThanOrEqual(3);
   });
 
-  it("repairs a stage whose output misses units", async () => {
+  it("asks again only for units the sorting answer missed", async () => {
     const { result, runner } = run(scriptedModel({ firstTriageIncomplete: true }));
     const { story } = await result;
     expect(story.status).toBe("complete");
     const triageCalls = runner.calls.filter((c) => c.schemaName === "triage");
     expect(triageCalls).toHaveLength(2);
-    expect(triageCalls[1]!.prompt).toContain("these units are missing");
+    // the follow-up lists just the missed unit, no repair of the whole answer
+    expect([...triageCalls[1]!.prompt.matchAll(/^### U\d+/gm)]).toHaveLength(1);
+    expect(story.warnings.map((w) => w.code)).not.toContain("TRIAGE_INCOMPLETE");
+  });
+
+  it("derives the tier from the category instead of rejecting the answer", async () => {
+    const { result, runner } = run(scriptedModel({ wrongTiers: true }));
+    const { story } = await result;
+    expect(runner.calls.filter((c) => c.schemaName === "triage")).toHaveLength(1);
+    const fmt = ids(input.inventory).unit("format.ts").id;
+    expect(story.classification[fmt]?.tier).toBe("other"); // "formatting" is an other category
+    expect(Object.values(story.classification).some((c) => c.tier === "meaningful")).toBe(true);
+  });
+
+  it("lists changes it could not sort under Other changes instead of failing", async () => {
+    const { result } = run(scriptedModel({ unusableForFormatting: true }));
+    const { story } = await result;
+    const fmt = ids(input.inventory).unit("format.ts").id;
+    expect(story.classification[fmt]).toMatchObject({ tier: "other", category: "other" });
+    expect(story.warnings.map((w) => w.code)).toContain("TRIAGE_INCOMPLETE");
+    expect(story.otherChanges.some((g) => g.unitIds.includes(fmt))).toBe(true);
+    expect(story.concepts.length).toBeGreaterThan(0);
   });
 
   it("degrades one concept instead of failing the story", async () => {

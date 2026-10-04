@@ -73,6 +73,10 @@ export async function generateValidated<T>(
         "MODEL_OUTPUT_INVALID",
         `The model's ${req.schemaName} output was invalid after one repair`,
         {
+          hint: `${problems
+            .slice(0, 3)
+            .map((p) => p.slice(0, 160))
+            .join("\n")}${problems.length > 3 ? `\n(and ${problems.length - 3} more)` : ""}`,
           details: { problems, output: truncate(JSON.stringify(candidate)) },
         },
       );

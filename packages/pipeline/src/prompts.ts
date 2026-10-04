@@ -2,7 +2,7 @@
  * Prompt assets (Epic 07 D7.6). Versioned: bump PROMPT_VERSION on any change
  * so stage caches invalidate and eval reports stay comparable.
  */
-export const PROMPT_VERSION = "2";
+export const PROMPT_VERSION = "3";
 
 export const PREAMBLE = `You are the analysis engine of "How I Met Your Change", a tool that turns a Git change (a commit or pull request) into an interactive explanation a developer reads like a well-edited technical feature: the problem, the solution, the important concepts in teaching order, how it all fits together, and — clearly separated — everything else that changed.
 
@@ -49,7 +49,7 @@ export const TRIAGE = `TASK: triage this change.
    - quotes: up to 6 short verbatim quotes that state the problem or intent (source + ref + exact text). ref is "pr" for the PR description, the commit sha for a commit message, "#N" for an issue.
    - vocabulary: domain terms a newcomer needs (0–6).
    - repoGist: one or two sentences on what this repository is, from the README/manifests.
-2. "units": classify EVERY unit listed under CHANGE UNITS exactly once: tier, category, a summary of ≤ 20 words saying what the unit changes, confidence 0–1, and a one-sentence rationale (shown to readers for "other" units, so make it specific).
+2. "units": classify EVERY unit listed under CHANGE UNITS exactly once, in the order listed: tier, category, a summary of ≤ 16 words saying what the unit changes, confidence 0–1, and a rationale of ≤ 14 words (shown to readers for "other" units, so make it specific). The category decides the tier — pick the category first.
 
 ${TIERS}`;
 

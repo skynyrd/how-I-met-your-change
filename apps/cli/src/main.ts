@@ -7,8 +7,9 @@
  *   himyc doctor
  *   himyc ls
  */
-import { spawn } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -197,9 +198,56 @@ async function ask(question: string): Promise<boolean> {
 
 /** The built reader (apps/web/dist), unless HIMYC_WEB_ROOT points elsewhere. */
 function webRoot(): string | undefined {
-  const root =
-    process.env.HIMYC_WEB_ROOT ?? fileURLToPath(new URL("../../web/dist", import.meta.url));
-  return existsSync(root) ? root : undefined;
+  if (process.env.HIMYC_WEB_ROOT)
+    return existsSync(process.env.HIMYC_WEB_ROOT) ? process.env.HIMYC_WEB_ROOT : undefined;
+  const app = fileURLToPath(new URL("../../web", import.meta.url));
+  const dist = join(app, "dist");
+  if (existsSync(join(app, "package.json")) && readerIsStale(app, dist)) buildReader(app);
+  return existsSync(join(dist, "index.html")) ? dist : undefined;
+}
+
+/** In a source checkout: is any file the reader is built from newer than the build? */
+function readerIsStale(app: string, dist: string): boolean {
+  const built = mtime(join(dist, "index.html"));
+  if (built === 0) return true;
+  const root = join(app, "..", "..");
+  const sources = [
+    join(app, "src"),
+    join(app, "index.html"),
+    join(app, "vite.config.ts"),
+    join(app, "package.json"),
+    join(root, "packages", "schema", "src"),
+    join(root, "packages", "fixtures", "data"),
+  ];
+  return sources.some((p) => newest(p) > built);
+}
+
+function mtime(p: string): number {
+  try {
+    return statSync(p).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+function newest(p: string): number {
+  let t = mtime(p);
+  try {
+    if (statSync(p).isDirectory())
+      for (const e of readdirSync(p)) t = Math.max(t, newest(join(p, e)));
+  } catch {}
+  return t;
+}
+
+function buildReader(app: string) {
+  process.stderr.write("Building the reader (it changed since the last build)…\n");
+  const vite = join(app, "node_modules", "vite", "bin", "vite.js");
+  const r = spawnSync(process.execPath, [vite, "build", "--logLevel", "warn"], {
+    cwd: app,
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  if (r.status !== 0)
+    process.stderr.write("The reader could not be built — run `pnpm build:web` to see why.\n");
 }
 
 const VITE_DEV = "http://localhost:5173";

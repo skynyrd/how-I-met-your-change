@@ -106,6 +106,7 @@ export interface AnalyzeOptions {
 export const DEFAULT_LIMITS = {
   maxRelevantLines: 8000,
   triageBudgetTokens: 45_000,
+  maxUnitsPerTriageBatch: 40,
   investigateBudgetTokens: 35_000,
   structureBudgetTokens: 70_000,
   narrativeBudgetTokens: 40_000,
@@ -254,9 +255,13 @@ class StoryRun {
   private async triage() {
     const ids = this.candidates().map((u) => u.id);
     const fmt = { context: 2, maxLines: 60 };
-    const batches = ids.length
-      ? batchUnits(this.input.inventory, ids, this.limits.triageBudgetTokens, fmt)
-      : [[] as string[]];
+    // small batches: long answers from a fast model tend to skip units and
+    // take minutes; small ones run two at a time and fail independently
+    const batches = (
+      ids.length
+        ? batchUnits(this.input.inventory, ids, this.limits.triageBudgetTokens, fmt)
+        : [[] as string[]]
+    ).flatMap((b) => chunk(b, this.limits.maxUnitsPerTriageBatch));
     this.event({
       type: "stage",
       stage: "triage",
@@ -272,59 +277,94 @@ class StoryRun {
           ? packUnits(this.input.inventory, batch, Number.POSITIVE_INFINITY, fmt).text
           : "(none)",
       );
+    const classifyPrompt = P.TRIAGE.replace(/1\. "brief"[\s\S]*?2\. /, "");
 
-    const classifyCheck = (batch: string[]) => (units: TriageCall["units"]) => {
-      const out: string[] = [];
+    // The category decides the tier, so a mismatched tier is corrected rather
+    // than sent back; unknown or repeated units are dropped; missing units get
+    // a follow-up call of their own. Only unparseable answers are repaired.
+    const normalize = (batch: string[], units: TriageCall["units"]) => {
       const want = new Set(batch);
-      const seen = new Set<string>();
+      const seen = new Map<string, TriageCall["units"][number]>();
       for (const u of units) {
-        if (!want.has(u.unitId))
-          out.push(`unit ${u.unitId} was not listed; classify only the listed units`);
-        if (seen.has(u.unitId)) out.push(`unit ${u.unitId} is classified twice`);
-        seen.add(u.unitId);
-        const ok =
-          u.tier === "meaningful"
-            ? MEANINGFUL.has(u.category)
-            : u.tier === "supporting"
-              ? SUPPORTING.has(u.category)
-              : OTHER.has(u.category);
-        if (!ok)
-          out.push(
-            `unit ${u.unitId}: category "${u.category}" does not belong to tier "${u.tier}"`,
-          );
+        if (!want.has(u.unitId) || seen.has(u.unitId)) continue;
+        const tier = MEANINGFUL.has(u.category)
+          ? "meaningful"
+          : SUPPORTING.has(u.category)
+            ? "supporting"
+            : "other";
+        seen.set(u.unitId, { ...u, tier });
       }
-      const missing = batch.filter((id) => !seen.has(id));
-      if (missing.length) out.push(`these units are missing: ${missing.join(", ")}`);
-      return out;
+      return { units: [...seen.values()], missing: batch.filter((id) => !seen.has(id)) };
+    };
+
+    let n = 0;
+    const unclassified: string[] = [];
+    const classify = async (
+      batch: string[],
+      withBrief: boolean,
+      depth: number,
+    ): Promise<TriageCall["units"]> => {
+      if (!batch.length && !withBrief) return [];
+      const name = `triage:${++n}`;
+      let units: TriageCall["units"];
+      try {
+        if (withBrief) {
+          const out = await this.call(
+            name,
+            "light",
+            TriageCall,
+            P.TRIAGE,
+            `${header}\n\n${unitsText(batch)}`,
+            (v) => this.checker.quotes(v.brief.quotes, "brief.quotes"),
+          );
+          this.brief = out.brief;
+          units = out.units;
+        } else {
+          units = (
+            await this.call(
+              name,
+              "light",
+              ClassifyCall,
+              classifyPrompt,
+              `${header}\n\n${unitsText(batch)}`,
+              () => [],
+            )
+          ).units;
+        }
+      } catch (e) {
+        if (!isEngineError(e, "MODEL_OUTPUT_INVALID")) throw e;
+        if (batch.length > 1 && depth < 6) {
+          // split the batch and try the halves on their own
+          const half = Math.ceil(batch.length / 2);
+          const [a, b] = await Promise.all([
+            classify(batch.slice(0, half), withBrief, depth + 1),
+            classify(batch.slice(half), false, depth + 1),
+          ]);
+          return [...a, ...b];
+        }
+        unclassified.push(...batch);
+        return [];
+      }
+      const { units: ok, missing } = normalize(batch, units);
+      if (missing.length && depth < 3)
+        return [...ok, ...(await classify(missing, false, depth + 1))];
+      unclassified.push(...missing);
+      return ok;
     };
 
     const [first, ...rest] = batches;
-    const firstOut = await this.call(
-      "triage",
-      "light",
-      TriageCall,
-      P.TRIAGE,
-      `${header}\n\n${unitsText(first!)}`,
-      (v) => [
-        ...classifyCheck(first!)(v.units),
-        ...this.checker.quotes(v.brief.quotes, "brief.quotes"),
-      ],
-    );
-    this.brief = firstOut.brief;
-    const all = [...firstOut.units];
-    const restOut = await Promise.all(
-      rest.map((batch) =>
-        this.call(
-          "triage",
-          "light",
-          ClassifyCall,
-          P.TRIAGE.replace(/1\. "brief"[\s\S]*?2\. /, ""),
-          `${header}\n\n${unitsText(batch)}`,
-          (v) => classifyCheck(batch)(v.units),
-        ),
-      ),
-    );
-    for (const r of restOut) all.push(...r.units);
+    const results = await Promise.all([
+      classify(first!, true, 0),
+      ...rest.map((b) => classify(b, false, 0)),
+    ]);
+    this.brief ??= {
+      statedProblem: "",
+      statedIntent: "",
+      quotes: [],
+      vocabulary: [],
+      repoGist: "",
+    };
+    const all = results.flat();
     for (const u of all) {
       this.classification[u.unitId] = {
         tier: u.tier,
@@ -334,6 +374,25 @@ class StoryRun {
       };
       if (u.tier === "other") this.otherReasons.set(u.unitId, u.rationale || u.summary);
     }
+    // never hidden: what could not be classified is listed, with the reason
+    for (const id of unclassified) {
+      if (this.classification[id]) continue;
+      this.classification[id] = {
+        tier: "other",
+        category: "other",
+        summary: "Not classified",
+        confidence: 0,
+      };
+      this.otherReasons.set(
+        id,
+        "Could not be classified automatically (the model's answer was unusable); check it in the diff.",
+      );
+    }
+    if (unclassified.length)
+      this.warn(
+        "TRIAGE_INCOMPLETE",
+        `${plural(unclassified.length, "change")} could not be classified and ${unclassified.length === 1 ? "is" : "are"} listed under Other changes.`,
+      );
     const counts = countTiers(this.classification);
     this.event({
       type: "stage",
@@ -1123,6 +1182,13 @@ class StoryRun {
     this.warnings.push({ code, message });
     this.event({ type: "warning", code, message });
   }
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  if (items.length <= size) return [items];
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
 }
 
 /** Countable items a finished call completed (for stage progress). */

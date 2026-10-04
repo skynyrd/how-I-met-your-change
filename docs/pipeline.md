@@ -36,8 +36,13 @@ against the text.
 2. **Sort (triage)** — every remaining unit gets a tier (meaningful,
    supporting, other), a category and a one-line summary. The first batch also
    writes a **brief**: what the humans said the problem and intent were, with
-   verbatim quotes, and the project's vocabulary. Large changes are split into
-   batches.
+   verbatim quotes, and the project's vocabulary. Changes are sorted in
+   batches of at most 40 units, two at a time. The category decides the tier,
+   so a mismatched tier is corrected rather than rejected; units an answer
+   missed get a short follow-up call of their own; a batch whose answer is
+   unusable is split in half and retried. Anything still unsorted is listed
+   under *Other changes* with that reason and a warning — the story never
+   fails because of one bad batch.
 3. **Investigate** — skipped for small changes (under 10 relevant lines) or
    with `--no-investigation`. Otherwise the model can call read-only
    **RepoTools** — read a file before or after the change, list a directory,

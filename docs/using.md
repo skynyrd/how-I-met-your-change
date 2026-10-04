@@ -10,7 +10,7 @@
 
 ```sh
 pnpm install
-pnpm build:web     # builds the reader that himyc serves
+pnpm build:web     # builds the reader (himyc also rebuilds it when it's out of date)
 pnpm himyc doctor  # checks node, git, Claude Code and GitHub access
 ```
 

@@ -20,6 +20,8 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: false,
+    // ELK (diagram layout) is one large, lazily loaded chunk by design
+    chunkSizeWarningLimit: 2000,
     // fonts stay files: the engine's CSP allows `font-src 'self'` only
     assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
   },
