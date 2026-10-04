@@ -151,6 +151,7 @@ describe("the library API (Epic 16)", () => {
       ["00000000000000a1", "complete", undefined],
     ]);
     expect(list[0]!.title).toBe("A story about bovi could not be told");
+    expect(list[0]!.waitingForSize).toBeUndefined();
   });
 
   it("titles a change stopped for its size as a decision, not a fault", async () => {
@@ -167,7 +168,7 @@ describe("the library API (Epic 16)", () => {
         },
       ]).request(req("/api/stories"))
     ).json()) as LibraryItem[];
-    expect(list[0]).toMatchObject({ status: "failed", jobId: "job-1" });
+    expect(list[0]).toMatchObject({ status: "failed", jobId: "job-1", waitingForSize: true });
     expect(list[0]!.title).toBe("A big change in bovi waits for your OK");
   });
 

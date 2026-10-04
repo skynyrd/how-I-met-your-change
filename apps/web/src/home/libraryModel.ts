@@ -5,25 +5,49 @@ import type { LibraryItem } from "@himyc/schema";
 export const plainTitle = (title: string) => title.replace(/`/g, "");
 
 export interface RepoCount {
+  /** What `?repo=` holds: the name, or the full path or URL when two repositories share it. */
+  key: string;
+  /** The label: the name, told apart by its parent folder when two repositories share it. */
   name: string;
+  /** The folder's path, or host/owner/repo. */
   full: string;
   count: number;
 }
 
-/** The repositories in a list of stories, the most told first. */
+/**
+ * The repositories in a list of stories, the most told first. One per
+ * repository (its full path or URL), so two folders of the same name stay
+ * apart: "features-repos2/catalog-api" next to "features-repos/catalog-api".
+ */
 export function reposOf(items: LibraryItem[]): RepoCount[] {
   const by = new Map<string, RepoCount>();
   for (const i of items) {
     if (!i.repo) continue;
-    const r = by.get(i.repo.name) ?? { name: i.repo.name, full: i.repo.full, count: 0 };
+    const r = by.get(i.repo.full) ?? {
+      key: i.repo.name,
+      name: i.repo.name,
+      full: i.repo.full,
+      count: 0,
+    };
     r.count++;
-    by.set(r.name, r);
+    by.set(i.repo.full, r);
   }
-  return [...by.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const list = [...by.values()];
+  const named = new Map<string, number>();
+  for (const r of list) named.set(r.name, (named.get(r.name) ?? 0) + 1);
+  const shared = list.filter((r) => named.get(r.name)! > 1);
+  for (const r of shared) {
+    r.key = r.full;
+    const parent = r.full.split(/[\\/]/).filter(Boolean).at(-2);
+    r.name = parent ? `${parent}/${r.name}` : r.full;
+  }
+  // the same parent folder's name too: the whole path
+  for (const r of shared) if (shared.some((o) => o !== r && o.name === r.name)) r.name = r.full;
+  return list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 export interface LibraryFilter {
-  /** A repository name, or "" for all. */
+  /** A repository's key (RepoCount.key), or "" for all. */
   repo: string;
   /** Words that must all appear in the headline (or the source). */
   q: string;
@@ -31,8 +55,9 @@ export interface LibraryFilter {
 
 export function filterStories<T extends LibraryItem>(items: T[], f: LibraryFilter): T[] {
   const words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const keyOf = new Map(reposOf(items).map((r) => [r.full, r.key]));
   return items.filter((i) => {
-    if (f.repo && i.repo?.name !== f.repo) return false;
+    if (f.repo && (!i.repo || keyOf.get(i.repo.full) !== f.repo)) return false;
     if (!words.length) return true;
     const text = `${plainTitle(i.title)} ${i.sourceLabel ?? ""} ${i.source}`.toLowerCase();
     return words.every((w) => text.includes(w));

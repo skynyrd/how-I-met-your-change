@@ -236,7 +236,7 @@ function bigRepo(): string {
   return dir;
 }
 
-test("a failed run is a card with its repository, change and models, and can be dismissed", async ({
+test("a run stopped for its size is a card with its repository, change and models that waits for your OK, and can be dismissed", async ({
   page,
   request,
 }) => {
@@ -258,7 +258,10 @@ test("a failed run is a card with its repository, change and models, and can be 
     .getByRole("region", { name: /Your stories/ })
     .getByRole("listitem")
     .filter({ hasText: basename(repo) });
-  await expect(card).toContainText("Failed");
+  // stopped before any model read it: a decision to make, not a failure
+  await expect(card).toContainText("Waiting for your OK");
+  await expect(card).not.toContainText("Failed");
+  await expect(card).toContainText("Open it to tell it anyway or pick a smaller range.");
   await expect(card.getByTitle(repo, { exact: true })).toHaveText(new RegExp(basename(repo)));
   await expect(card).toContainText(/commit [0-9a-f]{7}/);
   await expect(card).toContainText("Opus 5.5");

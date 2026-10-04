@@ -51,11 +51,14 @@ export function StoryCard({
   href,
   now,
   onDelete,
+  repoLabel,
 }: {
   item: StoryListItem;
   href: string;
   now: Date;
   onDelete?: (item: StoryListItem) => Promise<void>;
+  /** The repository's name as the library tells it apart ("work/catalog-api"). */
+  repoLabel?: string | undefined;
 }) {
   const id = useId();
   const [confirming, setConfirming] = useState(false);
@@ -71,6 +74,9 @@ export function StoryCard({
 
   // a run of this session (being told, or failed before a story was saved)
   const live = !!item.jobId;
+  // stopped for its size before any model read it: a decision to make, not a fault
+  const waiting = item.status === "failed" && !!item.waitingForSize;
+  const status = waiting ? "waiting" : item.status;
   const changed = item.changedAt && !live ? dateText(item.changedAt, now) : "";
   const told = dateText(item.generatedAt, now, true);
   const dates = [
@@ -91,13 +97,13 @@ export function StoryCard({
   };
 
   return (
-    <li className={styles.card} data-status={item.status} data-kind={item.kind}>
+    <li className={styles.card} data-status={status} data-kind={item.kind}>
       <div className={styles.top}>
         <span className={styles.badges}>
           {item.repo ? (
             <span className={styles.repo} title={item.repo.full}>
               <span className="visually-hidden">Repository </span>
-              {item.repo.name}
+              {repoLabel ?? item.repo.name}
             </span>
           ) : null}
           {item.sourceLabel ? (
@@ -106,9 +112,15 @@ export function StoryCard({
             </span>
           ) : null}
         </span>
-        <span className={styles.status} data-status={item.status} title={STATUS_TITLE[item.status]}>
-          {item.status === "failed" ? <span aria-hidden>✕ </span> : null}
-          {item.needsConsent ? "Waiting for your OK" : STATUS_TEXT[item.status]}
+        <span
+          className={styles.status}
+          data-status={status}
+          title={
+            waiting ? "Stopped for its size before any model read it" : STATUS_TITLE[item.status]
+          }
+        >
+          {item.status === "failed" && !waiting ? <span aria-hidden>✕ </span> : null}
+          {item.needsConsent || waiting ? "Waiting for your OK" : STATUS_TEXT[item.status]}
         </span>
       </div>
 
@@ -126,9 +138,11 @@ export function StoryCard({
           <p>
             {item.needsConsent
               ? "Open it to review what would be sent."
-              : item.status === "failed"
-                ? "Open it to see why, and what you can do."
-                : "Open it to follow along."}
+              : waiting
+                ? "Open it to tell it anyway or pick a smaller range."
+                : item.status === "failed"
+                  ? "Open it to see why, and what you can do."
+                  : "Open it to follow along."}
           </p>
         ) : (
           <Parts parts={countParts(item)} />

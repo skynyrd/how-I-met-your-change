@@ -99,6 +99,7 @@ export function library(engine: Engine, jobs: JobRunner): LibraryItem[] {
       status,
       jobId: info.id,
       ...waiting,
+      ...(status === "failed" && tooLarge ? { waitingForSize: true } : {}),
       ...(repo ? { repo } : {}),
       ...(source ? { sourceKind: source.kind, sourceLabel: source.label } : {}),
       models: runModels(engine, info),

@@ -25,7 +25,7 @@ import { Engine, type RunningServer, doctor as runDoctor, startServer } from "@h
 import { INPUT_EXAMPLES, parseInput } from "@himyc/sources";
 import { Store } from "@himyc/store";
 import { EXPORT_HELP, exportCommand } from "./export";
-import { renderPreview, renderSummary, StageNarrator } from "./output";
+import { renderList, renderPreview, renderSummary, StageNarrator } from "./output";
 
 const HELP = `How I Met Your Change — understand a commit or pull request as a story.
 
@@ -98,8 +98,7 @@ async function main(argv: string[]): Promise<number> {
   if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536))
     throw new EngineError("INPUT_INVALID", `Not a port number: ${values.port}`);
   if (positionals[0] === "ls") {
-    for (const s of store.listStories())
-      console.log(`${s.id}  ${s.generatedAt.slice(0, 16)}  ${s.status.padEnd(8)}  ${s.title}`);
+    process.stdout.write(renderList(store.listStories()));
     return 0;
   }
   if (positionals[0] === "export")
@@ -146,7 +145,11 @@ async function main(argv: string[]): Promise<number> {
 
   const investigation = !values["no-investigation"];
   if (!engine.hasConsent(prepared)) {
-    process.stderr.write(renderPreview(engine.preview(prepared, status, investigation)));
+    process.stderr.write(
+      renderPreview(engine.preview(prepared, status, investigation, models.data), {
+        allowLarge: !!values["allow-large"],
+      }),
+    );
     if (!values.yes && !(await ask("Continue? [y/N] "))) {
       narrator.line("Cancelled. Nothing was sent.");
       return 1;

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FixtureRepo, SMART_FAKE_CLAUDE } from "@himyc/fixtures";
 import { ChangeStory } from "@himyc/schema";
@@ -59,6 +59,12 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     const r = himyc([repo.dir], { HIMYC_CLAUDE_BIN: FAKE, HIMYC_DATA_DIR: data });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("This story will send code to Anthropic");
+    // the change, the models that will read it (with versions) and its size, as in the browser
+    expect(r.stderr).toMatch(/ {2}Change {9}\S+@[0-9a-f]{7} · Make a configurable/);
+    expect(r.stderr).toContain(
+      "  Sent to        Opus 5.5 for the analysis and writing; Haiku 4.5 for sorting the changes",
+    );
+    expect(r.stderr).toMatch(/ {2}Size {11}\d+ changed lines? to read/);
     expect(r.stderr).toContain("Never sent     1 generated/lock/vendored/binary file");
     expect(r.stderr).toContain("Re-run with --yes");
   });
@@ -105,6 +111,10 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(r.stdout).toContain("Written by Opus 5.5 · sorted by Haiku 4.5"); // kept from the cache
     const ls = himyc(["ls"], { HIMYC_DATA_DIR: data });
     expect(ls.stdout).toContain("complete");
+    // a line tells stories apart: the repository, the change and the models
+    expect(ls.stdout).toContain(basename(repo.dir));
+    expect(ls.stdout).toMatch(/commit [0-9a-f]{7}/);
+    expect(ls.stdout).toContain("Opus 5.5 · Haiku 4.5");
   });
 
   it("explains a missing Claude Code", () => {

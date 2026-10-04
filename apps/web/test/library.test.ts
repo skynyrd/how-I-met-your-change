@@ -41,6 +41,33 @@ describe("library cards and filters", () => {
     ]);
   });
 
+  it("keeps two repositories of the same name apart, by their parent folder", () => {
+    const twins = [
+      item("1", "catalog-api", "a", {
+        repo: { name: "catalog-api", full: "/tmp/work/catalog-api", kind: "local" },
+      }),
+      item("2", "catalog-api", "b", {
+        repo: { name: "catalog-api", full: "/tmp/play/catalog-api", kind: "local" },
+      }),
+      item("3", "catalog-api", "c", {
+        repo: { name: "catalog-api", full: "/tmp/play/catalog-api", kind: "local" },
+      }),
+      item("4", "bovi", "d"),
+    ];
+    const repos = reposOf(twins);
+    expect(repos.map((r) => [r.name, r.key, r.count])).toEqual([
+      ["play/catalog-api", "/tmp/play/catalog-api", 2],
+      ["bovi", "bovi", 1],
+      ["work/catalog-api", "/tmp/work/catalog-api", 1],
+    ]);
+    expect(filterStories(twins, { repo: "/tmp/work/catalog-api", q: "" }).map((i) => i.id)).toEqual(
+      ["1"],
+    );
+    expect(filterStories(twins, { repo: "bovi", q: "" }).map((i) => i.id)).toEqual(["4"]);
+    // the name alone matches neither of the two
+    expect(filterStories(twins, { repo: "catalog-api", q: "" })).toEqual([]);
+  });
+
   it("filters by repository and by words in the headline or the change", () => {
     expect(filterStories(items, { repo: "bovi", q: "" }).map((i) => i.id)).toEqual(["1", "2"]);
     expect(filterStories(items, { repo: "", q: "KITCHEN lunch" }).map((i) => i.id)).toEqual(["1"]);

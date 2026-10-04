@@ -27,6 +27,8 @@ type Loaded = { items: StoryListItem[]; error: LoadError | null };
 
 /** While a story is being told, the library looks again this often. */
 const POLL_MS = 4000;
+/** Without a story being told, the library looks for new ones this often. */
+const IDLE_POLL_MS = 20_000;
 
 const SCROLL_KEY = "himyc-scroll:";
 
@@ -109,30 +111,46 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
     document.title = "How I Met Your Change";
   }, []);
 
-  // stories being told turn into finished ones without a reload
+  // stories being told turn into finished ones without a reload, and a story
+  // started elsewhere (another tab, the terminal) appears when the page is
+  // looked at again, or within a slow poll
   const telling = !!loaded?.items.some((i) => i.jobId && i.status === "running");
   const edits = useRef(0); // a deletion makes a listing that was already on its way stale
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+  const relist = useCallback(() => {
+    if (!api.connected || document.hidden) return;
+    const asked = edits.current;
+    api.list().then(
+      (items) => {
+        if (alive.current && asked === edits.current)
+          setLoaded(
+            (l) => l && { ...l, items: [...items, ...l.items.filter((i) => i.kind !== "story")] },
+          );
+      },
+      () => {}, // keep what is shown; the next look may work
+    );
+  }, [api]);
+  const ready = loaded !== null;
   useEffect(() => {
-    if (!telling) return;
-    let alive = true;
-    const timer = setInterval(() => {
-      if (document.hidden) return;
-      const asked = edits.current;
-      api.list().then(
-        (items) => {
-          if (alive && asked === edits.current)
-            setLoaded(
-              (l) => l && { ...l, items: [...items, ...l.items.filter((i) => i.kind !== "story")] },
-            );
-        },
-        () => {}, // keep what is shown; the next look may work
-      );
-    }, POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
+    if (!ready) return;
+    const timer = setInterval(relist, telling ? POLL_MS : IDLE_POLL_MS);
+    const onVisible = () => {
+      if (!document.hidden) relist();
     };
-  }, [telling, api]);
+    addEventListener("focus", relist);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      removeEventListener("focus", relist);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [telling, relist, ready]);
 
   const onDelete = useCallback(
     async (item: StoryListItem) => {

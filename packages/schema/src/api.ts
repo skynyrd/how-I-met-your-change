@@ -195,6 +195,11 @@ export const LibraryItem = z.object({
   jobId: z.string().optional(),
   /** The run waits for the user's go-ahead (the egress preview). */
   needsConsent: z.boolean().optional(),
+  /**
+   * The run stopped for its size before any model read it (status "failed"):
+   * it waits for the user to tell it anyway or pick a smaller range.
+   */
+  waitingForSize: z.boolean().optional(),
 });
 export type LibraryItem = z.infer<typeof LibraryItem>;
 

@@ -4,6 +4,7 @@ import {
   type ChangeStory,
   describeSource,
   type EgressPreview,
+  type LibraryItem,
   modelLabel,
   richTextToPlain,
   type StageRecord,
@@ -236,14 +237,37 @@ export function writtenBy(stages: StageRecord[]): string {
 }
 
 /** The egress preview shown before consent (Epic 13 D13.1). */
-export function renderPreview(p: EgressPreview): string {
+export function renderPreview(p: EgressPreview, opts: { allowLarge?: boolean } = {}): string {
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const models = (p.models ?? []).map(
+    (m) =>
+      `${m.label}${m.effort ? ` at ${m.effort} effort` : ""} for ${
+        m.role === "sorting" ? "sorting the changes" : "the analysis and writing"
+      }`,
+  );
+  const big = p.changedLines !== undefined && !!p.lineLimit && p.changedLines > p.lineLimit;
   return [
     "",
     `This story will send code to ${p.recipient} through your Claude Code.`,
+    ...(p.change
+      ? [`  Change         ${p.change.label}${p.change.subject ? ` · ${p.change.subject}` : ""}`]
+      : []),
+    ...(models.length ? [`  Sent to        ${models.join("; ")}`] : []),
     `  Repository     ${p.repo}`,
     `  Code included  ${plural(p.files, "file")} · ~${p.diffKb} KB of diff, plus surrounding code`,
-    `  Also included  ${p.alsoIncluded.join(", ")}`,
+    ...(p.changedLines !== undefined
+      ? [
+          `  Size           ${plural(p.changedLines, "changed line")} to read, mechanical changes set aside`,
+        ]
+      : []),
+    ...(big
+      ? [
+          opts.allowLarge
+            ? `                 More than the ${p.lineLimit!.toLocaleString("en")} stories work best with; told anyway (--allow-large).`
+            : `                 More than the ${p.lineLimit!.toLocaleString("en")} stories work best with: the run stops before any model reads it. Add --allow-large to tell it anyway.`,
+        ]
+      : []),
+    `  Also included  ${p.alsoIncluded.join(", ") || "nothing else"}`,
     p.investigation.enabled
       ? `  Investigation  the model may read up to ${p.investigation.maxCalls} more files (read-only); they're listed afterwards`
       : "  Investigation  off (diff only)",
@@ -254,4 +278,46 @@ export function renderPreview(p: EgressPreview): string {
     `  Data policy    ${p.policy}`,
     "",
   ].join("\n");
+}
+
+/**
+ * `himyc ls`: one story per line, newest first, with what tells stories
+ * apart: the repository, the change and the models (with versions).
+ *
+ *   4569aae214f14d3f  2026-10-04 16:07  catalog-api  commit 846ef92  Opus 5.5 · Haiku 4.5  complete  The …
+ */
+export function renderList(items: LibraryItem[]): string {
+  if (!items.length)
+    return "No stories yet. Tell one with: himyc <pull request, commit or range>\n";
+  // two repositories of the same name are told apart by their parent folder
+  const fulls = new Map<string, Set<string>>();
+  for (const s of items)
+    if (s.repo) fulls.set(s.repo.name, (fulls.get(s.repo.name) ?? new Set()).add(s.repo.full));
+  const repoName = (r: LibraryItem["repo"]) => {
+    if (!r) return "";
+    const parent = r.full.split(/[\\/]/).filter(Boolean).at(-2);
+    const name = fulls.get(r.name)!.size > 1 && parent ? `${parent}/${r.name}` : r.name;
+    return name.length > 32 ? `${name.slice(0, 31)}…` : name;
+  };
+  const rows = items.map((s) => [
+    s.id,
+    s.generatedAt.slice(0, 16).replace("T", " "),
+    repoName(s.repo),
+    s.sourceLabel ?? "",
+    [...new Set((s.models ?? []).map((m) => m.label))].join(" · "),
+    s.status,
+    s.title.replace(/`/g, ""),
+  ]);
+  const widths = rows[0]!.map((_, c) =>
+    c === rows[0]!.length - 1 ? 0 : Math.max(...rows.map((r) => r[c]!.length)),
+  );
+  return `${rows
+    .map((r) =>
+      r
+        .map((cell, c) => (widths[c] ? cell.padEnd(widths[c]!) : cell))
+        .filter((cell, c) => widths[c] !== 0 || cell)
+        .join("  ")
+        .trimEnd(),
+    )
+    .join("\n")}\n`;
 }

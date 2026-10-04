@@ -73,10 +73,12 @@
   min-inline-size: 0;
 }
 
+/* a long repository name ends in "…"; its story count stays */
 .chip {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   padding: 0.22rem 0.6rem;
   border: 1px solid var(--rule);
@@ -99,7 +101,14 @@
   color: var(--ink);
 }
 
+.chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .chip-count {
+  flex: none;
   margin-left: 0.3em;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
@@ -315,6 +324,12 @@
 .status[data-status="failed"] {
   border-color: var(--diff-del-ink);
   color: var(--diff-del-ink);
+}
+
+/* stopped for its size: waits for the reader's decision, quietly */
+.status[data-status="waiting"] {
+  border-color: var(--ink-3);
+  color: var(--ink);
 }
 
 .status[data-status="running"] {

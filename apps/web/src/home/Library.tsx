@@ -28,7 +28,9 @@ export function Library({
   // filters (kept in the address, so going back keeps them) apply while they are shown
   const filterable = items.length >= FILTER_FROM;
   const wanted = filterable ? params.get("repo") : null;
-  const repo = repos.some((r) => r.name === wanted) ? wanted! : "";
+  const repo = repos.some((r) => r.key === wanted) ? wanted! : "";
+  // two repositories of the same name are told apart on their cards too
+  const labelOf = useMemo(() => new Map(repos.map((r) => [r.full, r.name])), [repos]);
   const q = filterable ? (params.get("q") ?? "") : "";
   const shown = useMemo(() => filterStories(items, { repo, q }), [items, repo, q]);
   const [said, setSaid] = useState("");
@@ -78,14 +80,15 @@ export function Library({
               </button>
               {repos.map((r) => (
                 <button
-                  key={r.name}
+                  key={r.key}
                   type="button"
                   className={styles.chip}
-                  aria-pressed={repo === r.name}
+                  aria-pressed={repo === r.key}
                   title={r.full}
-                  onClick={() => set("repo", repo === r.name ? "" : r.name)}
+                  onClick={() => set("repo", repo === r.key ? "" : r.key)}
                 >
-                  {r.name} <span className={styles.chipCount}>{r.count}</span>
+                  <span className={styles.chipName}>{r.name}</span>{" "}
+                  <span className={styles.chipCount}>{r.count}</span>
                 </button>
               ))}
             </fieldset>
@@ -95,7 +98,7 @@ export function Library({
               <select value={repo} onChange={(e) => set("repo", e.target.value)}>
                 <option value="">All repositories ({items.length})</option>
                 {repos.map((r) => (
-                  <option key={r.name} value={r.name}>
+                  <option key={r.key} value={r.key}>
                     {r.name} ({r.count})
                   </option>
                 ))}
@@ -133,6 +136,7 @@ export function Library({
               item={i}
               href={hrefOf(i)}
               now={now}
+              repoLabel={i.repo ? labelOf.get(i.repo.full) : undefined}
               {...(remove ? { onDelete: remove } : {})}
             />
           ))}
