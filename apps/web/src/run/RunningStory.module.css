@@ -181,7 +181,7 @@
 
 /* not countable: a slow sliding segment, never a fake percentage */
 .bar[data-indeterminate] span {
-  width: 30% !important;
+  width: 30%;
   animation: slide 1.6s var(--ease-in-out) infinite;
 }
 
@@ -197,7 +197,7 @@
 @media (prefers-reduced-motion: reduce) {
   .bar[data-indeterminate] span {
     animation: none;
-    width: 100% !important;
+    width: 100%;
     opacity: 0.35;
   }
 }
@@ -411,8 +411,22 @@
 }
 
 .error .problem,
-.calm .problem {
+.calm .problem,
+.consent .problem {
   color: var(--diff-del-ink);
+}
+
+.consent .problem {
+  margin-top: var(--s-3);
+}
+
+/* the consent's size row, above the limit: what will happen before any model reads it */
+.size-note {
+  display: block;
+  margin-top: var(--s-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
 }
 
 .hint {

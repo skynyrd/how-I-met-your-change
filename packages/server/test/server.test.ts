@@ -199,6 +199,8 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
           { label: "Haiku 4.5", role: "sorting" },
         ]);
         expect(e.preview.changedLines).toBeGreaterThan(0);
+        // the size above which a run stops and asks, for the preview to warn before Send
+        expect(e.preview.lineLimit).toBe(8000);
         const r = await call(`/api/jobs/${jobId}/consent`, {
           method: "POST",
           body: JSON.stringify({ accept: true }),

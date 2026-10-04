@@ -69,6 +69,20 @@ export interface ClaudeStatus {
   detail: string;
 }
 
+/** What the home page says about a link from an earlier launch (each launch has its own token). */
+export const STALE_LINK =
+  "This page’s link is from an earlier launch of himyc. Run pnpm himyc open for a fresh one.";
+
+/**
+ * An error in the reader's words: a stale link (401) says how to get a fresh
+ * one instead of "Missing or wrong access token"; anything else keeps its message.
+ */
+export function errorText(e: unknown): string {
+  if (e instanceof ApiRequestError && e.status === 401 && e.error.code !== "NO_TOKEN")
+    return STALE_LINK;
+  return e instanceof Error ? e.message : String(e);
+}
+
 export class ApiRequestError extends Error {
   constructor(
     readonly status: number,

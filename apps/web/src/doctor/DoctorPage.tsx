@@ -29,6 +29,10 @@ function stageName(stage: string): string {
   return head === "present" && rest ? `${name} ${rest}` : name;
 }
 
+/** A call ended because its run was stopped ("Stop", "Cancel"): nothing went wrong. */
+const stoppedByYou = (c: DoctorReport["recentCalls"][number]) =>
+  c.outcome === "error" && /^(error: )?cancell?ed\b/i.test(c.detail ?? "");
+
 /** `himyc doctor` in the browser: local checks only, none uses model quota. */
 export function DoctorPage({ api }: { api: ApiDataSource }) {
   const [report, setReport] = useState<DoctorReport | null>(null);
@@ -131,7 +135,7 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
                     </thead>
                     <tbody>
                       {calls.map((c) => (
-                        <tr key={c.file} data-outcome={c.outcome}>
+                        <tr key={c.file} data-outcome={stoppedByYou(c) ? "stopped" : c.outcome}>
                           <td>{stageName(c.stage)}</td>
                           {/* "Sonnet 5.5" never splits across lines in a narrow table */}
                           <td>{callModel(c).replace(/^(\S+) (\d)/, "$1 $2")}</td>
@@ -140,8 +144,14 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
                           </td>
                           <td>{secs(c.durationMs)}</td>
                           <td>
-                            {c.outcome === "unfinished" ? "running or stopped" : c.outcome}
-                            {c.detail ? <span className={styles.fix}>{c.detail}</span> : null}
+                            {stoppedByYou(c) ? (
+                              "stopped"
+                            ) : (
+                              <>
+                                {c.outcome === "unfinished" ? "running or stopped" : c.outcome}
+                                {c.detail ? <span className={styles.fix}>{c.detail}</span> : null}
+                              </>
+                            )}
                           </td>
                         </tr>
                       ))}

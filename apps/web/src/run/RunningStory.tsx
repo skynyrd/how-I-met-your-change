@@ -1,7 +1,7 @@
 import { type ApiError, type EgressPreview, type JobEvent, modelLabel } from "@himyc/schema";
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { type ApiDataSource, ApiRequestError, type JobDetail } from "../data/source";
+import { type ApiDataSource, ApiRequestError, errorText, type JobDetail } from "../data/source";
 import styles from "./RunningStory.module.css";
 
 /** Stages as sentences (Epic 15 "waiting is part of the story"); same copy as the CLI. */
@@ -265,12 +265,25 @@ export function RunningStory({
     if (s.doneStoryId) onDone(s.doneStoryId);
   }, [s.doneStoryId, onDone]);
 
+  // the run has ended (a declined consent keeps its buttons off until here): its own buttons work
+  useEffect(() => {
+    if (s.error) setBusy(false);
+  }, [s.error]);
+
   const answer = async (accept: boolean) => {
     setBusy(true);
+    setRetryError(null);
     try {
       await api.consent(jobId, accept);
+    } catch (e) {
+      if (!lose(e)) setRetryError(errorText(e));
+      setBusy(false);
+      return;
+    }
+    // Cancel: the preview stays (its buttons off) until the calm "Not sent" replaces
+    // it, so no progress bar shows in between
+    if (accept) {
       dispatch({ type: "consent-answered" });
-    } finally {
       setBusy(false);
     }
   };
@@ -290,7 +303,7 @@ export function RunningStory({
         state: { input: job?.change?.label ?? job?.input ?? input },
       });
     } catch (e) {
-      setRetryError((e as Error).message);
+      setRetryError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -362,7 +375,7 @@ export function RunningStory({
       ) : null}
 
       {s.consent ? (
-        <Consent preview={s.consent} busy={busy} onAnswer={answer} />
+        <Consent preview={s.consent} busy={busy} error={retryError} onAnswer={answer} />
       ) : ending ? null : (
         <div className={styles.overall}>
           <div className={styles.overallRow}>
@@ -436,7 +449,14 @@ export function RunningStory({
                       data-indeterminate={st.fraction === undefined || undefined}
                       aria-hidden
                     >
-                      <span style={{ width: `${Math.round((st.fraction ?? 0) * 100)}%` }} />
+                      {/* not countable: the CSS slides a segment instead of a width */}
+                      <span
+                        style={
+                          st.fraction === undefined
+                            ? undefined
+                            : { width: `${Math.round(st.fraction * 100)}%` }
+                        }
+                      />
                     </div>
                   ) : null}
                   {st.state === "current" && st.summary ? (
@@ -636,10 +656,12 @@ function EndingNote({
 function Consent({
   preview,
   busy,
+  error,
   onAnswer,
 }: {
   preview: EgressPreview;
   busy: boolean;
+  error: string | null;
   onAnswer: (accept: boolean) => void;
 }) {
   return (
@@ -691,6 +713,13 @@ function Consent({
             <dt>Size</dt>
             <dd>
               {plural(preview.changedLines, "changed line")} to read, mechanical changes set aside
+              {preview.lineLimit && preview.changedLines > preview.lineLimit ? (
+                <span className={styles.sizeNote}>
+                  More than the {preview.lineLimit.toLocaleString("en")} stories work best with:
+                  before any model reads it, you&rsquo;ll be asked whether to tell it anyway or pick
+                  a smaller range.
+                </span>
+              ) : null}
             </dd>
           </>
         ) : null}
@@ -731,6 +760,11 @@ function Consent({
           Cancel
         </button>
       </p>
+      {error ? (
+        <p className={styles.problem} role="alert">
+          {error}
+        </p>
+      ) : null}
       <p className={styles.small}>Once you send, you won’t be asked again for this repository.</p>
     </section>
   );

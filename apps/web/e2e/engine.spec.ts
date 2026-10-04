@@ -119,13 +119,19 @@ test("declining consent sends nothing, calmly", async ({ page }) => {
   await page.getByLabel(/A pull request or commit URL/).fill(repo);
   await page.getByRole("button", { name: /Tell the story/ }).click();
   await page.getByRole("button", { name: "Cancel" }).click();
+  // no progress bar flashes between the preview and the calm ending
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Not sent — nothing left this computer" }),
   ).toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
   // nothing went wrong: no alert, and ways on
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
   await expect(page.getByRole("link", { name: "← Your stories" })).toBeVisible();
+  // nothing was agreed to: trying again asks again
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("region", { name: "Before anything is sent" })).toBeVisible();
 });
 
 /** The repository `himyc open` started in (the e2e engine runs in apps/web). */
@@ -149,6 +155,11 @@ test("a bad input is explained on the home page, before any run starts", async (
   await expect(page.getByRole("alert")).toHaveText("No folder at /tmp/nope");
   await expect(page).toHaveURL(/\/$/); // still home
   await expect(input).toHaveValue("/tmp/nope"); // what was typed is kept
+  await input.press("End");
+  await input.press("Backspace"); // editing it puts the old message away
+  await expect(input).toHaveValue("/tmp/nop");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(input).not.toHaveAttribute("aria-invalid", "true");
 
   await input.fill("hello world");
   await page.getByRole("button", { name: /Tell the story/ }).click();

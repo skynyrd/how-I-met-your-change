@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
@@ -9,8 +9,15 @@ import { ENGINE_TOKEN } from "./engine-env";
 // Other engine tests share the data directory: everything here uses its own
 // repositories (unique folder names).
 
+/** The repositories this worker made, removed once its tests are done. */
+const made: string[] = [];
+test.afterAll(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
 function repoAt(prefix: string) {
   const dir = mkdtempSync(join(tmpdir(), prefix));
+  made.push(dir);
   const git = (...args: string[]) =>
     execFileSync("git", ["-c", "user.name=E2E", "-c", "user.email=e2e@example.com", ...args], {
       cwd: dir,
@@ -100,6 +107,8 @@ test("a big change: the stop names its size, and 'Tell it anyway' tells it", asy
   await page.getByRole("button", { name: "Tell the story →" }).first().click();
   const consent = page.getByRole("region", { name: "Before anything is sent" });
   await expect(consent).toContainText("8,400 changed lines to read");
+  // the size is above the limit: the preview says what comes before any model reads it
+  await expect(consent).toContainText("More than the 8,000 stories work best with");
   await consent.getByRole("button", { name: "Send and tell the story" }).click();
 
   const stop = page.getByRole("region", { name: "This change is big" });
@@ -192,6 +201,18 @@ test("browse: one pick per tab, a live range, and a slim bar that tells the pick
   await expect(bar).toBeVisible();
   await expect(bar).toContainText(`${name}@${shas[19]!.slice(0, 7)}`);
   await expect(bar).toContainText("Opus 5.5 · Haiku 4.5");
+  // the models are never cut short: the pick gives way first, on a phone too
+  const clipped = () =>
+    bar
+      .getByText("Opus 5.5 · Haiku 4.5")
+      .evaluate(
+        (el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().width < 8,
+      );
+  expect(await clipped()).toBe(false);
+  await page.setViewportSize({ width: 412, height: 800 });
+  await expect(bar).toBeVisible();
+  expect(await clipped()).toBe(false);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.mouse.wheel(0, 200); // the page is scrolled when the run starts
   await bar.getByRole("button", { name: "Tell the story →" }).click();
   await expect(page).toHaveURL(/\/run\//);

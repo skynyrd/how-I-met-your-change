@@ -1,7 +1,7 @@
 import type { CommitSummary, DirListing, ModelOption, RepoSummary, SourceRef } from "@himyc/schema";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import type { ApiDataSource, StoryListItem } from "../data/source";
+import { type ApiDataSource, errorText, type StoryListItem } from "../data/source";
 import { TopBar } from "../shell/TopBar";
 import { defaultRange, modelsLine, rel, toldCommits } from "./browse";
 import { ModelPicker } from "./ModelPicker";
@@ -64,7 +64,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
           setBranchRef(r.branch ?? "HEAD");
           setRange(defaultRange(r));
         })
-        .catch((e: Error) => setError(e.message));
+        .catch((e: unknown) => setError(errorText(e)));
     },
     [api],
   );
@@ -79,7 +79,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
           setPathInput(l.path);
           if (enterRepo && l.isRepo) chooseRepo(l.path);
         })
-        .catch((e: Error) => setError(e.message));
+        .catch((e: unknown) => setError(errorText(e)));
     },
     [api, chooseRepo],
   );
@@ -119,7 +119,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
         setCommits(c);
         setMore(c.length >= 40);
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: unknown) => setError(errorText(e)));
   }, [api, repo, branchRef]);
 
   // the range is read live from its two fields; it is checked as it is typed
@@ -153,7 +153,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
               : { state: "ok" },
           );
         },
-        (e: Error) => alive && setRangeCheck({ state: "bad", reason: e.message }),
+        (e: unknown) => alive && setRangeCheck({ state: "bad", reason: errorText(e) }),
       );
     }, 250);
     return () => {
@@ -170,7 +170,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
         setCommits((prev) => [...prev, ...c]);
         setMore(c.length >= 40);
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: unknown) => setError(errorText(e)));
   };
 
   const selection: Selection | undefined =
@@ -247,7 +247,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
       });
       navigate(`/run/${jobId}`, { state: { input: chosen.label } });
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
       setBusy(false);
     }
   };
@@ -528,7 +528,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
                       onChange={(e) => setRange({ ...range, base: e.target.value })}
                       spellCheck={false}
                       autoComplete="off"
-                      aria-describedby="go-reason"
+                      aria-describedby={chosen ? "go-reason" : undefined}
                     />
                   </label>
                   <label>
@@ -539,7 +539,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
                       onChange={(e) => setRange({ ...range, head: e.target.value })}
                       spellCheck={false}
                       autoComplete="off"
-                      aria-describedby="go-reason"
+                      aria-describedby={chosen ? "go-reason" : undefined}
                     />
                   </label>
                   <label className={styles.check}>

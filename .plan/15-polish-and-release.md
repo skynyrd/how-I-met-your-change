@@ -87,6 +87,10 @@ Out of scope: the core features owned by Epics 04–12.
       commits that have a story, recent repositories as name + path, `?path=` opens a folder
       (a repository straight at its history)
       _2026-10-04 (flows)_
+      _2026-10-04 (flows verify): the slim bar's models never get cut short (the pick gives way;
+      on phones the pick, the models and the buttons stack); a stale link reads as one on this
+      page and on the home input instead of "Missing or wrong access token"; editing the home
+      input puts away the message about what was typed before_
 - [ ] Paste-to-start (start as soon as a link is pasted)
 - [ ] Re-open a cached story instantly. "Regenerate with another model"
       action (uses `rerun`)
@@ -109,6 +113,9 @@ Out of scope: the core features owned by Epics 04–12.
       Doctor), never "logged in via unknown". A stale link or a stopped engine shows a neutral
       "Reader link expired", not a Claude Code failure. Doctor lists 12 recent calls of up to
       40 ("Show all (N)")._
+      _2026-10-04 (flows verify): `claude auth status` killed before it answers (no exit code)
+      is "login not confirmed", not "not logged in"; Doctor shows calls of a stopped run as
+      "stopped", not as red errors_
 - [ ] "Connect GitHub" device-flow dialog (code, open github.com, waiting,
       connected as @user), with app-installation guidance for private
       org repos
@@ -147,6 +154,11 @@ Out of scope: the core features owned by Epics 04–12.
       changes"), and a "Size" row (story-relevant lines); the run heading shows the resolved
       change too
       _2026-10-04 (flows): `EgressPreview.change/models/changedLines` (additive)_
+      _2026-10-04 (flows verify): above `EgressPreview.lineLimit` (additive) the Size row says
+      the run will ask before any model reads it; a range of several commits is named "3
+      commits, up to “…”" instead of its latest subject alone; Cancel shows no progress bar
+      before "Not sent", and its "Try again" asks again; a size stop's library card reads "A
+      big change in bovi waits for your OK"_
 
 ### Errors & edge states (copy deck + UI)
 - [ ] Source: not found, private without auth, rate limited (with reset

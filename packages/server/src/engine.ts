@@ -16,6 +16,7 @@ import {
 import {
   analyzeChange,
   DEFAULT_INVESTIGATION,
+  DEFAULT_LIMITS,
   type PipelineEvent,
   storyIdFor,
 } from "@himyc/pipeline";
@@ -78,7 +79,14 @@ export function changeOf(p: Pick<PreparedChange, "raw">): { label: string; subje
     ref.kind === "local-commit" && /^[0-9a-f]{7,40}$/i.test(head) ? { ...ref, rev: head } : ref,
     { short: true },
   ).replace(/@([0-9a-f]{7})[0-9a-f]{33}$/i, "@$1");
-  const subject = p.raw.meta.title?.trim();
+  const title = p.raw.meta.title?.trim();
+  // a range of several commits is titled after its latest one: say it is one of many
+  const commits = p.raw.meta.commits;
+  const latest = commits.at(-1)?.subject.trim();
+  const subject =
+    commits.length > 1 && title && title === latest
+      ? `${commits.length} commits, up to “${title}”`
+      : title;
   return { label, ...(subject ? { subject } : {}) };
 }
 
@@ -285,6 +293,7 @@ export class Engine {
       change: changeOf(p),
       models: this.runModels(models),
       changedLines: sent.reduce((a, u) => a + u.lineIds.length, 0),
+      lineLimit: DEFAULT_LIMITS.maxRelevantLines,
       repo: p.repoKey,
       recipient: e.recipient,
       runner: this.runner.info.id,

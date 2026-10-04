@@ -153,6 +153,24 @@ describe("the library API (Epic 16)", () => {
     expect(list[0]!.title).toBe("A story about bovi could not be told");
   });
 
+  it("titles a change stopped for its size as a decision, not a fault", async () => {
+    const list = (await (
+      await app([
+        {
+          id: "job-1",
+          storyId: "00000000000000e1",
+          input: "/Users/me/bovi",
+          status: "failed",
+          events: [
+            { type: "error", error: { code: "CHANGE_TOO_LARGE", message: "This change has…" } },
+          ],
+        },
+      ]).request(req("/api/stories"))
+    ).json()) as LibraryItem[];
+    expect(list[0]).toMatchObject({ status: "failed", jobId: "job-1" });
+    expect(list[0]!.title).toBe("A big change in bovi waits for your OK");
+  });
+
   it("gives runs the repository, the change and the models, and sorts failed ones by time", async () => {
     const error: JobEvent = { type: "error", error: { code: "RUNNER", message: "x" } };
     const list = (await (

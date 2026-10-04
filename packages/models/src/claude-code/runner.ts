@@ -134,7 +134,9 @@ export class ClaudeCodeRunner implements ModelRunner {
     } catch {}
     const method = typeof parsed.authMethod === "string" ? parsed.authMethod : undefined;
     const v = version.stdout.trim();
-    if (parsed.loggedIn === false || method === "none" || (auth && auth.code !== 0))
+    // (no exit code: it was killed after taking too long, which says nothing about the login)
+    const failed = auth !== null && auth.code !== null && auth.code !== 0;
+    if (parsed.loggedIn === false || method === "none" || failed)
       return {
         available: true,
         authenticated: false,

@@ -50,7 +50,8 @@ export function Library({
   const remove = onDelete
     ? async (item: StoryListItem) => {
         await onDelete(item);
-        setSaid(`Deleted “${plainTitle(item.title)}”.`);
+        // a failed run saved no story: it is dismissed, nothing is deleted
+        setSaid(`${item.jobId ? "Dismissed" : "Deleted"} “${plainTitle(item.title)}”.`);
         heading.current?.focus();
       }
     : undefined;

@@ -30,6 +30,8 @@ export const EgressPreview = z.object({
     .optional(),
   /** Story-relevant changed lines (what is read; mechanical changes excluded). */
   changedLines: z.number().int().nonnegative().optional(),
+  /** Above this many story-relevant lines a run stops before any model call and asks (CHANGE_TOO_LARGE). */
+  lineLimit: z.number().int().positive().optional(),
 });
 export type EgressPreview = z.infer<typeof EgressPreview>;
 

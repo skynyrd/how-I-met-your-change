@@ -120,7 +120,7 @@ export function StoryCard({
             {item.needsConsent
               ? "Open it to review what would be sent."
               : item.status === "failed"
-                ? "Open it to see what went wrong."
+                ? "Open it to see why, and what you can do."
                 : "Open it to follow along."}
           </p>
         ) : (

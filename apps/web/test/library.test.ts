@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ChangeStory, DiffBundle, type LibraryItem, libraryItem } from "@himyc/schema";
 import { describe, expect, it } from "vitest";
 import { StoryModel } from "../src/data/model";
+import { ApiRequestError, errorText, STALE_LINK } from "../src/data/source";
 import {
   countParts,
   dateText,
@@ -171,5 +172,30 @@ describe("browsing a repository for a new story", () => {
     expect(
       modelsLine({ main: { model: "claude-sonnet-5-5", effort: "high" }, light: {} }, models),
     ).toBe("Sonnet 5.5 high · Haiku");
+  });
+});
+
+describe("errorText", () => {
+  it("says how to get a fresh link instead of the engine's token message", () => {
+    const stale = new ApiRequestError(401, {
+      code: "FORBIDDEN",
+      message: "Missing or wrong access token",
+    });
+    expect(errorText(stale)).toBe(STALE_LINK);
+    expect(STALE_LINK).toContain("pnpm himyc open");
+  });
+
+  it("keeps every other message as it is", () => {
+    const noToken = new ApiRequestError(401, {
+      code: "NO_TOKEN",
+      message: "Open stories through the link himyc prints.",
+    });
+    expect(errorText(noToken)).toBe("Open stories through the link himyc prints.");
+    const missing = new ApiRequestError(400, {
+      code: "SOURCE_NOT_FOUND",
+      message: "No folder at /x",
+    });
+    expect(errorText(missing)).toBe("No folder at /x");
+    expect(errorText(new Error("Failed to fetch"))).toBe("Failed to fetch");
   });
 });

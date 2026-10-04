@@ -504,7 +504,9 @@
   gap: var(--s-4);
 }
 
+/* the pick gives way first: the models (or why it can't be told) stay readable */
 .bar-label {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -514,7 +516,8 @@
 }
 
 .bar-models {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  max-width: 60%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -537,6 +540,15 @@
     align-items: stretch;
     gap: var(--s-1);
     padding: var(--s-2) var(--s-4) var(--s-3);
+  }
+  /* phones: the pick on one line, the models on the next, then the buttons */
+  .bar-what {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .bar-models {
+    max-width: none;
   }
   .bar-actions {
     justify-content: space-between;

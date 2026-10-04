@@ -13,6 +13,7 @@ import {
   type ApiDataSource,
   ApiRequestError,
   type DataSource,
+  errorText,
   type StoryListItem,
 } from "../data/source";
 import { cleanChoice, useModelChoice } from "../new/modelChoice";
@@ -263,7 +264,7 @@ function NewStory({
       const body = err instanceof ApiRequestError ? err.error : null;
       const path = body?.details?.path;
       setError({
-        message: (err as Error).message,
+        message: errorText(err),
         ...(body?.hint ? { hint: body.hint } : {}),
         ...(typeof path === "string" && /git repository/.test(body?.message ?? "")
           ? { browse: path }
@@ -282,12 +283,18 @@ function NewStory({
           id="new-story"
           className={styles.input}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            // the message was about what was typed before
+            if (error) setError(null);
+          }}
           placeholder="https://github.com/owner/repo/pull/123"
           autoComplete="off"
           spellCheck={false}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "new-story-error" : "new-story-where"}
+          aria-describedby={
+            error ? "new-story-error" : cwd !== undefined ? "new-story-where" : undefined
+          }
         />
         <button type="submit" className={styles.go} disabled={busy || !input.trim()}>
           {busy ? "Checking…" : "Tell the story →"}
@@ -312,8 +319,14 @@ function NewStory({
           {cwd ? (
             <>
               Revisions and ranges are read in <strong>{cwd.name}</strong>{" "}
-              <span className={styles.wherePath}>({cwd.root})</span> ·{" "}
-              <Link to={`/new?path=${encodeURIComponent(cwd.root)}`}>change</Link>
+              {/* the path gives way (ellipsis, full in the tooltip) so "change" stays on its line */}
+              <span className={styles.whereRest}>
+                (
+                <span className={styles.wherePath} title={cwd.root}>
+                  {cwd.root}
+                </span>
+                ) · <Link to={`/new?path=${encodeURIComponent(cwd.root)}`}>change</Link>
+              </span>
             </>
           ) : (
             <>

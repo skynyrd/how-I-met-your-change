@@ -72,6 +72,10 @@ export function library(engine: Engine, jobs: JobRunner): LibraryItem[] {
       return;
     }
     const partial = job?.events.findLast((e) => e.type === "partial");
+    // a change above the size limit stopped before any model read it: a decision, not a fault
+    const tooLarge = job?.events.some(
+      (e) => e.type === "error" && e.error.code === "CHANGE_TOO_LARGE",
+    );
     const ref = job?.source ?? info.source;
     const repo = ref ? libraryRepo(ref) : libraryRepoFromInput(info.input);
     const source = ref ? librarySource(ref, job?.headSha) : undefined;
@@ -80,9 +84,11 @@ export function library(engine: Engine, jobs: JobRunner): LibraryItem[] {
       id: info.storyId ?? info.id,
       title:
         partial?.headline ||
-        (status === "failed"
-          ? `A story about ${about} could not be told`
-          : `A new story about ${about}`),
+        (status !== "failed"
+          ? `A new story about ${about}`
+          : tooLarge
+            ? `A big change in ${about} waits for your OK`
+            : `A story about ${about} could not be told`),
       // like a saved story's: the change in full ("/Users/me/bovi@85b44e2"), once known
       source: ref
         ? describeSource(
