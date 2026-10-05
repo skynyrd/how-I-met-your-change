@@ -198,7 +198,10 @@ export const NoteList = memo(function NoteList({
   return (
     <div className={styles.noteScroll} ref={box}>
       <p className={styles.noteCaption} data-caption>
-        Notes · {active ? `${active} of ${notes.length}` : notes.length}
+        Notes{" "}
+        <span className={styles.noteCaptionCount}>
+          · {active ? `${active} of ${notes.length}` : notes.length}
+        </span>
       </p>
       {list}
     </div>

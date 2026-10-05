@@ -1,14 +1,23 @@
+/* a diagram is a card: its title, the drawing, its caption */
 .figure {
-  margin: 0;
+  margin: 0 0 var(--s-4);
+  padding: var(--s-4) var(--s-5) var(--s-5);
+  border: var(--rule-w) solid var(--rule);
+  border-radius: var(--mantine-radius-md);
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
   font-family: var(--font-sans);
 }
 
+.figure:last-child {
+  margin-bottom: 0;
+}
+
 .title {
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--ink-2);
-  margin-bottom: var(--s-3);
+  margin: 0 0 var(--s-4);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .svg {
@@ -25,11 +34,11 @@
 
 .caption {
   margin-top: var(--s-4);
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 0.95rem;
+  padding-top: var(--s-3);
+  border-top: var(--rule-w) solid var(--rule);
+  font-size: var(--text-sm);
+  line-height: 1.55;
   color: var(--ink-2);
-  text-align: center;
 }
 
 /* ── nodes ─────────────────────────────────────────────── */
@@ -45,7 +54,7 @@
 }
 
 .box {
-  fill: var(--paper);
+  fill: var(--paper-2);
   stroke: var(--ink-3);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
@@ -98,10 +107,8 @@
 }
 
 .node[data-role="actor"] .label {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 15px;
-  font-weight: 400;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .sublabel {
@@ -187,29 +194,36 @@
   fill: var(--mark-ink);
 }
 
-/* ── before / after switch ─────────────────────────────── */
+/* ── before / after switch: a segmented control ────────── */
 .switch {
   display: flex;
-  justify-content: center;
-  gap: var(--s-5);
-  margin-bottom: var(--s-4);
+  width: fit-content;
+  gap: 2px;
+  margin: 0 0 var(--s-4);
+  padding: 2px;
+  border: var(--rule-w) solid var(--rule);
+  border-radius: var(--mantine-radius-md);
+  background: var(--paper-2);
 }
 
 .switch-item {
+  height: 1.625rem;
+  padding: 0 var(--s-4);
+  border-radius: calc(var(--mantine-radius-md) - 2px);
   font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--ink-3);
-  padding-bottom: 2px;
-  border-bottom: 1px solid transparent;
+  font-weight: 500;
+  color: var(--ink-2);
   transition:
     color var(--dur-1),
-    border-color var(--dur-1);
+    background-color var(--dur-1);
 }
 
 .switch-item[aria-selected="true"] {
+  background: var(--paper);
   color: var(--ink);
-  border-bottom-color: var(--mark);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    0 1px 2px rgb(0 0 0 / 0.08);
 }
 
 .switch-item:hover {

@@ -1,3 +1,4 @@
+import { IconChevronDown, IconFiles } from "@tabler/icons-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { FileEntry } from "./groups";
 import styles from "./Reader.module.css";
@@ -67,7 +68,9 @@ export function FilesMenu({
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
       >
+        <IconFiles size={14} stroke={1.8} aria-hidden />
         Files ({files.length})
+        <IconChevronDown size={12} stroke={2} aria-hidden />
       </button>
       {open ? (
         <div
@@ -92,7 +95,9 @@ export function FilesMenu({
                     }}
                   >
                     <span className={styles.fileName}>{f.path.slice(cut)}</span>
-                    <span className={styles.fileDir}>{f.path.slice(0, cut) || "./"}</span>
+                    <span
+                      className={styles.fileDir}
+                    >{`\u200e${f.path.slice(0, cut) || "./"}\u200e`}</span>
                     <span className={styles.fileStats}>
                       {f.context ? (
                         "unchanged"

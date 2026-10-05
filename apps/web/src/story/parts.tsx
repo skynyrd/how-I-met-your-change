@@ -1,3 +1,6 @@
+import type { OtherChangeGroup } from "@himyc/schema";
+import { Badge, Button } from "@mantine/core";
+import { IconChevronDown } from "@tabler/icons-react";
 import { useState } from "react";
 import type { StoryModel } from "../data/model";
 import { isOfflinePage } from "../data/source";
@@ -7,8 +10,8 @@ import { useStory as useStoryModel } from "./context";
 import styles from "./parts.module.css";
 import { modelsLine } from "./provenance";
 
-// Pieces of the story shared by the stepper (Epic 09): the title, the seven
-// answers, the Other Changes ledger and the provenance line.
+// Pieces of the story shared by the reader (Epic 09): the seven answers, the
+// Other Changes list and the provenance line.
 
 export const PERSPECTIVE: Record<string, string> = {
   "end-user": "What people using it experienced",
@@ -22,6 +25,25 @@ export const EVIDENCE: Record<string, string> = {
   "well-documented": "stated in the PR and linked issue",
   "partially-documented": "partly stated, partly inferred",
   undocumented: "not stated; inferred from the code",
+};
+
+/** Why a group of changes was set aside, as a short badge. */
+const CATEGORY: Record<OtherChangeGroup["category"], string> = {
+  formatting: "Formatting",
+  imports: "Imports",
+  rename: "Rename",
+  generated: "Generated",
+  lockfile: "Lockfile",
+  snapshot: "Snapshot",
+  vendored: "Vendored",
+  binary: "Binary",
+  boilerplate: "Boilerplate",
+  repetitive: "Repetitive",
+  "test-update": "Tests",
+  "dependency-bump": "Dependencies",
+  docs: "Docs",
+  "minor-refactor": "Minor refactor",
+  other: "Other",
 };
 
 export function SevenAnswers() {
@@ -42,7 +64,8 @@ export function SevenAnswers() {
           return (
             <li key={k.conceptId}>
               <button type="button" onClick={() => goToConcept(k.conceptId)}>
-                <span className={styles.pieceNum}>{ch?.numeral}</span> {k.oneLiner}
+                <span className={styles.pieceNum}>{ch ? Number(ch.numeral) : ""}</span>
+                <span>{k.oneLiner}</span>
               </button>
             </li>
           );
@@ -53,17 +76,20 @@ export function SevenAnswers() {
     [
       "What else changed?",
       <>
-        {a.otherChanges} <a href="#other">See the list.</a>
+        {a.otherChanges}{" "}
+        <a href="#other" className={styles.inlineLink}>
+          See the list.
+        </a>
       </>,
     ],
   ];
   return (
     <div className={styles.answers} data-step="fits:end">
       <div className={styles.answersHead}>
-        <p className={styles.whyLabel}>In seven answers</p>
-        <button
-          type="button"
-          className={styles.quizToggle}
+        <h3 className={styles.answersTitle}>In seven answers</h3>
+        <Button
+          variant="default"
+          size="xs"
           aria-pressed={quiz}
           onClick={() => {
             setQuiz((q) => !q);
@@ -71,14 +97,19 @@ export function SevenAnswers() {
           }}
         >
           {quiz ? "Show all answers" : "Check yourself"}
-        </button>
+        </Button>
       </div>
-      <dl>
+      <dl className={styles.qaList}>
         {rows.map(([q, ans], i) => {
           const hidden = quiz && !revealed.has(i);
           return (
             <div key={q} className={styles.qa}>
-              <dt>{q}</dt>
+              <dt>
+                <span className={styles.qaNum} aria-hidden>
+                  {i + 1}
+                </span>
+                {q}
+              </dt>
               <dd data-hidden={hidden || undefined}>
                 {hidden ? (
                   <button
@@ -117,7 +148,7 @@ export function OtherChanges({ model }: { model: StoryModel }) {
       ) : (
         <>
           <p className={styles.appendixLede}>
-            Not part of the main story: {st.otherFiles} file{st.otherFiles === 1 ? "" : "s"} ·{" "}
+            Not part of the main story: {st.otherFiles} file{st.otherFiles === 1 ? "" : "s"},{" "}
             {st.otherLines} line
             {st.otherLines === 1 ? "" : "s"}. Each is listed with the reason it was set aside —
             nothing is hidden.
@@ -143,17 +174,30 @@ export function OtherChanges({ model }: { model: StoryModel }) {
                     aria-expanded={isOpen}
                     onClick={() => setOpen(isOpen ? null : g.id)}
                   >
-                    <span className={styles.ledgerLabel}>{g.label}</span>
+                    <span className={styles.ledgerTop}>
+                      <Badge
+                        component="span"
+                        variant="default"
+                        className={styles.category}
+                        data-category={g.category}
+                      >
+                        {CATEGORY[g.category] ?? g.category}
+                      </Badge>
+                      <span className={styles.ledgerLabel}>{g.label}</span>
+                      <span className={styles.ledgerStats}>
+                        <span className={styles.plus}>+{g.stats.additions}</span>
+                        <span className={styles.minus}>−{g.stats.deletions}</span>
+                      </span>
+                      <IconChevronDown
+                        size={16}
+                        stroke={1.8}
+                        className={styles.ledgerToggle}
+                        aria-hidden
+                      />
+                    </span>
                     <span className={styles.ledgerReason}>{g.reason}</span>
                     <span className={styles.ledgerFiles} title={paths}>
                       {paths}
-                    </span>
-                    <span className={styles.ledgerStats}>
-                      <span className={styles.plus}>+{g.stats.additions}</span>{" "}
-                      <span className={styles.minus}>−{g.stats.deletions}</span>
-                    </span>
-                    <span className={styles.ledgerToggle} aria-hidden>
-                      {isOpen ? "Hide" : "Show"}
                     </span>
                   </button>
                   {isOpen ? (
