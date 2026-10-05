@@ -212,7 +212,10 @@ test.describe("long lines", () => {
 });
 
 test.describe("long lines in a narrow column", () => {
-  test.use({ viewport: { width: 1024, height: 800 } });
+  // ~52 columns of code beside the file list (it folds away at 900 px): well
+  // under the 60-column hint; at 1024 px the column sits right at it, and the
+  // browser's font metrics tipped it either way
+  test.use({ viewport: { width: 960, height: 800 } });
 
   test("a wrapped line starts beside its indent, and breaks between names", async ({ page }) => {
     await serveSynthetic(page, { files: 6 });
