@@ -54,10 +54,11 @@ test("tell a story from the browser: consent, progress, then the story", async (
     cwd: repo,
     encoding: "utf8",
   }).trim();
-  const terms = consent.locator("dt");
+  // the facts are a two-column table: the term heads its row
+  const terms = consent.locator("th");
   await expect(terms.nth(0)).toHaveText("Change");
   await expect(terms.nth(1)).toHaveText("Sent to");
-  const rows = consent.locator("dd");
+  const rows = consent.locator("td");
   await expect(rows.nth(0)).toContainText(`${basename(repo)}@${head} · Make a configurable`);
   await expect(rows.nth(1)).toContainText("Opus 5.5 for the analysis, writing and sorting");
   // no stage runs while the run waits for the go-ahead
@@ -127,7 +128,7 @@ test("declining consent sends nothing, calmly", async ({ page }) => {
   // nothing went wrong: no alert, and ways on
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
-  await expect(page.getByRole("link", { name: "← Your stories" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Your stories" })).toBeVisible();
   // nothing was agreed to: trying again asks again
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("region", { name: "Before anything is sent" })).toBeVisible();

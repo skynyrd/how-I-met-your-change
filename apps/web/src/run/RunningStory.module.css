@@ -1,517 +1,413 @@
-/* The run page sits in the shared page frame (base.css .page-frame, narrow). */
+/*
+ * The run page (DESIGN.md "Run"): the header, then the run as cards — overall
+ * progress, the stages as a timeline, the chapters to come — with the Models
+ * column on the right; consent and endings are one card or one alert.
+ */
+
 .page {
+  max-width: calc(76rem + 2 * var(--s-6));
+  margin: 0 auto;
+  padding: var(--s-6) var(--s-6) var(--s-8);
+}
+
+.page[data-width="narrow"] {
+  max-width: calc(48rem + 2 * var(--s-6));
+}
+
+@media (max-width: 700px) {
+  .page {
+    padding: var(--s-5) var(--s-4) var(--s-7);
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--s-5);
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.main,
+.single {
+  display: grid;
+  gap: var(--s-4);
   min-width: 0;
 }
 
 .input-title {
   font-family: var(--font-mono);
-  font-size: 1.05rem;
-  font-weight: 400;
-  line-height: 1.5;
+  font-size: 0.8em;
+  font-weight: 500;
   overflow-wrap: anywhere;
-  font-variant-ligatures: none;
 }
 
-/* the change, resolved: "bovi@85b44e2 · Add the order services" */
-.change {
-  margin-top: var(--s-3);
-  font-family: var(--font-sans);
+.change-label {
   font-size: var(--text-sm);
-  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
-.change code {
-  font-size: 0.92em;
-  color: var(--ink);
+.num {
+  font-variant-numeric: tabular-nums;
 }
 
-.lede {
-  margin-top: var(--s-4);
-  max-width: var(--measure);
-  color: var(--ink-2);
-}
-
-/* ── overall progress, with Stop beside it ─────────────── */
-.overall {
-  margin-top: var(--s-6);
-}
-
-.overall-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s-5);
-}
+/* ── overall progress ───────────────────────────────────────── */
 
 .overall-bar {
-  flex: 1 1 auto;
-  height: 4px;
-  background: var(--rule);
-  overflow: hidden;
-}
-
-.overall-bar span {
-  display: block;
-  height: 100%;
-  background: var(--mark);
-  transition: width var(--dur-3) var(--ease-out);
-}
-
-.stop {
-  flex: none;
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--ink-3);
-  text-underline-offset: 0.3em;
-}
-
-.stop:hover:not(:disabled) {
-  color: var(--ink);
-  text-decoration-thickness: 2px;
-}
-
-.stop:disabled {
-  cursor: progress;
-}
-
-.overall-text {
-  margin-top: var(--s-2);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
-}
-
-/* ── steps: a gutter glyph per stage ───────────────────── */
-.stages {
-  margin: var(--s-6) 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: var(--rule-w) solid var(--rule);
-}
-
-.stages > li {
-  display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr);
-  align-items: baseline;
-  padding: var(--s-3) 0;
-  border-bottom: var(--rule-w) solid var(--rule);
-  color: var(--ink);
-  transition: color var(--dur-2) var(--ease-out);
-}
-
-.glyph {
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  line-height: 1;
-  color: var(--ink);
-}
-
-/* the current stage: the mark bar */
-.stages > li[data-state="current"] .glyph::before {
-  content: "";
-  display: inline-block;
-  width: 3px;
-  height: 1.05em;
-  background: var(--mark);
-  vertical-align: -0.15em;
-}
-
-.stages > li[data-state="pending"] {
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-3);
-}
-
-.stages > li[data-state="pending"] .glyph,
-.stages > li[data-state="skipped"] .glyph,
-.stages > li[data-state="stopped"] .glyph {
-  color: var(--ink-3);
-}
-
-.stages > li[data-state="skipped"],
-.stages > li[data-state="stopped"] {
-  color: var(--ink-2);
-}
-
-.stages > li[data-state="failed"],
-.stages > li[data-state="failed"] .glyph {
-  color: var(--diff-del-ink);
-}
-
-.step-body {
+  flex: 1;
   min-width: 0;
 }
 
-.step-head {
+.stop-icon {
+  color: var(--mantine-color-red-filled);
+}
+
+/* ── cards ─────────────────────────────────────────────────── */
+
+.card-title {
+  margin-bottom: var(--s-4);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
+}
+
+/* ── stages (Mantine Timeline as an ordered list) ──────────── */
+
+.timeline {
+  margin: 0;
+  list-style: none;
+  /* the space between stages, and the line that spans it */
+  --mantine-spacing-xl: 1.125rem;
+}
+
+.item {
+  --item-border-color: var(--mantine-color-default-border);
+}
+
+.item-title {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--s-4);
+  justify-content: space-between;
+  gap: 2px var(--s-3);
+  min-height: 24px;
+  margin-bottom: 0;
+  padding-top: 2px;
+  font-weight: 500;
+  line-height: 1.45;
 }
 
 .stage-text {
   min-width: 0;
+  font-size: var(--text-ui);
+  color: var(--ink);
 }
 
 .step-meta {
-  flex: none;
-  font-family: var(--font-sans);
   font-size: var(--text-xs);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
+  color: var(--mantine-color-dimmed);
 }
 
-.bar {
-  position: relative;
-  height: 2px;
+.item-content {
+  min-width: 0;
+}
+
+.item[data-state="pending"] .stage-text,
+.item[data-state="skipped"] .stage-text,
+.item[data-state="stopped"] .stage-text {
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+}
+
+.item[data-state="current"] .stage-text {
+  font-weight: 600;
+}
+
+.item[data-state="failed"] .stage-text,
+.item[data-state="failed"] .step-meta {
+  color: var(--diff-del-ink);
+}
+
+/* bullets: a check, a spinner, a cross, a dash, or an empty ring */
+.bullet {
+  border-width: 2px;
+  border-color: var(--mantine-color-default-border);
+  background-color: var(--mantine-color-body);
+  color: var(--mantine-color-dimmed);
+}
+
+.item[data-state="done"] .bullet {
+  border-color: var(--mantine-color-teal-filled);
+  background-color: var(--mantine-color-teal-filled);
+  color: var(--mantine-color-white);
+}
+
+.item[data-state="current"] .bullet {
+  border-color: var(--mantine-primary-color-filled);
+  background-color: var(--mantine-color-body);
+}
+
+.item[data-state="failed"] .bullet {
+  border-color: var(--mantine-color-red-filled);
+  background-color: var(--mantine-color-red-filled);
+  color: var(--mantine-color-white);
+}
+
+.item[data-state="skipped"] .bullet,
+.item[data-state="stopped"] .bullet {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.item[data-state="current"][data-activity="silent"] .bullet {
+  border-color: var(--mantine-color-yellow-filled);
+}
+
+.bullet > span {
+  display: flex;
+}
+
+.stage-bar {
+  max-width: 20rem;
   margin-top: var(--s-2);
-  background: var(--rule);
-  overflow: hidden;
-}
-
-.bar span {
-  display: block;
-  height: 100%;
-  background: var(--mark);
-  transition: width var(--dur-3) var(--ease-out);
-}
-
-/* not countable: a slow sliding segment, never a fake percentage */
-.bar[data-indeterminate] span {
-  width: 30%;
-  animation: slide 1.6s var(--ease-in-out) infinite;
-}
-
-@keyframes slide {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(340%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bar[data-indeterminate] span {
-    animation: none;
-    width: 100%;
-    opacity: 0.35;
-  }
-}
-
-.stages > li[data-activity="silent"] .bar span {
-  background: var(--diff-del-ink);
-}
-
-.summary,
-.detail {
-  margin-top: var(--s-2);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
 }
 
 .summary {
+  margin-top: var(--s-1);
+  line-height: 1.5;
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  margin-top: 2px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .reads {
   margin: var(--s-2) 0 0;
   padding: 0;
   list-style: none;
+}
+
+.read {
+  max-width: 100%;
   font-family: var(--font-mono);
-  font-size: 0.74rem;
-  line-height: 1.7;
+  font-weight: 400;
   color: var(--ink-2);
-  font-variant-ligatures: none;
-  overflow-wrap: anywhere;
 }
 
-/* ── Claude went quiet ─────────────────────────────────── */
-.silent {
-  margin-top: var(--s-5);
-  padding-left: var(--s-5);
-  border-left: 2px solid var(--diff-del-ink);
+/* ── chapters to come ──────────────────────────────────────── */
+
+.chapters {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.silent h2 {
+.chapters li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+  padding: 6px var(--s-3);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-default-hover);
+  font-size: var(--text-ui);
+  line-height: 1.45;
+}
+
+.chapter-no {
+  flex: none;
+  min-width: 1.25rem;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-dimmed);
+}
+
+/* ── alerts (endings, quiet Claude Code, warnings) ─────────── */
+
+/* the page's text colors: Mantine's tinted text misses AA on its tinted background */
+/* a quiet tint and a border in the alert's color (Mantine's own tint is loud) */
+.page .alert {
+  --tone: var(--mantine-color-gray-filled);
+  --alert-bg: color-mix(in srgb, var(--tone) 5%, var(--mantine-color-body));
+  --alert-bd: 1px solid color-mix(in srgb, var(--tone) 30%, var(--mantine-color-body));
+  --tone-ink: var(--mantine-color-dimmed);
+  padding: var(--s-4) var(--s-5) var(--s-5) var(--s-4);
+}
+
+.page .alert[data-tone="red"] {
+  --tone: var(--mantine-color-red-filled);
+  --tone-ink: var(--mantine-color-red-light-color);
+}
+
+.page .alert[data-tone="yellow"] {
+  --tone: var(--mantine-color-yellow-filled);
+  --tone-ink: var(--mantine-color-yellow-light-color);
+}
+
+/* phones: the icon gives its column back to the text */
+@media (max-width: 600px) {
+  .page .alert {
+    padding: var(--s-4);
+  }
+
+  .alert-icon {
+    display: none;
+  }
+}
+
+.alert-icon {
+  color: var(--tone-ink);
+}
+
+.alert-title {
+  margin-bottom: var(--s-2);
+  color: var(--ink);
+}
+
+.alert-message {
+  color: var(--ink);
+}
+
+.ending-title {
   font-size: var(--text-lg);
-  font-weight: 500;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--ink);
 }
 
-.silent p {
-  margin-top: var(--s-2);
-  color: var(--ink-2);
+.warnings {
+  margin: 0;
+  padding-left: var(--s-4);
+  font-size: var(--text-sm);
+}
+
+.problem {
+  color: var(--diff-del-ink);
+}
+
+.wrap-root {
+  height: auto;
+  min-height: 2.25rem;
+  padding-block: 6px;
+}
+
+.wrap-label {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.35;
+}
+
+/* failure facts, and the consent preview: label / value tables */
+.facts {
+  background: var(--mantine-color-body);
+}
+
+.facts th {
+  width: 9.5rem;
+}
+
+.facts td,
+.facts th {
+  vertical-align: top;
   overflow-wrap: anywhere;
 }
 
-/* ── consent ───────────────────────────────────────────── */
-.consent {
-  margin-top: var(--s-6);
-  padding-left: var(--s-5);
-  border-left: 2px solid var(--mark);
+.facts code {
+  font-size: 0.95em;
+  white-space: pre-wrap;
 }
+
+/* ── consent ───────────────────────────────────────────────── */
 
 .consent-title {
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
+  font-weight: 650;
+}
+
+.preview th {
+  width: 10rem;
   font-weight: 500;
+  color: var(--mantine-color-dimmed);
 }
 
-.consent-lede {
-  margin-top: var(--s-2);
-  color: var(--ink-2);
-}
-
-.preview {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  gap: var(--s-2) var(--s-4);
-  margin-top: var(--s-4);
-  font-size: 1rem;
-}
-
-.preview dt {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--ink-2);
-  padding-top: 0.25em;
-}
-
-.preview dd {
+.preview td,
+.preview th {
+  vertical-align: top;
+  font-size: var(--text-sm);
+  line-height: 1.5;
   overflow-wrap: anywhere;
-}
-
-.preview dd code {
-  font-size: 0.86em;
 }
 
 .models {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.models strong {
   font-weight: 600;
-}
-
-.role {
-  color: var(--ink-2);
 }
 
 .via {
   display: block;
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
+  color: var(--mantine-color-dimmed);
 }
 
-@media (max-width: 600px) {
-  .preview {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0 0;
-  }
-  .preview dd {
-    margin-bottom: var(--s-3);
-  }
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-3) var(--s-5);
-  margin-top: var(--s-5);
-  align-items: baseline;
-}
-
-.primary,
-.secondary {
-  font-family: var(--font-sans);
-  font-size: var(--text-ui);
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-  text-decoration-thickness: 1px;
-}
-
-.primary {
-  color: var(--mark-ink);
-  text-decoration-color: var(--mark);
-  font-weight: 500;
-}
-
-.secondary {
-  color: var(--ink-2);
-  text-decoration-color: var(--ink-3);
-}
-
-.primary:hover,
-.secondary:hover {
-  text-decoration-thickness: 2px;
-}
-
-.primary:disabled,
-.secondary:disabled {
-  cursor: progress;
-  opacity: 0.6;
-}
-
-.small {
-  margin-top: var(--s-3);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  color: var(--ink-2);
-}
-
-/* ── endings ───────────────────────────────────────────── */
-.error,
-.calm {
-  margin-top: var(--s-6);
-  padding-left: var(--s-5);
-  border-left: 2px solid var(--diff-del-ink);
-}
-
-/* stopped by you, not sent, too big: nothing went wrong — no red, no alert */
-.calm {
-  border-left-color: var(--rule);
-}
-
-.calm[data-ending="too-large"] {
-  border-left-color: var(--mark);
-}
-
-.error h2,
-.calm h2 {
-  font-size: var(--text-lg);
-  font-weight: 500;
-}
-
-.error p,
-.calm p {
-  margin-top: var(--s-2);
-  max-width: var(--measure);
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-
-.error .actions,
-.calm .actions {
-  margin-top: var(--s-4);
-}
-
-.problem {
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-}
-
-.error .problem,
-.calm .problem,
-.consent .problem {
-  color: var(--diff-del-ink);
-}
-
-.consent .problem {
-  margin-top: var(--s-3);
-}
-
-/* the consent's size row, above the limit: what will happen before any model reads it */
 .size-note {
-  display: block;
-  margin-top: var(--s-1);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-}
-
-.hint {
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  white-space: pre-line;
-}
-
-.coming {
-  margin-top: var(--s-7);
-}
-
-.coming-title {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-
-.coming ol {
-  margin-top: var(--s-3);
-  padding-left: 1.6rem;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-}
-
-.warnings {
-  margin-top: var(--s-5);
-  padding-left: var(--s-4);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-}
-
-/* ── the models panel beside the progress (wide screens) ─── */
-.layout {
-  display: grid;
-  gap: var(--s-7);
-}
-
-.main {
-  min-width: 0;
-}
-
-@media (min-width: 1100px) {
-  .layout {
-    grid-template-columns: minmax(0, var(--page-narrow)) minmax(15rem, 19rem);
-    gap: var(--s-8);
-    align-items: start;
-  }
-
-  .layout > aside {
-    position: sticky;
-    top: var(--s-6);
-  }
-}
-
-/* what a failed call was doing: call, model, what it was doing, how long, the log */
-.facts {
-  margin-top: var(--s-4);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-}
-
-.facts div {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  gap: var(--s-3);
+  display: flex;
+  gap: var(--s-2);
   margin-top: var(--s-2);
-}
-
-.facts dt {
-  color: var(--ink-2);
-}
-
-.facts dd {
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-yellow-light);
   color: var(--ink);
-  overflow-wrap: anywhere;
 }
 
-@media (max-width: 560px) {
-  .facts div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+.size-note svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--mantine-color-yellow-filled);
+}
+
+.page .consent {
+  padding: var(--mantine-spacing-xl);
+}
+
+/* phones: each fact as a label over its value */
+@media (max-width: 600px) {
+  .page .consent {
+    padding: var(--mantine-spacing-md);
+  }
+
+  .preview tr,
+  .facts tr {
+    display: grid;
+  }
+
+  .preview th,
+  .facts th {
+    width: auto;
+    padding-bottom: 0;
+    border: 0;
+    background: none;
+  }
+
+  .preview td,
+  .facts td {
+    padding-top: 2px;
   }
 }

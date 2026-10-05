@@ -151,7 +151,7 @@ test("Stop is calm, and 'Try again' starts a new run that finishes", async ({ pa
   await expect(page.getByRole("heading", { name: "Stopped by you" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.locator('li[data-state="current"]')).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "← Your stories" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Your stories" })).toBeVisible();
   const stopped = page.url();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page).not.toHaveURL(stopped);
@@ -256,7 +256,7 @@ test("dead ends lead somewhere: unknown pages, stories and runs", async ({ page 
   );
   await expect(page.getByText("Finished stories are in your library.")).toBeVisible();
   await expect(page.getByRole("list", { name: "Progress" })).toHaveCount(0);
-  await page.getByRole("link", { name: "← Your stories" }).click();
+  await page.getByRole("link", { name: "Your stories" }).click();
   await expect(page).toHaveURL(/\/$/);
 });
 

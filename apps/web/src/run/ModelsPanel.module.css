@@ -1,91 +1,121 @@
 /* The run page's right column: which models work on this story, and on what. */
 .panel {
+  display: grid;
+  gap: var(--s-3);
   min-width: 0;
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
 }
 
 .title {
-  font-family: var(--font-sans);
   font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-kicker);
   text-transform: uppercase;
-  color: var(--ink-2);
-}
-
-.section {
-  margin-top: var(--s-5);
-  padding-top: var(--s-4);
-  border-top: var(--rule-w) solid var(--rule);
+  line-height: 1.4;
+  color: var(--mantine-color-dimmed);
 }
 
 .label {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--ink-2);
+  margin-bottom: var(--s-3);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
-.plan div {
-  margin-top: var(--s-3);
+.plan {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
 }
 
 .plan dt {
   font-size: var(--text-xs);
+  color: var(--mantine-color-dimmed);
+}
+
+.plan dd {
+  margin: 0;
+  font-size: var(--text-sm);
 }
 
 .plan dd strong {
   font-weight: 600;
-  color: var(--ink);
 }
 
-.note,
-.idle {
-  margin-top: var(--s-3);
-  font-size: var(--text-xs);
-  line-height: 1.5;
+.effort {
+  color: var(--mantine-color-dimmed);
 }
 
 .calls {
-  list-style: none;
-  margin: 0;
+  display: grid;
+  gap: 2px;
+  margin: 0 calc(-1 * var(--s-2));
   padding: 0;
+  list-style: none;
 }
 
 .calls li {
   display: grid;
-  gap: 2px;
-  margin-top: var(--s-3);
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: start;
+  padding: 6px var(--s-2);
+  border-radius: var(--mantine-radius-sm);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.calls li[data-state="running"] {
+  grid-template-columns: 1rem minmax(0, 1fr);
+  background: var(--mantine-color-default-hover);
+}
+
+.ended li:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  height: 1.2rem;
+  color: var(--mantine-color-dimmed);
+}
+
+.calls li[data-state="done"] .icon {
+  color: var(--mantine-color-teal-filled);
+}
+
+.calls li[data-state="failed"] .icon {
+  color: var(--mantine-color-red-filled);
+}
+
+.call {
+  display: grid;
+  min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.model {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.effort {
-  font-weight: 400;
-  color: var(--ink-2);
 }
 
 .what {
   color: var(--ink);
 }
 
-.meta {
+.meta,
+.time {
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-dimmed);
 }
 
-.calls li[data-activity="silent"] .meta,
+.time {
+  padding-top: 1px;
+  text-align: right;
+}
+
+.calls li[data-activity="silent"] [data-doing],
 .calls li[data-state="failed"] .meta {
   color: var(--diff-del-ink);
 }
 
-.calls li[data-state="stopped"] .meta,
+.calls li[data-state="stopped"] .what,
 .calls li[data-state="cached"] .what {
-  color: var(--ink-2);
+  color: var(--mantine-color-dimmed);
 }
