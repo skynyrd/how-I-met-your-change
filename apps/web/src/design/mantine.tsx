@@ -70,10 +70,35 @@ export const mantineTheme = createTheme({
   },
 });
 
+const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+const luminance = (c: number[]) =>
+  c
+    .map((v) => v / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * ([0.2126, 0.7152, 0.0722][i] ?? 0), 0);
+const toHex = (c: number[]) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+
+/** The shade 8 of a color, darkened until it reads at 4.6:1 on Mantine's light wash (10 % of shade 6 on white). */
+export function readableOnWash(shades: readonly string[]): string {
+  const wash = rgb(shades[6] ?? "#000000").map((v) => Math.round(255 * 0.9 + v * 0.1));
+  const base = rgb(shades[8] ?? "#000000");
+  for (let k = 1; k > 0; k -= 0.05) {
+    const text = base.map((v) => Math.round(v * k));
+    if ((luminance(wash) + 0.05) / (luminance(text) + 0.05) >= 4.6) return toHex(text);
+  }
+  return "#000000";
+}
+
 /** Mantine's surfaces in the app's palette (design/themes.ts). */
-const resolver: CSSVariablesResolver = () => ({
+const resolver: CSSVariablesResolver = (theme) => ({
   variables: {},
   light: {
+    // light badges, alerts and subtle buttons: text keeps 4.5:1 on its wash
+    ...Object.fromEntries(
+      Object.entries(theme.colors)
+        .filter(([c]) => c !== "dark")
+        .map(([c, shades]) => [`--mantine-color-${c}-light-color`, readableOnWash(shades)]),
+    ),
     "--mantine-color-body": "#ffffff",
     "--mantine-color-text": "#1f2328",
     "--mantine-color-dimmed": "#59636e",
