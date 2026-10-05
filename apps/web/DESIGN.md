@@ -136,7 +136,8 @@ its facts table; gray stopped; yellow too large) with the actions.
    then the headline (20–24 px / 650) and Export on the right.
 2. **Outline** sidebar (≈ 260 px, `--paper-2`): the steps as a vertical list
    — number, full title (wraps), and a small "n notes" — current step
-   highlighted. Below 1200 px it collapses to a step `Select` + prev/next.
+   highlighted. Below 1400 px (a sidebar would leave a Split diff under 36
+   columns) it becomes a horizontal row of steps.
    It stays the `navigation "Steps"` with buttons and `aria-current="step"`.
 3. The step: explanation pane (≈ 440–520 px, readable prose, the step's
    kicker "Step 3 of 9", title, thesis, then body; the notes list as compact

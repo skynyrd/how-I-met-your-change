@@ -56,7 +56,7 @@ What the suites cover:
 | `packages/*/test` | schema and validators, diff parsing and signals, git sources, the Claude Code runner (with a fake CLI), pipeline end to end, progress parsing, the server (security, jobs, questions, browser) |
 | `apps/cli/test` | `himyc` end to end with the fake `claude` |
 | `apps/web/test` | the walkthrough model (split rows, note order and anchoring), light and dark (contrast on every background, fonts present, Mantine's light variants) |
-| `apps/web/e2e` | the stepper, notes and keyboard, Diff links, mobile, the real engine (consent, progress, story, questions), axe in light and dark |
+| `apps/web/e2e` | the outline, notes and keyboard, Diff links, mobile, the real engine (consent, progress, story, questions), axe in light and dark |
 
 `scripts/shots.mjs <url> <dir>` takes screenshots of the main views for visual
 review.

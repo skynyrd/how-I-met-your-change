@@ -16,7 +16,7 @@ Everything runs on your machine. The only thing that talks to a model is
  └───────────────┬───────────────────────────────────────────────────────────────┘
                  │ HTTP + server-sent events (per-launch token)
                  ▼
-          the reader in your browser: progress → story (stepper) → questions
+          the reader in your browser: progress → story (outline of steps) → questions
 ```
 
 ## 1. Reading the change
@@ -110,7 +110,7 @@ hidden.
 
 ## 6. Reading it
 
-The reader is a **horizontal stepper**: The problem → The solution → one step
+The reader has an **outline** of steps: The problem → The solution → one step
 per concept → Big picture → Other changes. On a wide screen a step is two
 panes that scroll on their own, the explanation and the code, with a divider
 between them. Each code step shows the change as **git-diff blocks**, per

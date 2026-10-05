@@ -202,10 +202,13 @@ keyboard focus) removes a story and its saved questions after you confirm.
 
 ### Steps and your place
 
-- The **stepper** at the top: The problem, The solution, one step per
-  concept, Big picture, Other changes. Click any step. The current step shows
-  its whole name; on a narrow screen the edges fade where more steps are
-  hidden.
+- The **outline** on the left lists the steps: The problem, The solution,
+  one step per concept, Big picture, Other changes — each with its number,
+  its whole title and how many notes it has. Click any step; the current one
+  is highlighted. Below 1400 px wide (where a sidebar would leave the code too
+  narrow) the outline becomes a row of steps above the story.
+- The header above names the repository and the change, the date, the author
+  and the files, then the headline, with **Export** on the right.
 - **Your place is kept.** The address names the step and the note
   (`…#c-C1/7`), so a reload or a shared link opens that note, and a link to
   another note of the same step opens it in view. This browser tab also
@@ -244,10 +247,11 @@ only remove lines, are always one column ("new file", "deleted", "added
 lines", "removed lines"). Split still falls back to one column when a side
 would be too narrow to read ("unified · narrow").
 
-A file's first block has the full header: path, hunk, Before | After for
-side-by-side blocks, and **diff ↗** to the Diff page. Its later hunks have a
-slim header that says how many lines lie between them ("⋯ 18 unchanged
-lines"). **Files (14)** above the code lists every file of the step with its
+Each file is a card. Its header shows the file name (its folders, cut from
+the left when long), the hunk, the +/− counts and an **Open in Diff** button
+(↗); side-by-side blocks add a Before | After row. Further hunks of the same
+file follow in the same card with a slim header that says how many lines lie
+between them ("⋯ 18 unchanged lines"). **Files (14)** above the code lists every file of the step with its
 +/− counts and note numbers; choose one to go to its first note.
 
 Indentation every line of a block shares is hidden ("indent −12" in the
@@ -258,10 +262,10 @@ numbers are slimmer.
 
 ### Notes
 
-Numbered markers sit on the lines the notes explain, next to the line's +/−
+Numbered markers (small accent badges) sit on the lines the notes explain, next to the line's +/−
 sign. They are numbered top to bottom (a removed line before the line
 replacing it), so **Next note** walks down the page. The open note appears as
-a row right under its line, and the code below moves down so nothing is
+a callout card right under its line, and the code below moves down so nothing is
 covered; the line keeps its added or removed tint and gets an accent bar. In
 side-by-side view the note spans both sides, with a small tick under the side
 it belongs to. It has ↑ Previous / Next ↓, × and **Ask about this note**.
@@ -281,12 +285,13 @@ at its end the wheel goes on to the explanation below it.
 - References in the text (`service.ts:7–11`) open the matching note or scroll
   the code to those lines; hovering one marks its lines. ⌘/Ctrl-click opens
   the Diff page at those lines.
-- Evidence markers (● observed, ○ inferred, ◌ uncertain) open what a claim is
-  based on.
-- **Big picture** has a flow diagram and seven answers, with a
+- Evidence markers (small icons for observed, inferred and uncertain, named
+  in their tooltip) open what a claim is based on.
+- **Big picture** has a flow diagram and the seven answers as cards, with a
   "Check yourself" mode that hides them until you reveal each one.
-- **Other changes** lists everything set aside, with the reason; every row
-  expands to its diff.
+- **Other changes** lists everything set aside as cards with a category
+  (Dependencies, Lockfile, Generated…) and the reason; every one expands to
+  its diff.
 - A story that could only be partly written says so under the headline
   ("Parts of this story could not be written."); its warnings fold into one
   line ("2 notes about this story") you can open.
@@ -317,18 +322,20 @@ turns the single-key shortcuts off (for example, for speech input).
 by file, connected to the story. **← Back to the story** (or `d` again)
 returns to the note you were on.
 
-- The file list on the left groups the files into the story and other
-  changes; the numeral beside a file is the story step it belongs to (hover
-  it: "Step 03 · The change"). **All · Story · Other** filters the files. On a
-  phone the list folds away above the diff.
-- **Wrap lines** is on below 1600 px wide and remembered. Wrapped, a hunk's
+- The file list on the left shows each file's name, its folder, the story
+  step it belongs to (a small badge) and its +/− counts. **All · Story ·
+  Other** above it filters both the list and the page. On a phone the list
+  folds away behind "11 changed files".
+- Every file is a card with a sticky header: fold it with the chevron; it
+  shows the path, new or deleted, the counts and its step ("Step 4 · …"),
+  which goes back to the story.
+- The **Wrap lines** switch is on below 1600 px wide and remembered. Wrapped, a hunk's
   shared indentation is hidden ("indent −4") and long lines wrap under their
   own indentation (at half width on a phone); unwrapped, they scroll sideways.
-- Each changed range is labelled with its step ("03 · The change ↗"); click
-  the label to read it in the story. Files set aside are collapsed with their
-  reason.
-- A reference followed with ⌘/Ctrl-click, or **diff ↗** on a block, lands on
-  its lines, highlighted.
+- Files set aside start folded, with a gray "Other · lockfile" badge and
+  their reason.
+- A reference followed with ⌘/Ctrl-click, or **Open in Diff** on a block,
+  lands on its lines, highlighted.
 
 ## Asking questions
 
@@ -344,9 +351,9 @@ stories can't be asked about).
 
 ## Exporting
 
-**Export** sits at the right end of the story's dateline row (repository ·
-change · date · author · files). It writes the story to a file. Each format
-first shows what the file will contain — the repository, the change, how many
+The **Export** button sits at the right of the story's header. Its menu
+offers three formats, each with a line on what it is for. Each format first
+shows, in a dialog, what the file will contain — the repository, the change, how many
 files and lines of code, whether saved questions are included — because anyone
 with the file can read that code. Nothing is written until you press Export;
 then "Downloading bovi-85b44e2-story.html (1.2 MB)" shows under the button for
@@ -354,7 +361,7 @@ a few seconds.
 
 | Format | What you get |
 |---|---|
-| **Offline page** (`.html`) | One self-contained file a teammate opens in any browser, from disk, without the app or a network: the stepper, the diff blocks with their notes, the big picture, other changes, the Diff page and your saved questions (read-only), in the scheme on your screen. Highlighting, diagram layouts and the fonts are inside the file; it loads nothing from anywhere. It names the repository by its folder only, and leaves out the authors' emails and cost estimates. |
+| **Offline page** (`.html`) | One self-contained file a teammate opens in any browser, from disk, without the app or a network: the outline of steps, the diff blocks with their notes, the big picture, other changes, the Diff page and your saved questions (read-only), in the scheme on your screen. Highlighting, diagram layouts and the fonts are inside the file; it loads nothing from anywhere. It names the repository by its folder only, and leaves out the authors' emails and cost estimates. |
 | **Markdown** (`.md`) | The story as a pull request description: the headline, "In short" (the seven answers), the problem and the solution, each step with its code folded under "The code: N changes in M files" and its notes under the code they explain (fenced `diff` blocks), diagrams as Mermaid, other changes as a table, saved questions and the models that wrote it. The dialog measures it first ("58,416 characters · fits a pull request description"). To stay under GitHub's 65,536 characters a big change is told with less code, step by step: shorter snippets, then only the lines the notes point at, then the notes as `path:line — note` without code, then the first notes of each step ("…and 40 more notes"). Its last lines say whether it fits; when even that is too long they say how long it is. Needs the local engine (stories `himyc` told; the built-in examples can't). |
 | **Story data** (`.json`) | `{story, bundle}`, the same as `himyc <input> --out` — for tools, or to open again with himyc. Saved questions are not included; it does carry what the other formats leave out: the repository's path on this computer, the authors' emails and cost estimates. |
 
