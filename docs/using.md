@@ -354,7 +354,7 @@ a few seconds.
 
 | Format | What you get |
 |---|---|
-| **Offline page** (`.html`) | One self-contained file a teammate opens in any browser, from disk, without the app or a network: the stepper, the diff blocks with their notes, the big picture, other changes, the Diff page and your saved questions (read-only), in the theme on your screen. Highlighting, diagram layouts and the theme's fonts are inside the file; it loads nothing from anywhere. It names the repository by its folder only, and leaves out the authors' emails and cost estimates. |
+| **Offline page** (`.html`) | One self-contained file a teammate opens in any browser, from disk, without the app or a network: the stepper, the diff blocks with their notes, the big picture, other changes, the Diff page and your saved questions (read-only), in the scheme on your screen. Highlighting, diagram layouts and the fonts are inside the file; it loads nothing from anywhere. It names the repository by its folder only, and leaves out the authors' emails and cost estimates. |
 | **Markdown** (`.md`) | The story as a pull request description: the headline, "In short" (the seven answers), the problem and the solution, each step with its code folded under "The code: N changes in M files" and its notes under the code they explain (fenced `diff` blocks), diagrams as Mermaid, other changes as a table, saved questions and the models that wrote it. The dialog measures it first ("58,416 characters · fits a pull request description"). To stay under GitHub's 65,536 characters a big change is told with less code, step by step: shorter snippets, then only the lines the notes point at, then the notes as `path:line — note` without code, then the first notes of each step ("…and 40 more notes"). Its last lines say whether it fits; when even that is too long they say how long it is. Needs the local engine (stories `himyc` told; the built-in examples can't). |
 | **Story data** (`.json`) | `{story, bundle}`, the same as `himyc <input> --out` — for tools, or to open again with himyc. Saved questions are not included; it does carry what the other formats leave out: the repository's path on this computer, the authors' emails and cost estimates. |
 
@@ -373,10 +373,8 @@ the code in it. Escape or a click elsewhere closes it.
 
 The page fills the window like the app. Its Diff page is a step in the browser's
 history: Back returns to the story at the step you were on, Forward to the Diff
-page again. Its Theme menu offers only the themes set in the fonts inside the
-file (a page exported in Paper offers Auto, Paper and Ink); the choice is kept
-for that story when you open the file again. When only one theme matches
-(Nord, say, has fonts of its own), the top bar just names it.
+page again. It opens in the scheme it was exported in and offers System, Light and Dark
+like the app; the choice is kept for that story when you open the file again.
 
 ### From a terminal
 
@@ -389,26 +387,17 @@ himyc export 2faa -o story.md --yes               # don't ask before writing
 `himyc export` prints the same summary as the dialog (for Markdown with its
 length) and asks before writing when the terminal is interactive; `--yes`
 skips the question. It warns when the `-o` name ends in another format's
-extension. Its offline pages embed the house fonts (Paper and Ink) but show
+extension. Its offline pages embed the fonts (Inter and JetBrains Mono) but show
 code without syntax highlighting and lay diagrams out more simply; the reader's
 Export menu includes both.
 
-## Themes
+## Light and dark
 
-The **Theme** menu in the top bar offers 15 themes — Paper and Ink (the
-house day and night themes), Solarized Light and Dark, Dracula, Nord, Gruvbox,
-Monokai, One Dark, GitHub Light, Tokyo Night, Catppuccin Latte and Mocha,
-Rosé Pine and Ayu Light. Each has its own colors and its own serif, sans and
-monospace fonts. **Auto** follows your system between Paper and Ink. Colors
-are adjusted where needed so every theme stays readable (WCAG AA), and focus
-rings and note markers keep 3:1 against what they sit on.
-
-Each entry shows its theme's colors; hover or move to it to see its fonts (the
-menu loads no fonts until then). From the keyboard: ↑ ↓ (and ← → between the
-two columns on a wide window), Home and End, or type a theme's name; Enter or
-Space chooses it, Escape closes the menu. While the menu is open its keys
-don't reach the story behind it. The new theme appears once its fonts are
-loaded (at most a moment), so the page is laid out once.
+The theme button in the top bar (a sun, a moon or a monitor) offers **System**
+(follows your computer), **Light** and **Dark**. Both use Inter for text and
+JetBrains Mono for code, and every color keeps WCAG AA contrast (4.5:1 for
+text, 3:1 for focus rings and note markers). The choice is kept in this
+browser.
 
 ## Where things are kept
 

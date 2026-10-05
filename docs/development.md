@@ -55,23 +55,22 @@ What the suites cover:
 |---|---|
 | `packages/*/test` | schema and validators, diff parsing and signals, git sources, the Claude Code runner (with a fake CLI), pipeline end to end, progress parsing, the server (security, jobs, questions, browser) |
 | `apps/cli/test` | `himyc` end to end with the fake `claude` |
-| `apps/web/test` | the walkthrough model (split rows, note order and anchoring), themes (contrast on every background, fonts present) |
-| `apps/web/e2e` | the stepper, notes and keyboard, Diff links, mobile, the real engine (consent, progress, story, questions), axe in every theme |
+| `apps/web/test` | the walkthrough model (split rows, note order and anchoring), light and dark (contrast on every background, fonts present, Mantine's light variants) |
+| `apps/web/e2e` | the stepper, notes and keyboard, Diff links, mobile, the real engine (consent, progress, story, questions), axe in light and dark |
 
 `scripts/shots.mjs <url> <dir>` takes screenshots of the main views for visual
 review.
 
-## Adding a theme
+## Changing the UI
 
-1. Add a `ThemeDef` to `apps/web/src/design/themes.ts`: palette, syntax
-   colors, and a serif/sans/mono trio.
-2. Install the fonts from Fontsource (`@fontsource-variable/<name>` or
-   `@fontsource/<name>`; open licenses only) and import their CSS in
-   `apps/web/src/design/fonts.ts`.
-3. Run `pnpm check`: the theme test fails if a font isn't imported or the font
-   trio isn't unique; colors that don't reach WCAG AA are adjusted
-   automatically (`ensureContrast`), and the test confirms the result.
-4. Add the theme's id to the axe loop in `apps/web/e2e/a11y.spec.ts`.
+The web app is built on [Mantine](https://mantine.dev) v9 with Tabler icons
+and CSS Modules; `apps/web/DESIGN.md` is the guide (surfaces instead of
+lines, which component for which need, type scale, page targets). The theme
+is `apps/web/src/design/mantine.tsx`; the light and dark palettes (page,
+text, borders, accent, diff and syntax colors) are `design/themes.ts`, and
+`apps/web/test/themes.test.ts` checks their contrast on every background.
+Every screen must work in both schemes and at phone width; the axe loop in
+`apps/web/e2e/a11y.spec.ts` runs in light and dark.
 
 ## Changing a prompt
 

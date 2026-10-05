@@ -60,8 +60,11 @@ that point to existing things.
 - The offline page is a separate build (`vite.export.config.ts`,
   `export/reader.tsx`): the same reader with the story embedded, highlighting
   and diagram layouts precomputed, and no network access.
-- Themes (`design/themes.ts`) are data: palette, fonts, syntax colors. Their
-  CSS is generated at startup, with every text color checked for contrast.
+- Components are Mantine's (`design/mantine.tsx`, driven by the app's theme
+  store so light, dark and System stay in one place). The two palettes
+  (`design/themes.ts`) are data: page, text, accent, diff and syntax colors;
+  their CSS is generated at startup, with every text color checked for
+  contrast.
 
 ## HTTP API
 
