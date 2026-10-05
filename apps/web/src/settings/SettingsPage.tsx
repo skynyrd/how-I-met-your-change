@@ -1,5 +1,5 @@
 import type { ModelOption, ModelSettings, SettingsResponse } from "@himyc/schema";
-import { Alert, Code, Container, Skeleton, Text } from "@mantine/core";
+import { Alert, Card, Code, Container, Skeleton, Switch, Text, Title } from "@mantine/core";
 import { IconAlertTriangle, IconCircleCheck, IconTerminal2 } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { type ApiDataSource, errorText } from "../data/source";
@@ -51,7 +51,7 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
         <Container size="lg" className={styles.container}>
           <PageHeader
             kicker="Settings"
-            title="Models"
+            title="Models and stories"
             description="Every story and every question uses these, through your own Claude Code. Sorting and questions follow the analysis model unless you choose otherwise. Higher effort thinks longer and uses more of your plan."
           />
           {!api.connected ? (
@@ -84,6 +84,28 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
                 effective={settings.effective}
                 onChange={change}
               />
+              <Card component="section" mt="lg" aria-labelledby="story-settings">
+                <Title order={2} size="h3" id="story-settings">
+                  What a story explains
+                </Title>
+                <Switch
+                  mt="md"
+                  label="Explain the tests"
+                  description="Off: test files are set aside under Other changes, never sent to the model and never annotated. Their diff stays one click away."
+                  checked={settings.explainTests}
+                  onChange={async (e) => {
+                    const explainTests = e.currentTarget.checked;
+                    setSettings({ ...settings, explainTests });
+                    setError(null);
+                    try {
+                      setSettings(await api.saveSettings({ explainTests }));
+                      setStatus("Saved. The next story uses this.");
+                    } catch (err) {
+                      setError(errorText(err));
+                    }
+                  }}
+                />
+              </Card>
               <div className={styles.hint}>
                 <IconTerminal2 size={18} stroke={1.8} aria-hidden className={styles.hintIcon} />
                 <Text size="sm" c="dimmed">

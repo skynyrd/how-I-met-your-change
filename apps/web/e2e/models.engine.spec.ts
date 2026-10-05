@@ -27,7 +27,7 @@ function makeRepo(): string {
 
 test("one set of models in Settings, named with their version, never Haiku", async ({ page }) => {
   await page.goto(`/settings#token=${ENGINE_TOKEN}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Models");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Models and stories");
   const main = page.getByLabel("Analysis and writing: model");
   await expect(main.locator("option").first()).toHaveText("Default · Opus 5.5");
   await expect(main.locator('option[value="opus"]')).toHaveText("Opus 5.5 · always the latest");
@@ -65,6 +65,23 @@ test("one set of models in Settings, named with their version, never Haiku", asy
   await page.getByLabel("Sorting the changes: model").selectOption("sonnet");
   await expect(page.getByRole("status")).toHaveText("Saved. The next story uses these models.");
   expect(saved).toEqual({ models: { light: { model: "sonnet" } } });
+});
+
+test("Explain the tests is off by default and saved at once", async ({ page }) => {
+  await page.goto(`/settings#token=${ENGINE_TOKEN}`);
+  const toggle = page.getByRole("switch", { name: "Explain the tests" });
+  await expect(toggle).not.toBeChecked();
+  let saved: unknown;
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    saved = route.request().postDataJSON();
+    const current = await (await route.fetch({ method: "GET" })).json();
+    await route.fulfill({ json: { ...current, explainTests: true } });
+  });
+  await toggle.click();
+  await expect(page.getByRole("status")).toHaveText("Saved. The next story uses this.");
+  await expect(toggle).toBeChecked();
+  expect(saved).toEqual({ explainTests: true });
 });
 
 test("a story says the models from Settings, and the run shows them", async ({ page }) => {

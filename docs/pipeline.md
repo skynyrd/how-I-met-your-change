@@ -33,6 +33,11 @@ against the text.
 1. **Set aside (pretriage)** — deterministic. Units with hard mechanical
    signals (lockfile, generated, vendored, minified, binary, snapshot) go
    straight to *Other changes* with their reason, and are never sent.
+   While the setting **Explain the tests** is off (the default), test files
+   (by path and name, the `test-file` signal) go there too ("Tests are not
+   explained"), and a test the sorting step recognises is moved to *Other*
+   as well: tests are neither sent for writing nor annotated. Their diff
+   stays in the Diff view.
 2. **Sort (triage)** — every remaining unit gets a tier (meaningful,
    supporting, other), a category and a one-line summary; only units set
    aside as *other* get a reason too, since that is the only place readers
@@ -73,7 +78,10 @@ against the text.
    section actually shows, so the model never has to guess a line id) and
    asks for **at least one note per hunk**, top to
    bottom, hunk by hunk — a big hunk may get more, a hunk that only deletes
-   gets its note on a deleted line; typically 2–14 notes. A hunk the body
+   gets its note on a deleted line; typically 2–14 notes. Notes never
+   explain code comments: a comment already explains itself, so a note
+   anchored on a comment line is dropped, and a hunk that only changes
+   comments needs no note (a note on the code next to a comment is fine). A hunk the body
    cites is shown too, so it needs a note as well. If the answer leaves
    hunks without a note, a **follow-up call** asks for just those notes: it
    sends the step's thesis, the notes written so far and only the code of

@@ -102,11 +102,17 @@ Haiku is never used and isn't offered. Changes are saved at once and apply to
 the next story or question. A story told again with other models becomes a
 new story; the old one stays in your library.
 
+**Explain the tests** (off by default): when it is off, test files are set
+aside under *Other changes* — never sent to the model, never annotated — and
+their diff stays one click away in the Diff view. Turn it on to have tests
+explained like the rest of the change.
+
 ```sh
 himyc settings                                   # show them
 himyc settings --model opus --effort xhigh       # analysis and writing
 himyc settings --sorting-model sonnet            # a cheaper model for sorting
 himyc settings --questions-model same            # back to "same as analysis"
+himyc settings --explain-tests on                # explain test files too
 himyc settings --reset                           # the defaults
 ```
 

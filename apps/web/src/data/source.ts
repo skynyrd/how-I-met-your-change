@@ -205,9 +205,13 @@ export class ApiDataSource implements DataSource {
     return (await (await this.request("/api/settings")).json()) as SettingsResponse;
   }
 
-  async saveSettings(models: ModelSettings): Promise<SettingsResponse> {
+  async saveSettings(
+    change: ModelSettings | { models?: ModelSettings; explainTests?: boolean },
+  ): Promise<SettingsResponse> {
+    // a bare ModelSettings (the models form) or a partial change
+    const body = "models" in change || "explainTests" in change ? change : { models: change };
     return (await (
-      await this.request("/api/settings", { method: "PUT", body: JSON.stringify({ models }) })
+      await this.request("/api/settings", { method: "PUT", body: JSON.stringify(body) })
     ).json()) as SettingsResponse;
   }
 
