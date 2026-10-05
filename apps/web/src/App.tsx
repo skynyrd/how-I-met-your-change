@@ -1,4 +1,5 @@
 import { type ChangeStory, describeSource } from "@himyc/schema";
+import { Button, Card, Code, Container, Group } from "@mantine/core";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BrowserRouter,
@@ -28,6 +29,7 @@ import { TopBar } from "./shell/TopBar";
 import { SpecimenPage } from "./specimen/SpecimenPage";
 import { StoryStepper } from "./story/StoryStepper";
 import { usePageTitle } from "./ui/hooks";
+import { PageHeader } from "./ui/PageHeader";
 
 const fixtures = new FixtureDataSource();
 
@@ -197,7 +199,7 @@ function StoryError({ error }: { error: Error }) {
   if (code === "NO_TOKEN")
     return (
       <Message kicker="Reader link needed" title="Open stories through the link himyc prints.">
-        Run <code>pnpm himyc open</code> to get a fresh link to your library.
+        Run <Code>pnpm himyc open</Code> to get a fresh link to your library.
       </Message>
     );
   if (status === 401)
@@ -206,7 +208,7 @@ function StoryError({ error }: { error: Error }) {
         kicker="Reader link expired"
         title="This page’s link is from an earlier launch of himyc."
       >
-        Run <code>pnpm himyc open</code> for a fresh one.
+        Run <Code>pnpm himyc open</Code> for a fresh one.
       </Message>
     );
   if (status === 404 || /^No fixture/.test(error.message))
@@ -237,20 +239,23 @@ function Message({
   return (
     <>
       <TopBar />
-      <main className="page-frame" data-width="narrow">
-        <p className="page-kicker">{kicker}</p>
-        <h1 className="page-title">{title}</h1>
-        <p className={styles.text}>{children}</p>
-        <p className={styles.actions}>
-          <Link to="/" className={styles.primary}>
-            ← Your stories
-          </Link>
-          {api.connected ? (
-            <Link to="/new" className={styles.secondary}>
-              Browse a repository
-            </Link>
-          ) : null}
-        </p>
+      <main>
+        <Container size="lg" className={styles.message}>
+          <Card className={styles.messageCard} padding="xl">
+            <PageHeader kicker={kicker} title={title} />
+            <p className={styles.text}>{children}</p>
+            <Group gap="sm" mt="xl">
+              <Button color="indigo.7" component={Link} to="/">
+                ← Your stories
+              </Button>
+              {api.connected ? (
+                <Button component={Link} to="/new" variant="default">
+                  Browse a repository
+                </Button>
+              ) : null}
+            </Group>
+          </Card>
+        </Container>
       </main>
     </>
   );

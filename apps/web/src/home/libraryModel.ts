@@ -46,11 +46,29 @@ export function reposOf(items: LibraryItem[]): RepoCount[] {
   return list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
+/** The library's status filter: told (complete or partial), in progress (or waiting for you), failed. */
+export type StatusGroup = "told" | "progress" | "failed";
+
+export const STATUS_GROUPS: { value: StatusGroup; label: string }[] = [
+  { value: "told", label: "Told" },
+  { value: "progress", label: "In progress" },
+  { value: "failed", label: "Failed" },
+];
+
+export function statusGroup(i: LibraryItem): StatusGroup {
+  if (i.status === "complete" || i.status === "partial") return "told";
+  // stopped for its size before any model read it: waiting for the reader, not a fault
+  if (i.status === "running" || i.needsConsent || i.waitingForSize) return "progress";
+  return "failed";
+}
+
 export interface LibraryFilter {
   /** A repository's key (RepoCount.key), or "" for all. */
   repo: string;
   /** Words that must all appear in the headline (or the source). */
   q: string;
+  /** One status group, or "" (or nothing) for all. */
+  status?: StatusGroup | "";
 }
 
 export function filterStories<T extends LibraryItem>(items: T[], f: LibraryFilter): T[] {
@@ -58,6 +76,7 @@ export function filterStories<T extends LibraryItem>(items: T[], f: LibraryFilte
   const keyOf = new Map(reposOf(items).map((r) => [r.full, r.key]));
   return items.filter((i) => {
     if (f.repo && (!i.repo || keyOf.get(i.repo.full) !== f.repo)) return false;
+    if (f.status && statusGroup(i) !== f.status) return false;
     if (!words.length) return true;
     const text = `${plainTitle(i.title)} ${i.sourceLabel ?? ""} ${i.source}`.toLowerCase();
     return words.every((w) => text.includes(w));

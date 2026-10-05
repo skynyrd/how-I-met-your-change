@@ -3,40 +3,25 @@
   color: var(--ink-2);
 }
 
+/* a page that only says something (not found, expired link): one card */
+.message {
+  padding-top: var(--s-7);
+  padding-bottom: var(--s-8);
+}
+
+.messageCard {
+  max-width: 40rem;
+}
+
 .text {
-  margin-top: var(--s-4);
   max-width: var(--measure);
-  color: var(--ink-2);
+  margin-top: calc(-1 * var(--s-3));
+  color: var(--mantine-color-dimmed);
   overflow-wrap: anywhere;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-3) var(--s-5);
-  margin-top: var(--s-6);
-  font-family: var(--font-sans);
-  font-size: var(--text-ui);
-}
-
-.primary,
-.secondary {
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.3em;
-}
-
-.primary {
-  font-weight: 500;
-  color: var(--mark-ink);
-  text-decoration-color: var(--mark);
-}
-
-.secondary {
-  color: var(--ink-2);
-  text-decoration-color: var(--ink-3);
-}
-
-.primary:hover,
-.secondary:hover {
-  text-decoration-thickness: 2px;
+@media (max-width: 700px) {
+  .message {
+    padding-top: var(--s-5);
+  }
 }

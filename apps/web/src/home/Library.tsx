@@ -1,21 +1,40 @@
+import {
+  Anchor,
+  Badge,
+  Button,
+  Group,
+  NativeSelect,
+  SegmentedControl,
+  Text,
+  TextInput,
+} from "@mantine/core";
+import { IconSearch } from "@tabler/icons-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { StoryListItem } from "../data/source";
+import { EmptyState } from "../ui/EmptyState";
 import styles from "./Library.module.css";
-import { filterStories, plainTitle, reposOf } from "./libraryModel";
+import {
+  filterStories,
+  plainTitle,
+  reposOf,
+  STATUS_GROUPS,
+  type StatusGroup,
+  statusGroup,
+} from "./libraryModel";
 import { StoryCard } from "./StoryCard";
 
 /** With more stories than this, the library offers filters. */
 const FILTER_FROM = 5;
-/** With more repositories than this, they are picked from a menu instead of buttons. */
-const MAX_REPO_BUTTONS = 6;
 
 export const hrefOf = (item: StoryListItem) =>
   item.jobId
     ? `/run/${item.jobId}`
     : `${item.kind === "fixture" ? "/fixture" : "/s"}/${encodeURIComponent(item.id)}`;
 
-/** "Your stories": a grid of story cards, filterable by repository and headline. */
+const isStatus = (s: string | null): s is StatusGroup => STATUS_GROUPS.some((g) => g.value === s);
+
+/** "Your stories": a grid of story cards, filterable by headline, repository and status. */
 export function Library({
   items,
   onDelete,
@@ -29,16 +48,23 @@ export function Library({
   const filterable = items.length >= FILTER_FROM;
   const wanted = filterable ? params.get("repo") : null;
   const repo = repos.some((r) => r.key === wanted) ? wanted! : "";
+  const wantedStatus = filterable ? params.get("status") : null;
+  const status = isStatus(wantedStatus) ? wantedStatus : "";
   // two repositories of the same name are told apart on their cards too
   const labelOf = useMemo(() => new Map(repos.map((r) => [r.full, r.name])), [repos]);
   const q = filterable ? (params.get("q") ?? "") : "";
-  const shown = useMemo(() => filterStories(items, { repo, q }), [items, repo, q]);
+  const shown = useMemo(() => filterStories(items, { repo, q, status }), [items, repo, q, status]);
+  const counts = useMemo(() => {
+    const c: Record<StatusGroup, number> = { told: 0, progress: 0, failed: 0 };
+    for (const i of items) c[statusGroup(i)]++;
+    return c;
+  }, [items]);
   const [said, setSaid] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const now = useMemo(() => new Date(), []);
   const qId = useId();
 
-  const set = (key: "repo" | "q", value: string) =>
+  const set = (key: "repo" | "q" | "status", value: string) =>
     setParams(
       (p) => {
         const next = new URLSearchParams(p);
@@ -62,64 +88,54 @@ export function Library({
     <section className={styles.section} aria-labelledby="library">
       <div className={styles.head}>
         <h2 id="library" className={styles.title} ref={heading} tabIndex={-1}>
-          Your stories <span className={styles.count}>{items.length}</span>
+          Your stories{" "}
+          <Badge component="span" color="gray" variant="light" size="md" className={styles.count}>
+            {items.length}
+          </Badge>
         </h2>
       </div>
       {filterable ? (
         <search className={styles.filters} aria-label="Filter your stories">
-          {repos.length > 1 && repos.length <= MAX_REPO_BUTTONS ? (
-            <fieldset className={styles.repoFilter}>
-              <legend className="visually-hidden">Repository</legend>
-              <button
-                type="button"
-                className={styles.chip}
-                aria-pressed={!repo}
-                onClick={() => set("repo", "")}
-              >
-                All <span className={styles.chipCount}>{items.length}</span>
-              </button>
-              {repos.map((r) => (
-                <button
-                  key={r.key}
-                  type="button"
-                  className={styles.chip}
-                  aria-pressed={repo === r.key}
-                  title={r.full}
-                  onClick={() => set("repo", repo === r.key ? "" : r.key)}
-                >
-                  <span className={styles.chipName}>{r.name}</span>{" "}
-                  <span className={styles.chipCount}>{r.count}</span>
-                </button>
-              ))}
-            </fieldset>
-          ) : repos.length > MAX_REPO_BUTTONS ? (
-            <label className={styles.repoSelect}>
-              <span>Repository</span>
-              <select value={repo} onChange={(e) => set("repo", e.target.value)}>
-                <option value="">All repositories ({items.length})</option>
-                {repos.map((r) => (
-                  <option key={r.key} value={r.key}>
-                    {r.name} ({r.count})
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <span className={styles.search}>
-            <label htmlFor={qId} className="visually-hidden">
-              Filter headlines
-            </label>
-            <input
-              id={qId}
-              type="search"
-              className={styles.searchInput}
-              placeholder="Filter headlines…"
-              value={q}
-              onChange={(e) => set("q", e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
+          <TextInput
+            id={qId}
+            type="search"
+            className={styles.search}
+            label="Filter headlines"
+            labelProps={{ className: "visually-hidden" }}
+            placeholder="Filter headlines…"
+            leftSection={<IconSearch size={16} stroke={1.8} aria-hidden />}
+            value={q}
+            onChange={(e) => set("q", e.currentTarget.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          {repos.length > 1 ? (
+            <NativeSelect
+              className={styles.repo}
+              label="Repository"
+              labelProps={{ className: "visually-hidden" }}
+              value={repo}
+              onChange={(e) => set("repo", e.currentTarget.value)}
+              data={[
+                { value: "", label: `All repositories (${items.length})` },
+                ...repos.map((r) => ({ value: r.key, label: `${r.name} (${r.count})` })),
+              ]}
             />
-          </span>
+          ) : null}
+          <SegmentedControl
+            className={styles.statusFilter}
+            aria-label="Status"
+            value={status || "all"}
+            onChange={(v) => set("status", v === "all" ? "" : v)}
+            data={[
+              { value: "all", label: "All" },
+              ...STATUS_GROUPS.map((g) => ({
+                value: g.value,
+                label: g.label,
+                disabled: !counts[g.value] && status !== g.value,
+              })),
+            ]}
+          />
         </search>
       ) : null}
       <p className={styles.live} role="status">
@@ -142,21 +158,30 @@ export function Library({
           ))}
         </ul>
       ) : (
-        <p className={styles.empty}>
-          No stories match{q ? ` “${q}”` : ""}
-          {repo ? ` in ${repo}` : ""}.{" "}
-          <button
-            type="button"
-            className={styles.inlineButton}
-            onClick={() => {
-              setParams(new URLSearchParams(), { replace: true, preventScrollReset: true });
-              // the button goes away with the empty state: keep focus on the list's heading
-              heading.current?.focus();
-            }}
-          >
-            Show all stories
-          </button>
-        </p>
+        <div className={styles.noMatch}>
+          <EmptyState
+            icon={<IconSearch size={22} stroke={1.8} />}
+            title={
+              <>
+                No stories match{q ? ` “${q}”` : ""}
+                {repo ? ` in ${repo}` : ""}
+                {status ? ` (${STATUS_GROUPS.find((g) => g.value === status)?.label})` : ""}
+              </>
+            }
+            action={
+              <Button
+                variant="default"
+                onClick={() => {
+                  setParams(new URLSearchParams(), { replace: true, preventScrollReset: true });
+                  // the button goes away with the empty state: keep focus on the list's heading
+                  heading.current?.focus();
+                }}
+              >
+                Show all stories
+              </Button>
+            }
+          />
+        </div>
       )}
     </section>
   );
@@ -169,12 +194,19 @@ export function ReferenceStories({ items }: { items: StoryListItem[] }) {
     <section className={styles.section} data-variant="reference" aria-labelledby="examples">
       <div className={styles.head}>
         <h2 id="examples" className={styles.title}>
-          Reference stories <span className={styles.count}>{items.length}</span>
+          Reference stories{" "}
+          <Badge component="span" color="gray" variant="light" size="md" className={styles.count}>
+            {items.length}
+          </Badge>
         </h2>
-        <p className={styles.headNote}>
-          Hand-written examples used to design and test the reader.{" "}
-          <Link to="/specimen">Design specimen →</Link>
-        </p>
+        <Group gap="xs" wrap="wrap">
+          <Text size="sm" c="dimmed">
+            Hand-written examples used to design and test the reader.
+          </Text>
+          <Anchor component={Link} to="/specimen" size="sm">
+            Design specimen
+          </Anchor>
+        </Group>
       </div>
       <ul className={styles.grid}>
         {items.map((i) => (

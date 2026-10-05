@@ -1,15 +1,11 @@
+import { ActionIcon, Badge, Button, Card, Progress, Text, Tooltip } from "@mantine/core";
+import { IconTrash } from "@tabler/icons-react";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { StoryListItem } from "../data/source";
+import { StatusBadge } from "../ui/StatusBadge";
 import styles from "./Library.module.css";
-import {
-  countParts,
-  dateText,
-  modelNames,
-  modelsTitle,
-  plainTitle,
-  STATUS_TEXT,
-} from "./libraryModel";
+import { countParts, dateText, modelNames, modelsTitle, plainTitle } from "./libraryModel";
 
 const STATUS_TITLE: Partial<Record<StoryListItem["status"], string>> = {
   partial: "Parts of this story could not be written",
@@ -43,8 +39,8 @@ function Parts({
 }
 
 /**
- * One story in the library: a flat card that is a single link to the story
- * (its name is the headline), with badges for the repository and the change.
+ * One story in the library: a card that is a single link to the story (its
+ * name is the headline), with badges for the repository and the change.
  */
 export function StoryCard({
   item,
@@ -76,13 +72,15 @@ export function StoryCard({
   const live = !!item.jobId;
   // stopped for its size before any model read it: a decision to make, not a fault
   const waiting = item.status === "failed" && !!item.waitingForSize;
-  const status = waiting ? "waiting" : item.status;
+  const status = waiting || item.needsConsent ? "waiting" : item.status;
+  const telling = item.status === "running" && !item.needsConsent;
   const changed = item.changedAt && !live ? dateText(item.changedAt, now) : "";
   const told = dateText(item.generatedAt, now, true);
   const dates = [
     changed ? `Changed ${changed}` : "",
     told ? `${live ? "Started" : "Told"} ${told}` : "",
   ].filter(Boolean);
+  const models = modelNames(item);
 
   const remove = async () => {
     if (!onDelete) return;
@@ -97,30 +95,46 @@ export function StoryCard({
   };
 
   return (
-    <li className={styles.card} data-status={status} data-kind={item.kind}>
+    <Card
+      component="li"
+      className={styles.card}
+      data-status={status}
+      data-kind={item.kind}
+      padding="lg"
+    >
       <div className={styles.top}>
         <span className={styles.badges}>
           {item.repo ? (
-            <span className={styles.repo} title={item.repo.full}>
+            <Badge
+              color="gray"
+              variant="light"
+              className={styles.badge}
+              title={item.repo.full}
+              classNames={{ label: styles.badgeLabel }}
+            >
               <span className="visually-hidden">Repository </span>
               {repoLabel ?? item.repo.name}
-            </span>
+            </Badge>
           ) : null}
           {item.sourceLabel ? (
-            <span className={styles.change} title={item.source}>
+            <Badge
+              color="gray"
+              variant="default"
+              className={`${styles.badge} ${styles.change}`}
+              title={item.source}
+              classNames={{ label: styles.badgeLabel }}
+            >
               {item.sourceLabel}
-            </span>
+            </Badge>
           ) : null}
         </span>
         <span
           className={styles.status}
-          data-status={status}
           title={
             waiting ? "Stopped for its size before any model read it" : STATUS_TITLE[item.status]
           }
         >
-          {item.status === "failed" && !waiting ? <span aria-hidden>✕ </span> : null}
-          {item.needsConsent || waiting ? "Waiting for your OK" : STATUS_TEXT[item.status]}
+          <StatusBadge status={status} />
         </span>
       </div>
 
@@ -130,12 +144,20 @@ export function StoryCard({
         </Link>
       </h3>
 
-      {item.note ? <p className={styles.note}>{item.note}</p> : null}
+      {item.note ? (
+        <Text size="sm" c="dimmed" className={styles.note}>
+          {item.note}
+        </Text>
+      ) : null}
 
-      <div className={styles.facts}>
-        <Parts parts={modelNames(item)} className={styles.models} title={modelsTitle(item)} />
-        {live ? (
-          <p>
+      {live ? (
+        <div className={styles.running}>
+          {telling ? (
+            <Progress.Root size="sm" aria-hidden className={styles.progress}>
+              <Progress.Section value={100} striped animated withAria={false} />
+            </Progress.Root>
+          ) : null}
+          <p className={styles.counts}>
             {item.needsConsent
               ? "Open it to review what would be sent."
               : waiting
@@ -144,9 +166,12 @@ export function StoryCard({
                   ? "Open it to see why, and what you can do."
                   : "Open it to follow along."}
           </p>
-        ) : (
-          <Parts parts={countParts(item)} />
-        )}
+        </div>
+      ) : (
+        <Parts parts={countParts(item)} className={styles.counts} />
+      )}
+
+      <div className={styles.foot}>
         {confirming ? (
           <fieldset
             className={styles.confirm}
@@ -159,67 +184,68 @@ export function StoryCard({
           >
             <legend>Delete this story and its saved questions?</legend>
             <span className={styles.confirmActions}>
-              <button
-                type="button"
-                className={styles.danger}
+              <Button
+                size="xs"
+                color="red.9"
                 onClick={remove}
-                disabled={busy}
+                loading={busy}
                 aria-describedby={`${id}-title`}
               >
-                {busy ? "Deleting…" : "Delete"}
-              </button>
-              <button
-                type="button"
+                Delete
+              </Button>
+              <Button
+                size="xs"
+                variant="default"
                 ref={keep}
-                className={styles.quiet}
                 onClick={() => setConfirming(false)}
                 disabled={busy}
               >
                 Keep
-              </button>
+              </Button>
             </span>
-            {error ? (
-              <p className={styles.cardError} role="alert">
-                {error}
-              </p>
-            ) : null}
           </fieldset>
         ) : (
-          <div className={styles.foot}>
-            <Parts parts={dates} className={styles.dates} />
+          <>
+            <div className={styles.meta}>
+              <Parts parts={dates} className={styles.dates} />
+              <Parts parts={models} className={styles.models} title={modelsTitle(item)} />
+            </div>
             {onDelete && !item.jobId ? (
-              <button
-                type="button"
-                ref={del}
-                className={styles.delete}
-                aria-describedby={`${id}-title`}
-                onClick={() => {
-                  asked.current = true;
-                  setConfirming(true);
-                }}
-              >
-                Delete
-              </button>
+              <Tooltip label="Delete this story">
+                <ActionIcon
+                  ref={del}
+                  className={styles.delete}
+                  aria-label="Delete"
+                  aria-describedby={`${id}-title`}
+                  onClick={() => {
+                    asked.current = true;
+                    setConfirming(true);
+                  }}
+                >
+                  <IconTrash size={18} stroke={1.8} />
+                </ActionIcon>
+              </Tooltip>
             ) : onDelete && item.jobId && item.status === "failed" ? (
               // a failed run saved no story: dismissing it deletes nothing
-              <button
-                type="button"
-                className={styles.dismiss}
+              <Button
+                size="xs"
+                variant="default"
+                className={styles.action}
                 aria-describedby={`${id}-title`}
                 onClick={remove}
-                disabled={busy}
+                loading={busy}
               >
-                {busy ? "Dismissing…" : "Dismiss"}
-              </button>
+                Dismiss
+              </Button>
             ) : null}
-          </div>
+          </>
         )}
-        {error && !confirming ? (
-          <p className={styles.cardError} role="alert">
-            {error}
-          </p>
-        ) : null}
       </div>
-    </li>
+      {error ? (
+        <p className={styles.cardError} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </Card>
   );
 }

@@ -18,6 +18,34 @@ export function rel(iso: string, now = Date.now()): string {
 }
 
 /**
+ * A folder's path as breadcrumbs, each with the path it opens:
+ * "/home/me/code" → "/", "home", "me", "code"; "C:\\work\\api" → "C:\\", "work", "api".
+ */
+export function crumbs(path: string): { name: string; path: string }[] {
+  const win = /^[A-Za-z]:[\\/]/.test(path) || (path.includes("\\") && !path.includes("/"));
+  const sep = win ? "\\" : "/";
+  const parts = path.split(/[\\/]+/).filter(Boolean);
+  if (!parts.length) return [{ name: sep, path: sep }];
+  const out: { name: string; path: string }[] = [];
+  let at: string;
+  if (win && /^[A-Za-z]:$/.test(parts[0]!)) {
+    at = `${parts.shift()}${sep}`;
+    out.push({ name: at, path: at });
+  } else {
+    at = sep;
+    out.push({ name: sep, path: sep });
+  }
+  for (const p of parts) {
+    at = at.endsWith(sep) ? `${at}${p}` : `${at}${sep}${p}`;
+    out.push({ name: p, path: at });
+  }
+  return out;
+}
+
+/** The last part of a path: "/home/me/code/bovi" → "bovi". */
+export const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+
+/**
  * The range offered first: the current branch since it left the default
  * branch (like a pull request) when they differ, otherwise the last commit.
  */

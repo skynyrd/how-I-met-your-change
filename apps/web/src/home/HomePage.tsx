@@ -1,5 +1,17 @@
 import type { DirListing } from "@himyc/schema";
 import {
+  Alert,
+  Anchor,
+  Button,
+  Card,
+  Code,
+  Container,
+  Skeleton,
+  Text,
+  TextInput,
+} from "@mantine/core";
+import { IconAlertTriangle, IconArrowRight, IconBooks, IconPlus } from "@tabler/icons-react";
+import {
   type FormEvent,
   useCallback,
   useEffect,
@@ -17,6 +29,8 @@ import {
   type StoryListItem,
 } from "../data/source";
 import { TopBar } from "../shell/TopBar";
+import { EmptyState } from "../ui/EmptyState";
+import { PageHeader } from "../ui/PageHeader";
 import styles from "./HomePage.module.css";
 import { Library, ReferenceStories } from "./Library";
 
@@ -177,69 +191,112 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
   return (
     <>
       <TopBar />
-      <main className={`page-frame ${styles.page}`}>
-        <header className={styles.intro}>
-          <h1 className={`page-title ${styles.title}`}>
-            Every change has a story. Read it before you read the diff.
-          </h1>
-          {api.connected ? (
-            <NewStory api={api} cwd={cwd} />
-          ) : (
-            <div className={styles.offline}>
-              <p className={styles.lede}>
-                Start one from a terminal, with a pull request, a commit, or a local range:
-              </p>
-              <pre className={styles.commands}>
-                <code>
+      <main className={styles.page}>
+        <Container size="xl" className={styles.container}>
+          <PageHeader
+            title="Stories"
+            description="Every change has a story. Read it before you read the diff."
+            actions={
+              api.connected ? (
+                <Button
+                  color="indigo.7"
+                  component={Link}
+                  to="/new"
+                  leftSection={<IconPlus size={16} stroke={2} />}
+                >
+                  New story
+                </Button>
+              ) : null
+            }
+          />
+
+          <Card>
+            <h2 className={styles.cardTitle}>Tell the story of a change</h2>
+            {api.connected ? (
+              <NewStory api={api} cwd={cwd} />
+            ) : (
+              <div className={styles.offline}>
+                <Text c="dimmed" size="sm">
+                  Start one from a terminal, with a pull request, a commit, or a local range:
+                </Text>
+                <Code block className={styles.commands}>
                   {
                     "pnpm himyc https://github.com/owner/repo/pull/123\npnpm himyc main...my-branch\npnpm himyc open        # your library, in the browser"
                   }
-                </code>
-              </pre>
-            </div>
-          )}
-        </header>
-
-        {loaded === null ? (
-          <p className={styles.status}>Looking for stories…</p>
-        ) : api.connected && loaded.error && !stories.length ? (
-          <section className={styles.emptySection} aria-labelledby="library">
-            <h2 id="library" className={styles.sectionTitle}>
-              Your stories
-            </h2>
-            <p className={styles.problem} role="alert">
-              {loaded.error.stale ? (
-                <>
-                  This page&rsquo;s link is from an earlier launch of <code>himyc</code>. Run{" "}
-                  <code>pnpm himyc open</code> for a fresh one.
-                </>
-              ) : (
-                `The library could not be loaded: ${loaded.error.message}`
-              )}
-            </p>
-          </section>
-        ) : stories.length ? (
-          <Library items={stories} onDelete={onDelete} />
-        ) : (
-          <section className={styles.emptySection} aria-labelledby="library">
-            <h2 id="library" className={styles.sectionTitle}>
-              Your stories
-            </h2>
-            {api.connected ? (
-              <p className={styles.emptyText}>
-                No stories yet. Paste a link above, or <Link to="/new">browse a repository</Link>{" "}
-                and pick a commit. Every story you tell is kept here.
-              </p>
-            ) : (
-              <p className={styles.emptyText}>
-                Your library opens through the link <code>himyc</code> prints. Run{" "}
-                <code>pnpm himyc open</code> to see the stories you have told.
-              </p>
+                </Code>
+              </div>
             )}
-          </section>
-        )}
+          </Card>
 
-        {fixtures.length ? <ReferenceStories items={fixtures} /> : null}
+          {loaded === null ? (
+            <section className={styles.section} aria-labelledby="library" aria-busy="true">
+              <h2 id="library" className={styles.sectionTitle}>
+                Your stories
+              </h2>
+              <p className="visually-hidden">Looking for stories…</p>
+              <div className={styles.skeletons} aria-hidden>
+                {[0, 1, 2].map((n) => (
+                  <Skeleton key={n} height={148} radius="md" />
+                ))}
+              </div>
+            </section>
+          ) : api.connected && loaded.error && !stories.length ? (
+            <section className={styles.section} aria-labelledby="library">
+              <h2 id="library" className={styles.sectionTitle}>
+                Your stories
+              </h2>
+              <Alert
+                color={loaded.error.stale ? "yellow" : "red"}
+                icon={<IconAlertTriangle size={18} stroke={1.8} />}
+                title={
+                  loaded.error.stale ? "This link has expired" : "The library could not be loaded"
+                }
+              >
+                {loaded.error.stale ? (
+                  <>
+                    This page&rsquo;s link is from an earlier launch of <Code>himyc</Code>. Run{" "}
+                    <Code>pnpm himyc open</Code> for a fresh one.
+                  </>
+                ) : (
+                  loaded.error.message
+                )}
+              </Alert>
+            </section>
+          ) : stories.length ? (
+            <Library items={stories} onDelete={onDelete} />
+          ) : (
+            <section className={styles.section} aria-labelledby="library">
+              <h2 id="library" className={styles.sectionTitle}>
+                Your stories
+              </h2>
+              <div className={styles.empty}>
+                {api.connected ? (
+                  <EmptyState
+                    icon={<IconBooks size={22} stroke={1.8} />}
+                    title="No stories yet"
+                    action={
+                      <Button component={Link} to="/new" variant="default">
+                        Browse a repository
+                      </Button>
+                    }
+                  >
+                    Paste a link above, or browse a repository and pick a commit. Every story you
+                    tell is kept here.
+                  </EmptyState>
+                ) : (
+                  <EmptyState
+                    icon={<IconBooks size={22} stroke={1.8} />}
+                    title="Your library opens through himyc’s link"
+                  >
+                    Run <Code>pnpm himyc open</Code> to see the stories you have told.
+                  </EmptyState>
+                )}
+              </div>
+            </section>
+          )}
+
+          {fixtures.length ? <ReferenceStories items={fixtures} /> : null}
+        </Container>
       </main>
     </>
   );
@@ -252,7 +309,7 @@ interface InputError {
   browse?: string;
 }
 
-/** The quiet input (Epic 08 `QuietInput`): one line, an underline, no box chrome. */
+/** One input for any change: a link, a path, a revision or a range. */
 function NewStory({
   api,
   cwd,
@@ -291,70 +348,101 @@ function NewStory({
   };
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
-      <label htmlFor="new-story" className={styles.label}>
-        A pull request or commit URL, a local path, a revision or a range:
-      </label>
       <div className={styles.field}>
-        <input
+        <TextInput
           id="new-story"
           className={styles.input}
+          classNames={{ input: styles.inputBox }}
+          label="A pull request or commit URL, a local path, a revision or a range"
+          size="md"
           value={input}
           onChange={(e) => {
-            setInput(e.target.value);
+            setInput(e.currentTarget.value);
             // the message was about what was typed before
             if (error) setError(null);
           }}
           placeholder="https://github.com/owner/repo/pull/123"
           autoComplete="off"
           spellCheck={false}
-          aria-invalid={error ? true : undefined}
+          error={!!error}
           aria-describedby={
             error ? "new-story-error" : cwd !== undefined ? "new-story-where" : undefined
           }
         />
-        <button type="submit" className={styles.go} disabled={busy || !input.trim()}>
-          {busy ? "Checking…" : "Tell the story →"}
-        </button>
+        <Button
+          color="indigo.7"
+          type="submit"
+          size="md"
+          className={styles.go}
+          disabled={!input.trim()}
+          loading={busy}
+          rightSection={<IconArrowRight size={16} stroke={2} />}
+        >
+          Tell the story
+        </Button>
       </div>
       {error ? (
-        <div id="new-story-error" className={styles.error} role="alert">
-          <p>{error.message}</p>
+        <Alert
+          id="new-story-error"
+          className={styles.error}
+          color="red"
+          variant="light"
+          icon={<IconAlertTriangle size={18} stroke={1.8} />}
+        >
+          <span className={styles.errorText}>{error.message}</span>
           {error.browse ? (
-            <p>
-              <Link to={`/new?path=${encodeURIComponent(error.browse)}`}>
-                Browse from {error.browse} →
-              </Link>
-            </p>
+            <Anchor
+              component={Link}
+              to={`/new?path=${encodeURIComponent(error.browse)}`}
+              className={styles.errorMore}
+            >
+              Browse from {error.browse} →
+            </Anchor>
           ) : error.hint ? (
-            <p className={styles.errorHint}>{error.hint}</p>
+            <span className={styles.errorHint}>{error.hint}</span>
           ) : null}
-        </div>
+        </Alert>
       ) : null}
-      {cwd === undefined ? null : (
-        <p id="new-story-where" className={styles.where}>
-          {cwd ? (
-            <>
-              Revisions and ranges are read in <strong>{cwd.name}</strong>{" "}
-              {/* the path gives way (ellipsis, full in the tooltip) so "change" stays on its line */}
-              <span className={styles.whereRest}>
-                (
-                <span className={styles.wherePath} title={cwd.root}>
-                  {cwd.root}
+      <div className={styles.foot}>
+        {cwd === undefined ? null : (
+          <p id="new-story-where" className={styles.where}>
+            {cwd ? (
+              <>
+                Revisions and ranges are read in <strong>{cwd.name}</strong>{" "}
+                {/* the path gives way (ellipsis, full in the tooltip) so "change" stays on its line */}
+                <span className={styles.whereRest}>
+                  (
+                  <span className={styles.wherePath} title={cwd.root}>
+                    {cwd.root}
+                  </span>
+                  ) ·{" "}
+                  <Anchor
+                    fz="inherit"
+                    component={Link}
+                    to={`/new?path=${encodeURIComponent(cwd.root)}`}
+                  >
+                    change
+                  </Anchor>
                 </span>
-                ) · <Link to={`/new?path=${encodeURIComponent(cwd.root)}`}>change</Link>
-              </span>
-            </>
-          ) : (
-            <>
-              Revisions need a repository — <Link to="/new">browse to pick one</Link>
-            </>
-          )}
+              </>
+            ) : (
+              <>
+                Revisions need a repository —{" "}
+                <Anchor fz="inherit" component={Link} to="/new">
+                  browse to pick one
+                </Anchor>
+              </>
+            )}
+          </p>
+        )}
+        <p className={styles.alt}>
+          or{" "}
+          <Anchor fz="inherit" component={Link} to="/new">
+            browse a repository
+          </Anchor>{" "}
+          and pick a commit, a branch or a range
         </p>
-      )}
-      <p className={styles.alt}>
-        <span>or</span> <Link to="/new">browse a repository</Link>
-        <span> and pick a commit, a branch or a range</span>
-      </p>
+      </div>
     </form>
   );
 }
