@@ -129,15 +129,17 @@ const stepHunks = [
 const noteOn = (id) => {
   {
     const h = hunks.get(id);
-    const line = h?.lines.find((x) => x.mark === "+") ?? h?.lines.find((x) => x.mark === "-");
+    // like a real note: on a line of code, never on a comment or a blank line
+    const code = (x) => x.text.trim() !== "" && !/^(\/\/|\/\*|\*|#|--|<!--)/.test(x.text.trim());
+    const line =
+      h?.lines.find((x) => x.mark === "+" && code(x)) ??
+      h?.lines.find((x) => x.mark === "-" && code(x));
     if (!line) return [];
     // like a real note: names in backticks (an unquoted snake_case path would read as *emphasis*)
     const file = h.path.slice(h.path.lastIndexOf("/") + 1);
-    const code = line.text.trim().slice(0, 48).replace(/`/g, "'");
+    const snippet = line.text.trim().slice(0, 48).replace(/`/g, "'");
     const what = line.mark === "+" ? "is new here" : "is removed here";
-    return [
-      { at: line.id, text: `In \`${file}\`, ${code ? `\`${code}\`` : "a blank line"} ${what}.` },
-    ];
+    return [{ at: line.id, text: `In \`${file}\`, \`${snippet}\` ${what}.` }];
   }
 };
 /**

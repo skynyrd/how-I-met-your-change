@@ -402,7 +402,8 @@ function scriptedModel(
         for (const line of blocks.split("\n")) {
           const h = /^@@ (F\d+\.H\d+)\s/.exec(line);
           if (h) hunk = h[1]!;
-          const l = /^(L\d+)\s+[+-] /.exec(line);
+          // a line of code: not blank, not a comment
+          const l = /^(L\d+)\s+[+-] +(?!\/\/|#|\*|\/\*)\S/.exec(line);
           if (l && hunk && !out.some((n) => n.at.startsWith(`${hunk}.`)))
             out.push({ at: `${hunk}.${l[1]}`, text: "Derives the key from the order." });
         }
@@ -606,18 +607,38 @@ describe("analyzeChange (fake model, real git + inventory)", () => {
     expect(notes).toHaveLength(1);
     expect(notes[0]!.prompt).toContain(`${lines("service.ts")[0]}: the key`);
     expect(notes[0]!.prompt).toContain(`@@ ${keysHunk} `);
+    expect(keysLine).toBeDefined();
     expect(notes[0]!.prompt).not.toContain("src/payments/service.ts");
     expect(notes[0]!.prompt.length).toBeLessThan(step[0]!.prompt.length / 2);
     const c1 = story.concepts.find((c) => c.id === "C1")!;
+    // keys.ts starts with a doc comment: its note explains the function, not the comment
     expect(c1.presentation.annotations!.map((a) => a.at)).toEqual([
       lines("service.ts")[0],
-      keysLine,
+      lines("keys.ts")[1],
     ]);
     // C2's single hunk was covered at once: no follow-up for it
     expect(notes[0]!.prompt).toContain('C1 "Idempotency keys"');
     // a follow-up completes a step; it doesn't count as one more
     expect(story.status).toBe("complete");
     expect(runner.calls.filter((c) => c.prompt.includes("output has these problems"))).toEqual([]);
+  });
+
+  it("never keeps a note on a comment line, and doesn't ask for comment-only blocks", async () => {
+    const base = scriptedModel();
+    const { lines } = ids(input.inventory);
+    const keysLine = lines("keys.ts")[0]!; // "/** Stable per order … */"
+    const handler: FakeHandler = async (call, attempt) => {
+      const r = await base(call, attempt);
+      if (call.schemaName !== "present" || !call.prompt.includes("keys.ts")) return r;
+      const v = r.value as PresentCall;
+      return {
+        value: { ...v, annotations: [...v.annotations, { at: keysLine, text: "A doc comment." }] },
+      };
+    };
+    const { story } = await run(handler).result;
+    const all = story.concepts.flatMap((c) => c.presentation.annotations ?? []);
+    expect(all.some((a) => a.at === keysLine)).toBe(false);
+    expect(all.some((a) => a.text === "A doc comment.")).toBe(false);
   });
 
   it("keeps the step when the follow-up for skipped blocks fails", async () => {

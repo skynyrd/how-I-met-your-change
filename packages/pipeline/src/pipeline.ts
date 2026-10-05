@@ -66,6 +66,7 @@ import {
   TriageCall,
 } from "./schemas";
 import {
+  commentLines,
   describeHunks,
   printedHunks,
   stepHunks,
@@ -833,6 +834,9 @@ class StoryRun {
               ],
             },
           );
+          // a note on a comment only repeats the comment: drop it (its block may then get a follow-up note on code)
+          const comments = commentLines(this.input.inventory);
+          out.annotations = out.annotations.filter((a) => !comments.has(a.at));
           // blocks the walkthrough skipped: ask for just their notes, not the whole step again
           const gaps = unannotatedHunks(out, hunks, this.input.inventory);
           if (gaps.length) await this.completeNotes(c, out, gaps);
@@ -878,10 +882,13 @@ class StoryRun {
         ),
       )
       .join("\n\n");
+    const comments = commentLines(inv);
     const changed = new Set(
       inv.hunks
         .filter((h) => want.has(h.id))
-        .flatMap((h) => h.lines.filter((l) => l.kind !== "context").map((l) => l.id)),
+        .flatMap((h) =>
+          h.lines.filter((l) => l.kind !== "context" && !comments.has(l.id)).map((l) => l.id),
+        ),
     );
     const user = [
       section("step", `${c.id} "${c.title}"\nKicker: ${c.kicker}\nThesis: ${c.thesis}`),
@@ -903,7 +910,7 @@ class StoryRun {
           v.annotations.forEach((a, i) => {
             if (!changed.has(a.at))
               out.push(
-                `note ${i + 1} is at ${a.at}, which is not a changed line of a block under <blocks_without_notes>`,
+                `note ${i + 1} is at ${a.at}, which is not a changed line of code (comments don't count) of a block under <blocks_without_notes>`,
               );
             if (!a.text.trim()) out.push(`note ${i + 1} is empty`);
           });

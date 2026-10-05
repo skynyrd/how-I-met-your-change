@@ -1,6 +1,7 @@
 // The walkthrough of a step (Epic 07 S7 / Epic 09): the reader shows a
 // concept's change as one diff block per hunk and the PRESENT notes as
 // numbered tooltips. Every hunk on screen should have a note, in reading order.
+import { detectLanguage, isCommentLine } from "@himyc/inventory";
 import {
   type ChangeInventory,
   extractTokens,
@@ -21,6 +22,26 @@ export interface StepHunk {
   newLines: number;
   additions: number;
   deletions: number;
+  /** Every changed line is a comment (or blank): the code explains itself, no note. */
+  commentsOnly: boolean;
+}
+
+const commentCache = new WeakMap<ChangeInventory, Set<string>>();
+
+/**
+ * The changed lines that are comments or blank. Notes never sit on them: a
+ * comment already explains itself, so a note explains the code instead.
+ */
+export function commentLines(inv: ChangeInventory): Set<string> {
+  let out = commentCache.get(inv);
+  if (out) return out;
+  out = new Set();
+  const lang = new Map(inv.files.map((f) => [f.id, detectLanguage(f.path)]));
+  for (const h of inv.hunks)
+    for (const l of h.lines)
+      if (l.kind !== "context" && isCommentLine(l.text, lang.get(h.fileId))) out.add(l.id);
+  commentCache.set(inv, out);
+  return out;
 }
 
 /** The hunks of these units, in the order git shows them (the reader's default order). */
@@ -35,6 +56,7 @@ export function stepHunks(inv: ChangeInventory, unitIds: string[]): StepHunk[] {
 export function describeHunks(inv: ChangeInventory, hunkIds: Iterable<string>): StepHunk[] {
   const wanted = new Set(hunkIds);
   const files = new Map(inv.files.map((f) => [f.id, f.path]));
+  const comments = commentLines(inv);
   return inv.hunks
     .filter((h) => wanted.has(h.id))
     .map((h) => ({
@@ -47,6 +69,7 @@ export function describeHunks(inv: ChangeInventory, hunkIds: Iterable<string>): 
       newLines: h.newLines,
       additions: h.lines.filter((l) => l.kind === "add").length,
       deletions: h.lines.filter((l) => l.kind === "del").length,
+      commentsOnly: h.lines.every((l) => l.kind === "context" || comments.has(l.id)),
     }));
 }
 
@@ -75,10 +98,11 @@ export function printedHunks(packed: string): Set<string> {
 export function stepHunksText(hunks: StepHunk[]): string {
   if (!hunks.length) return "(no diff blocks: this step shows no changed code)";
   return [
-    "The reader sees this step's change as these diff blocks, in this order. Give each at least one note:",
+    "The reader sees this step's change as these diff blocks, in this order. Give each at least one note, on a line of code (never on a comment):",
     ...hunks.map((h, i) => {
-      const what =
-        h.additions === 0
+      const what = h.commentsOnly
+        ? "only comments change: no note"
+        : h.additions === 0
           ? `deletes ${h.deletions} line${h.deletions === 1 ? "" : "s"} only: put its note on a "-" line`
           : `+${h.additions} −${h.deletions}`;
       return `${i + 1}. ${h.id}  ${h.path}  @@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@  (${what})`;
@@ -130,8 +154,14 @@ export function unannotatedHunks(
 ): { id: string; path: string }[] {
   const lineIndex = lineIndexOf(inv);
   const covered = new Set(v.annotations.map((a) => lineIndex.get(a.at)?.hunk).filter(Boolean));
+  const comments = commentLines(inv);
+  const quiet = new Set(
+    inv.hunks
+      .filter((h) => h.lines.every((l) => l.kind === "context" || comments.has(l.id)))
+      .map((h) => h.id),
+  );
   return [...shownHunks(v, required, inv)]
-    .filter(([id]) => !covered.has(id))
+    .filter(([id]) => !covered.has(id) && !quiet.has(id))
     .map(([id, path]) => ({ id, path }));
 }
 
@@ -153,8 +183,13 @@ export function walkthroughAdvice(
   const shown = shownHunks(v, required, inv);
 
   const notes = v.annotations.map((a, i) => ({ n: i + 1, at: a.at, line: lineIndex.get(a.at) }));
+  const comments = commentLines(inv);
   for (const note of notes)
     if (!note.line) out.push(`note ${note.n} is at ${note.at}, which is not a diff line`);
+    else if (comments.has(note.at))
+      out.push(
+        `note ${note.n} is on a comment line (${note.at}): explain the code, not what its comments already say`,
+      );
 
   const missing = unannotatedHunks(v, required, inv).map(({ id, path }) => [id, path] as const);
   if (missing.length)

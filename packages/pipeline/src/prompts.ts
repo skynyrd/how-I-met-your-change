@@ -2,7 +2,7 @@
  * Prompt assets (Epic 07 D7.6). Versioned: bump PROMPT_VERSION on any change
  * so stage caches invalidate and eval reports stay comparable.
  */
-export const PROMPT_VERSION = "5";
+export const PROMPT_VERSION = "6";
 
 /**
  * Lengths the prompts ask for, in visible characters. They sit clearly below
@@ -126,7 +126,8 @@ export const PRESENT = `TASK: write ONE step of the walkthrough: the concept nam
 - annotations: the WALKTHROUGH of this step's diff. The reader sees the change as git diff blocks (before | after), one block per hunk listed under <step_hunks>, and your notes as numbered tooltips beside the lines they explain, read in your order.
   - Cover EVERY hunk listed under <step_hunks>: at least one note per hunk; a big hunk may take a few more. Typically 2–14 notes in all; a step with more hunks gets more notes — never skip a hunk to stay short.
   - Walk the hunks in the listed order (the order the reader sees them) and go top to bottom inside each hunk; never return to a hunk you have left.
-  - Attach each note to a changed line of its hunk: a "+" line id; a hunk that only deletes gets its note on a "-" line id.
+  - Attach each note to a changed line of CODE in its hunk: a "+" line id; a hunk that only deletes gets its note on a "-" line id.
+  - Never put a note on a comment line, and never restate or explain what a code comment already says: the reader can read the comment. Explain the code (a declaration, a call, a condition) — e.g. what a new field holds and why — not the doc comment above it. A hunk that only changes comments needs no note.
   - If the body cites code from a hunk that is not listed, the reader shows that hunk too: give it a note as well.
   - Each note is at most ${B.note} characters: what that line or block does and why, building on the previous note. Together the notes explain the change without the reader needing the prose.
 - claims: evidence for the important statements; reference them with {{claim:P1}}.
@@ -143,7 +144,7 @@ export const SYNTHESIS = `TASK: write "How it fits together" — the closing syn
 
 export const NOTES = `TASK: complete one step's walkthrough. The reader shows the step's change as diff blocks with numbered notes beside the lines they explain. The notes under <existing_notes> are written; the diff blocks under <blocks_without_notes> have none yet.
 
-Write at least one note for each block under <blocks_without_notes>, attached to one of its changed lines by its line id — the block's hunk id and the line's L-number, e.g. F3.H2.L14 (a "+" line; a block that only deletes gets its note on a "-" line). Each note is at most ${B.note} characters and says what that line or block does and why, consistent with the step's thesis and in the voice of the existing notes, without repeating them. Return only the new notes.`;
+Write at least one note for each block under <blocks_without_notes>, attached to one of its changed lines of CODE (never a comment line; never explain what a comment already says) by its line id — the block's hunk id and the line's L-number, e.g. F3.H2.L14 (a "+" line; a block that only deletes gets its note on a "-" line). Each note is at most ${B.note} characters and says what that line or block does and why, consistent with the step's thesis and in the voice of the existing notes, without repeating them. Return only the new notes.`;
 
 export const SHORTEN = `TASK: shorten texts that are longer than the reader allows.
 
