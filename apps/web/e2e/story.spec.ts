@@ -224,7 +224,9 @@ test.describe("two panes", () => {
     expect(Number(await sep.getAttribute("aria-valuenow"))).toBeGreaterThan(value);
     await expect(tooltip(page)).toHaveAccessibleName("Note 1 of 2"); // arrows did not walk notes
     await expect(sep).toHaveAttribute("aria-valuetext", /^Explanation \d+% of the width$/);
-    // the keys commit a moment after the last one
+    // the keys commit a moment after the last one (on a slow machine an earlier
+    // key may commit too: wait for the last commit, not the first)
+    await expect(sep).not.toHaveAttribute("data-dragging");
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("himyc-explain-width")))
       .not.toBeNull();
