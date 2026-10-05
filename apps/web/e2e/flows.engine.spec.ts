@@ -180,7 +180,7 @@ test("browse: one pick per tab, a live range, and a slim bar that tells the pick
   // a range of one point can't be told, and says why
   await page.getByRole("tab", { name: "A range" }).click();
   await page.getByRole("textbox", { name: "From", exact: true }).fill("main");
-  await page.getByRole("textbox", { name: "to", exact: true }).fill("main");
+  await page.getByRole("textbox", { name: "To", exact: true }).fill("main");
   const step3 = page.getByRole("region", { name: /Tell the story/ });
   await expect(step3.getByRole("button", { name: "Tell the story →" })).toBeDisabled();
   await expect(step3).toContainText("pick two different points");

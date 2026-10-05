@@ -1,11 +1,11 @@
-/*
- * The library: story cards with badges. Cards and badges are the owner's
- * explicit exception to "rules, not cards" (.plan/08-design-language.md):
- * flat, one hairline border, a small radius, theme tokens only.
- */
+/* The library (DESIGN.md "Library"): sections of story cards, filters as one row. */
 
 .section {
-  margin-top: var(--s-8);
+  margin-top: var(--s-6);
+}
+
+.section[data-variant="reference"] {
+  margin-top: var(--s-7);
 }
 
 .head {
@@ -13,352 +13,198 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--s-2) var(--s-5);
-  padding-bottom: var(--s-2);
-  border-bottom: var(--rule-w) solid var(--rule);
+  gap: var(--s-2) var(--s-4);
+  margin-bottom: var(--s-4);
 }
 
 .title {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.3;
 }
 
-.title:focus:not(:focus-visible) {
+.title:focus {
   outline: none;
 }
 
+.title:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
 .count {
-  margin-left: 0.5em;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
-.head-note {
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-}
-
-.head-note a {
-  color: var(--mark-ink);
-  text-decoration-color: var(--mark);
-}
-
-/* ── filters ───────────────────────────────────────────── */
-
+/* ── filters: search, repository, status ─────────────────── */
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3) var(--s-6);
-  margin-top: var(--s-4);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-}
-
-.repo-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
-}
-
-/* a long repository name ends in "…"; its story count stays */
-.chip {
-  display: inline-flex;
-  align-items: baseline;
-  min-width: 0;
-  max-width: 100%;
-  white-space: nowrap;
-  padding: 0.22rem 0.6rem;
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  color: var(--ink-2);
-  line-height: 1.4;
-  transition:
-    border-color var(--dur-1) var(--ease-out),
-    color var(--dur-1) var(--ease-out);
-}
-
-.chip:hover {
-  border-color: var(--ink-3);
-  color: var(--ink);
-}
-
-.chip[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--paper-2);
-  color: var(--ink);
-}
-
-.chip-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.chip-count {
-  flex: none;
-  margin-left: 0.3em;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.repo-select {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--s-2);
-  min-width: 0;
-  max-width: 100%;
-  color: var(--ink-2);
-}
-
-/* sized by the box, not by its longest repository name (phones stay one screen wide) */
-.repo-select select {
-  flex: 0 1 18rem;
-  width: 18rem;
-  min-width: 0;
-  font: inherit;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  padding: 0.22rem 0.4rem;
-  text-overflow: ellipsis;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
 }
 
 .search {
-  flex: 0 1 19rem;
-  min-width: 12rem;
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 28rem;
 }
 
-.search-input {
-  width: 100%;
-  padding: var(--s-1) 0;
-  border: 0;
-  border-bottom: 1px solid var(--ink-3);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
+.repo {
+  flex: 0 1 16rem;
+  min-width: 0;
 }
 
-.search-input::placeholder {
-  color: var(--ink-3);
+.repo select {
+  text-overflow: ellipsis;
 }
 
-.search-input:focus {
-  outline: none;
-  border-bottom: 2px solid var(--focus);
-  margin-bottom: -1px;
+.statusFilter {
+  flex: none;
 }
 
-/* the clear button of a search field, in the theme's ink (not the browser's blue) */
-.search-input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 0.8em;
-  height: 0.8em;
-  margin-left: var(--s-2);
-  cursor: pointer;
-  background:
-    linear-gradient(45deg, transparent 44%, var(--ink-2) 44%, var(--ink-2) 56%, transparent 56%),
-    linear-gradient(-45deg, transparent 44%, var(--ink-2) 44%, var(--ink-2) 56%, transparent 56%);
-}
-
-.search-input::-webkit-search-cancel-button:hover {
-  background:
-    linear-gradient(45deg, transparent 44%, var(--ink) 44%, var(--ink) 56%, transparent 56%),
-    linear-gradient(-45deg, transparent 44%, var(--ink) 44%, var(--ink) 56%, transparent 56%);
-}
-
+/* "Showing 3 of 8", "Deleted …": read out, and quiet */
 .live {
-  margin-top: var(--s-3);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  color: var(--ink-2);
+  margin: 0 0 var(--s-3);
+  font-size: var(--text-sm);
+  color: var(--mantine-color-dimmed);
 }
 
 .live:empty {
-  margin-top: 0;
+  display: none;
 }
 
-.empty {
-  margin-top: var(--s-5);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-}
-
-.inline-button {
-  color: var(--mark-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--mark);
-  text-underline-offset: 0.25em;
-}
-
-/* ── the grid of cards ─────────────────────────────────── */
-
+/* ── the grid of cards: one, two, three columns ──────────── */
 .grid {
-  list-style: none;
-  margin: var(--s-4) 0 0;
-  padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  grid-template-columns: 1fr;
   gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
+@media (min-width: 760px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1140px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.noMatch {
+  border: 1px dashed var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+}
+
+/* ── one card ─────────────────────────────────────────────── */
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
   min-width: 0;
-  padding: var(--s-4) var(--s-4) var(--s-3);
-  background: var(--paper-2);
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  transition: border-color var(--dur-1) var(--ease-out);
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
 }
 
 .card:hover {
-  border-color: var(--ink-3);
+  border-color: var(--mantine-color-gray-4);
+  box-shadow: var(--mantine-shadow-sm);
 }
 
-/* partial and failed stories show it at a glance: a 2px rule on top */
-.card[data-status="partial"] {
-  box-shadow: inset 0 2px 0 var(--mark);
-}
-
-.card[data-status="failed"] {
-  box-shadow: inset 0 2px 0 var(--diff-del-ink);
+:global([data-mantine-color-scheme="dark"]) .card:hover {
+  border-color: var(--mantine-color-dark-3);
 }
 
 .card:has(.link:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-color: var(--ink-3);
 }
 
 .top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--s-3);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-}
-
-/* the badges sit above the card's stretched link: their tooltips (the full
-   path, the full source) show on hover, and their text can be selected */
-.badges > *,
-.models {
-  position: relative;
-  z-index: 1;
+  gap: var(--s-2);
+  min-width: 0;
 }
 
 .badges {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s-1) var(--s-2);
+  gap: 6px;
   min-width: 0;
 }
 
-.repo {
+/* above the card's link, so their tooltips (full path, full source) are reachable */
+.badges,
+.status,
+.foot :is(button, fieldset),
+.models {
+  position: relative;
+  z-index: 1;
+}
+
+.badge {
   max-width: 100%;
+  font-weight: 500;
+  cursor: default;
+}
+
+.badgeLabel {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 0.05rem 0.45rem;
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  background: var(--paper);
-  color: var(--ink);
-  font-weight: 600;
-  letter-spacing: 0.01em;
 }
 
 .change {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 0.6875rem;
-  color: var(--ink-2);
+  color: var(--mantine-color-text);
 }
 
 .status {
-  position: relative; /* above the card's link, so its tooltip shows */
-  z-index: 1;
   flex: none;
-  padding: 0.05rem 0.45rem;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--ink-2);
+  display: inline-flex;
 }
 
-.status[data-status="complete"] {
-  padding-right: 0;
-}
-
-.status[data-status="partial"] {
-  border-color: var(--mark);
-  color: var(--mark-ink);
-}
-
-.status[data-status="failed"] {
-  border-color: var(--diff-del-ink);
-  color: var(--diff-del-ink);
-}
-
-/* stopped for its size: waits for the reader's decision, quietly */
-.status[data-status="waiting"] {
-  border-color: var(--ink-3);
-  color: var(--ink);
-}
-
-.status[data-status="running"] {
-  border-color: var(--ink-3);
-  border-style: dashed;
-  color: var(--ink);
+/* status words keep AA on their light tint (Mantine's light text is too pale in light mode) */
+:global([data-mantine-color-scheme="light"]) .status :global(.mantine-Badge-root) {
+  color: color-mix(in srgb, var(--badge-color) 62%, #000);
 }
 
 .headline {
-  font-family: var(--font-serif);
-  font-size: 1.1875rem;
-  font-weight: 500;
-  line-height: 1.32;
-  letter-spacing: -0.005em;
-  text-wrap: pretty;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  line-clamp: 5;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
 }
 
 .link {
-  color: var(--ink);
+  color: var(--mantine-color-text);
   text-decoration: none;
 }
 
-/* the whole card is the link's target */
+.link:focus-visible {
+  outline: none;
+}
+
+/* the whole card opens the story */
 .link::after {
   content: "";
   position: absolute;
@@ -366,33 +212,57 @@
   border-radius: inherit;
 }
 
-.link:focus-visible {
-  outline: none;
-}
-
-.card:hover .link,
-.link:focus-visible {
-  text-decoration: underline;
-  text-decoration-color: var(--mark);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+.card:hover .link {
+  color: var(--mark-ink);
 }
 
 .note {
-  font-size: var(--text-sm);
-  font-style: italic;
-  line-height: 1.5;
-  color: var(--ink-2);
+  margin-top: calc(-1 * var(--s-1));
 }
 
-.facts {
+.counts {
+  font-size: var(--text-sm);
+  color: var(--mantine-color-dimmed);
+}
+
+.running {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.progress {
+  max-width: 12rem;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
   margin-top: auto;
-  padding-top: var(--s-3);
-  border-top: var(--rule-w) solid var(--rule);
-  font-family: var(--font-sans);
+  padding-top: var(--s-1);
+  min-height: 2rem;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s-3);
+  min-width: 0;
   font-size: var(--text-xs);
-  line-height: 1.65;
-  color: var(--ink-2);
+  color: var(--mantine-color-dimmed);
+}
+
+.dates,
+.models {
+  min-width: 0;
+}
+
+.models {
+  color: var(--mantine-color-text);
+  font-weight: 500;
 }
 
 .sep {
@@ -411,131 +281,67 @@
   }
 }
 
-.models {
-  width: fit-content;
-  max-width: 100%;
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--s-3);
-}
-
-.dates {
-  color: var(--ink-2);
-}
-
 .delete {
-  position: relative;
-  z-index: 1;
-  margin-left: auto;
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.2em;
+  flex: none;
 }
 
-.delete:hover {
-  color: var(--diff-del-ink);
-  text-decoration-color: currentColor;
-}
-
-/* a failed run: always in reach (nothing is deleted, so no confirmation) */
-.dismiss {
-  position: relative;
-  z-index: 1;
-  margin-left: auto;
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--ink-3);
-  text-underline-offset: 0.25em;
-}
-
-.dismiss:hover:not(:disabled) {
-  color: var(--ink);
-  text-decoration-thickness: 2px;
-}
-
-.dismiss:disabled {
-  cursor: progress;
-}
-
+/* on a pointer device, the trash can shows with the card's hover or focus */
 @media (hover: hover) {
   .delete {
     opacity: 0;
     transition: opacity var(--dur-1) var(--ease-out);
   }
+
   .card:hover .delete,
   .card:focus-within .delete {
     opacity: 1;
   }
 }
 
+.action {
+  flex: none;
+}
+
 .confirm {
-  position: relative;
-  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-3);
+  width: 100%;
   margin: 0;
   padding: 0;
   border: 0;
-  min-inline-size: 0;
-  color: var(--ink);
 }
 
 .confirm legend {
+  float: left;
   padding: 0;
-}
-
-.confirm-actions {
-  display: flex;
-  gap: var(--s-4);
-}
-
-.danger,
-.quiet {
+  font-size: var(--text-sm);
   font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 
-.danger {
+.confirmActions {
+  display: inline-flex;
+  gap: var(--s-2);
+  margin-left: auto;
+}
+
+.cardError {
+  position: relative;
+  z-index: 1;
+  font-size: var(--text-sm);
   color: var(--diff-del-ink);
-}
-
-.quiet {
-  color: var(--ink-2);
-  text-decoration-color: var(--rule);
-}
-
-.card-error {
-  margin-top: var(--s-1);
-  color: var(--diff-del-ink);
-}
-
-/* ── reference stories: the same cards, quieter ────────── */
-
-.section[data-variant="reference"] .grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-}
-
-.section[data-variant="reference"] .card {
-  background: transparent;
-}
-
-.section[data-variant="reference"] .headline {
-  font-size: var(--text-ui);
-  line-height: 1.4;
 }
 
 @media (max-width: 700px) {
-  .section {
-    margin-top: var(--s-7);
+  .search,
+  .repo {
+    flex-basis: 100%;
+    max-width: none;
   }
-  .search {
-    flex: 1 1 100%;
+
+  .statusFilter {
+    width: 100%;
   }
 }

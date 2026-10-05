@@ -1,10 +1,15 @@
 import type { ModelOption, ModelSettings, SettingsResponse } from "@himyc/schema";
+import { Alert, Code, Container, Skeleton, Text } from "@mantine/core";
+import { IconAlertTriangle, IconCircleCheck, IconTerminal2 } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { type ApiDataSource, errorText } from "../data/source";
 import { ModelSettingsForm } from "../new/ModelPicker";
 import { TopBar } from "../shell/TopBar";
 import { usePageTitle } from "../ui/hooks";
+import { PageHeader } from "../ui/PageHeader";
 import styles from "./SettingsPage.module.css";
+
+const SAVED = "Saved. The next story uses these models.";
 
 /** The models every story and question uses, chosen once. Saved as soon as they change. */
 export function SettingsPage({ api }: { api: ApiDataSource }) {
@@ -31,7 +36,7 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
       const saved = await api.saveSettings(next);
       if (id !== saving.current) return;
       setSettings(saved);
-      setStatus("Saved. The next story uses these models.");
+      setStatus(SAVED);
     } catch (e) {
       if (id !== saving.current) return;
       setStatus("");
@@ -42,39 +47,59 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
   return (
     <>
       <TopBar />
-      <main className="page-frame" data-width="narrow">
-        <p className="page-kicker">Settings</p>
-        <h1 className="page-title">Models</h1>
-        <p className={styles.lede}>
-          Every story and every question uses these, through your own Claude Code. Sorting and
-          questions follow the analysis model unless you choose otherwise. Higher effort thinks
-          longer and uses more of your plan.
-        </p>
-        {!api.connected ? (
-          <p className={styles.error}>Open this page through the link himyc prints.</p>
-        ) : null}
-        {settings ? (
-          <>
-            <ModelSettingsForm
-              models={models}
-              value={settings.models}
-              effective={settings.effective}
-              onChange={change}
-            />
-            <p className={styles.status} role="status">
-              {status}
-            </p>
-            <p className={styles.small}>
-              The same settings in a terminal: <code>himyc settings</code>. A story you tell again
-              with other models becomes a new story; the old one stays in your library.
-            </p>
-          </>
-        ) : null}
-        {error ? (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        ) : null}
+      <main>
+        <Container size="lg" className={styles.container}>
+          <PageHeader
+            kicker="Settings"
+            title="Models"
+            description="Every story and every question uses these, through your own Claude Code. Sorting and questions follow the analysis model unless you choose otherwise. Higher effort thinks longer and uses more of your plan."
+          />
+          {!api.connected ? (
+            <Alert color="gray" title="Not connected" mb="lg">
+              Open this page through the link himyc prints.
+            </Alert>
+          ) : null}
+          {error ? (
+            <Alert color="red" icon={<IconAlertTriangle size={18} stroke={1.8} />} mb="lg">
+              {error}
+            </Alert>
+          ) : null}
+          {settings ? (
+            <>
+              <div className={styles.statusRow}>
+                <p
+                  className={styles.status}
+                  role="status"
+                  data-saved={status === SAVED || undefined}
+                >
+                  {status === SAVED ? (
+                    <IconCircleCheck size={16} stroke={1.8} aria-hidden className={styles.ok} />
+                  ) : null}
+                  {status}
+                </p>
+              </div>
+              <ModelSettingsForm
+                models={models}
+                value={settings.models}
+                effective={settings.effective}
+                onChange={change}
+              />
+              <div className={styles.hint}>
+                <IconTerminal2 size={18} stroke={1.8} aria-hidden className={styles.hintIcon} />
+                <Text size="sm" c="dimmed">
+                  The same settings in a terminal: <Code>himyc settings</Code>. A story you tell
+                  again with other models becomes a new story; the old one stays in your library.
+                </Text>
+              </div>
+            </>
+          ) : api.connected && !error ? (
+            <div className={styles.groups} aria-hidden>
+              {[0, 1, 2].map((n) => (
+                <Skeleton key={n} height={104} radius="md" />
+              ))}
+            </div>
+          ) : null}
+        </Container>
       </main>
     </>
   );

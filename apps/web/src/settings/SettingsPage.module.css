@@ -1,26 +1,138 @@
-.lede {
-  margin-top: var(--s-4);
-  max-width: var(--measure);
-  color: var(--ink-2);
+/* Settings (DESIGN.md "Settings, Doctor"): one card per group of model calls. */
+
+.container {
+  padding-top: var(--s-6);
+  padding-bottom: var(--s-8);
 }
 
-.status,
-.small,
-.error {
-  margin-top: var(--s-4);
-  font-family: var(--font-sans);
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group {
+  flex-direction: row;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4) var(--s-6);
+}
+
+.groupText {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.groupIcon {
+  flex: none;
+}
+
+.groupWords {
+  min-width: 0;
+}
+
+.groupTitle {
+  margin-bottom: 2px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.runs {
+  font-weight: 500;
+  color: var(--mantine-color-text);
+}
+
+.selects {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 10rem);
+  gap: var(--s-3);
+  flex: 0 1 28rem;
+  min-width: 0;
+}
+
+.model,
+.effort {
+  min-width: 0;
+}
+
+.model label,
+.effort label {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+}
+
+/* "Saving…", "Saved. …": a quiet line above the cards */
+.statusRow {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 1.75rem;
+  margin-top: calc(-1 * var(--s-4));
+  margin-bottom: var(--s-2);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--mantine-radius-sm);
   font-size: var(--text-sm);
-  color: var(--ink-2);
+  color: var(--mantine-color-dimmed);
 }
 
 .status:empty {
   display: none;
 }
 
-.small {
-  font-size: var(--text-xs);
+.status[data-saved] {
+  background: var(--mantine-color-teal-0);
+  color: var(--mantine-color-teal-9);
 }
 
-.error {
-  color: var(--diff-del-ink);
+:global([data-mantine-color-scheme="dark"]) .status[data-saved] {
+  background: rgba(18, 184, 134, 0.12);
+  color: var(--mantine-color-teal-3);
+}
+
+.ok {
+  flex: none;
+}
+
+.hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin-top: var(--s-5);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--mantine-radius-md);
+  background: var(--paper-2);
+}
+
+.hintIcon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--mantine-color-dimmed);
+}
+
+@media (max-width: 700px) {
+  .container {
+    padding-top: var(--s-5);
+    padding-bottom: var(--s-7);
+  }
+
+  .selects {
+    flex-basis: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

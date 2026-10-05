@@ -1,564 +1,550 @@
-/* "New story" sits in the shared page frame (base.css .page-frame, narrow). */
+/* New story (DESIGN.md "New story"): two cards side by side, then the start card and a floating bar. */
+
 .page {
   min-width: 0;
 }
 
-/* room for the slim bar while it shows */
-.page[data-bar] {
-  padding-bottom: calc(var(--s-9) + 3.5rem);
+.container {
+  padding-top: var(--s-6);
+  padding-bottom: var(--s-8);
 }
 
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--s-4);
+/* room for the floating bar while it shows */
+.page[data-bar] .container {
+  padding-bottom: calc(var(--s-9) + 2rem);
 }
 
-.back {
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-  text-decoration-color: var(--ink-3);
-  text-underline-offset: 0.25em;
-}
-
-.back:hover {
-  color: var(--ink);
-}
-
-.step {
-  margin-top: var(--s-7);
-  padding-top: var(--s-4);
-  border-top: var(--rule-w) solid var(--rule);
-}
-
-.step-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-3);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--ink-2);
-  padding: 0;
-}
-
-.num {
-  font-size: var(--text-lg);
-  font-weight: 300;
-  color: var(--mark-ink);
-  letter-spacing: 0;
-}
-
-.chosen {
-  margin-top: var(--s-3);
+.alert {
   overflow-wrap: anywhere;
 }
 
-.chosen code {
-  font-size: 0.82rem;
-  color: var(--ink-2);
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: start;
 }
 
-.meta {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  color: var(--ink-2);
+@media (min-width: 960px) {
+  .columns {
+    grid-template-columns: minmax(0, 23rem) minmax(0, 1fr);
+  }
 }
 
-.label {
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
+.repoCard,
+.changeCard,
+.goCard {
+  min-width: 0;
 }
 
-/* plain words for an empty list: --ink-2 sans, no kicker */
-.empty {
-  margin-top: var(--s-3);
-  max-width: var(--measure);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  line-height: 1.6;
-  color: var(--ink-2);
+.goCard {
+  margin-top: var(--s-4);
+}
+
+.stepTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 999px;
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-light-color);
+  font-size: 0.75rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-variant-ligatures: none;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── the repository card ──────────────────────────────────── */
+.pathForm {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+
+.pathInput {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.chosenRepo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  background: var(--paper-2);
+}
+
+.chosenText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.branchBadge {
+  max-width: 100%;
+}
+
+.change {
+  flex: none;
 }
 
 .recent {
   margin-top: var(--s-4);
 }
 
-.recent ul {
-  margin: var(--s-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* a recent repository: its name in bold, its path dim, left-aligned */
-.recent-repo {
+.listTitle {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--s-3);
-  width: 100%;
-  padding: var(--s-1) 0;
-  text-align: left;
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink);
-}
-
-.recent-repo strong {
-  font-weight: 600;
-}
-
-.recent-path {
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-  font-variant-ligatures: none;
-}
-
-.recent-repo:hover strong {
-  color: var(--mark-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--mark);
-  text-underline-offset: 0.25em;
-}
-
-.path-form {
-  display: flex;
-  gap: var(--s-4);
-  align-items: baseline;
-  margin-top: var(--s-4);
-}
-
-.input {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: var(--s-2) 0;
-  border: 0;
-  border-bottom: 1px solid var(--ink-3);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 0.86rem;
-  font-variant-ligatures: none;
-}
-
-.input:focus {
-  outline: none;
-  border-bottom: 2px solid var(--focus);
-  margin-bottom: -1px;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--s-1);
+  padding-inline: var(--s-2);
 }
 
 .browser {
-  margin-top: var(--s-3);
+  margin-top: var(--s-4);
 }
 
-.this-repo {
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
+.crumbs {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding: var(--s-1) var(--s-2);
+  margin-bottom: var(--s-2);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--paper-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--mantine-color-dimmed);
+}
+
+.crumb {
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: var(--mantine-color-dimmed);
+}
+
+.crumb:hover {
+  color: var(--mantine-color-text);
+  background: var(--mantine-color-default-hover);
+}
+
+.crumbHere {
+  padding: 1px 4px;
+  font-weight: 600;
+  color: var(--mantine-color-text);
+}
+
+.thisRepo {
   margin-bottom: var(--s-2);
 }
 
-.dirs {
+.thisRepo :global(.mantine-Alert-message) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.empty {
+  padding: var(--s-2);
+}
+
+/* ── selectable rows: folders, repositories, commits, branches ── */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.repoCard .list {
   max-height: 22rem;
-  overflow: auto;
-  border-top: var(--rule-w) solid var(--rule);
-  columns: 2 16rem;
-  column-gap: var(--s-6);
+  overflow-y: auto;
 }
 
-.dirs li {
-  break-inside: avoid;
-}
-
-.dir {
+.item {
   display: flex;
-  justify-content: space-between;
-  width: 100%;
-  padding: 0.3rem 0;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  text-align: left;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-
-.dirs li[data-repo] .dir {
-  color: var(--ink);
-}
-
-.dir:hover {
-  color: var(--mark-ink);
-}
-
-.badge {
-  font-family: var(--font-sans);
-  font-size: 0.68rem;
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--mark-ink);
-}
-
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2) var(--s-5);
-  margin-top: var(--s-4);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-}
-
-.tabs button {
-  padding-bottom: 0.2em;
-  color: var(--ink-2);
-  border-bottom: 2px solid transparent;
-}
-
-.tabs button[aria-selected="true"] {
-  color: var(--ink);
-  border-bottom-color: var(--mark);
-}
-
-.inline {
-  display: block;
-  margin-top: var(--s-4);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-}
-
-.inline select,
-.select select {
-  font: inherit;
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink);
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--ink-3);
-  padding: 0.2em 0;
-  max-width: 100%;
-}
-
-.inline select option,
-.select select option,
-.select select optgroup {
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.commits {
-  margin: var(--s-3) 0 var(--s-3);
-  padding: 0;
-  list-style: none;
-  border-top: var(--rule-w) solid var(--rule);
-}
-
-.commits li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-3);
-  border-bottom: var(--rule-w) solid var(--rule);
-}
-
-.commit {
-  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--s-2);
   min-width: 0;
-  display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
-  gap: 0 var(--s-4);
-  padding: var(--s-2) 0 var(--s-2) var(--s-2);
+  border-radius: var(--mantine-radius-md);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-width: 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--mantine-radius-md);
   text-align: left;
-  border-left: 2px solid transparent;
+  font-size: var(--text-sm);
+  color: var(--mantine-color-text);
+  transition: background-color var(--dur-1) var(--ease-out);
 }
 
-.sha {
-  grid-row: span 2;
-  font-size: 0.78rem;
-  color: var(--ink-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
+.item .row {
+  flex: 1 1 auto;
 }
 
-.subject {
-  font-size: 1.02rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+/* a commit or branch: the whole row (with its "Told" link) is the surface */
+.item {
+  padding-right: var(--s-2);
+  transition: background-color var(--dur-1) var(--ease-out);
 }
 
-.commit:hover .subject {
-  color: var(--mark-ink);
+.row:hover:not(:disabled),
+.item:hover {
+  background: var(--mantine-color-default-hover);
 }
 
-.commit[aria-pressed="true"] {
-  border-left-color: var(--mark);
-  background: var(--mark-wash);
+.item .row:hover:not(:disabled) {
+  background: transparent;
 }
 
-.commit:disabled {
+.row[aria-pressed="true"],
+.row[aria-pressed="true"]:hover,
+.item:has(.row[aria-pressed="true"]) {
+  background: var(--mantine-primary-color-light);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--mantine-primary-color-filled) 45%, transparent);
+}
+
+.item .row[aria-pressed="true"],
+.item .row[aria-pressed="true"]:hover {
+  background: transparent;
+  box-shadow: none;
+}
+
+.row:disabled {
   cursor: default;
   opacity: 0.6;
 }
 
-/* a commit that already has a story */
-.told {
-  flex: none;
-  padding-right: var(--s-1);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  color: var(--mark-ink);
-  text-decoration-color: var(--mark);
-  text-underline-offset: 0.25em;
-  white-space: nowrap;
+.row:focus-visible {
+  outline-offset: -2px;
 }
 
-/* phones: the SHA above the subject, so subjects get the full width */
-@media (max-width: 720px) {
-  .commits li {
-    flex-wrap: wrap;
-    gap: 0 var(--s-3);
-  }
-  .commit {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sha {
-    grid-row: auto;
-  }
-  .told {
-    padding: 0 0 var(--s-2) calc(var(--s-2) + 2px);
-  }
+.rowIcon,
+.rowIconRepo,
+.rowChevron {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+
+.rowIconRepo {
+  color: var(--mantine-primary-color-light-color);
+}
+
+.rowChevron {
+  margin-left: auto;
+}
+
+.rowName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.rowBadge {
+  flex: none;
+  margin-left: auto;
+}
+
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 1px;
+}
+
+.rowPath {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl; /* the end of a long path is what tells folders apart */
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--mantine-color-dimmed);
+}
+
+.chosenText .rowPath {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.sha {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 1px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--paper-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--mantine-color-dimmed);
+}
+
+.row[aria-pressed="true"] .sha {
+  background: transparent;
+  color: var(--mantine-primary-color-light-color);
+}
+
+.branchName {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.subject {
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: var(--text-xs);
+  color: var(--mantine-color-dimmed);
 }
 
 .check {
-  display: flex;
-  gap: var(--s-2);
-  align-items: baseline;
-  margin-top: var(--s-4);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
+  flex: none;
+  color: var(--mantine-primary-color-light-color);
 }
 
-.range-form {
+.told {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-teal-0);
+  color: var(--mantine-color-teal-9);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+:global([data-mantine-color-scheme="dark"]) .told {
+  background: rgba(18, 184, 134, 0.12);
+  color: var(--mantine-color-teal-3);
+}
+
+.history {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.history label {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+
+.history select {
+  max-width: 14rem;
+  font-family: var(--font-mono);
+}
+
+.rangeForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+  max-width: 32rem;
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-7) var(--s-4);
+  border: 1px dashed var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  text-align: center;
+}
+
+/* ── step 3 ───────────────────────────────────────────────── */
+.goBody {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-3) var(--s-5);
-  align-items: baseline;
-  margin-top: var(--s-4);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4) var(--s-6);
 }
 
-.range-form label {
+.goFacts {
   display: flex;
-  gap: var(--s-2);
-  align-items: baseline;
+  flex-direction: column;
+  gap: var(--s-3);
+  flex: 1 1 24rem;
+  min-width: 0;
 }
 
-.range-form .check {
-  margin-top: 0;
-}
-
-.reason {
-  flex-basis: 100%;
-  min-height: 1.4em;
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
+.pick {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 4px 8px;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 
-.go .reason {
-  display: block;
-  margin-top: var(--s-2);
-}
-
-.models {
-  margin: var(--s-5) 0 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
-}
-
-.model-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 16rem 9rem;
-  gap: var(--s-3) var(--s-5);
-  align-items: baseline;
-  padding: var(--s-3) 0;
-  border-bottom: var(--rule-w) solid var(--rule);
-}
-
-@media (max-width: 720px) {
-  .model-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .model-label {
-    grid-column: 1 / -1;
-  }
-}
-
-.model-label {
-  display: flex;
-  flex-direction: column;
-  font-size: 1rem;
-}
-
-.model-note {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  color: var(--ink-2);
-}
-
-.select select {
-  width: 100%;
-}
-
-.hint {
-  margin-top: var(--s-2);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  color: var(--ink-2);
+.modelsLine {
+  overflow-wrap: anywhere;
 }
 
 .go {
-  margin-top: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-1);
+  flex: none;
 }
 
-.primary,
-.link {
-  font-family: var(--font-sans);
-  font-size: var(--text-ui);
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-  text-decoration-thickness: 1px;
-}
-
-.primary {
-  font-weight: 500;
-  color: var(--mark-ink);
-  text-decoration-color: var(--mark);
-}
-
-.link {
-  color: var(--ink-2);
-  text-decoration-color: var(--ink-3);
+.reason {
+  max-width: 22rem;
   font-size: var(--text-sm);
+  color: var(--mantine-color-dimmed);
+  text-align: right;
 }
 
-.link:hover,
-.primary:hover:not(:disabled) {
-  text-decoration-thickness: 2px;
-  color: var(--mark-ink);
+.reason:empty {
+  display: none;
 }
 
-.primary:disabled {
-  color: var(--ink-3);
-  text-decoration-color: var(--rule);
-  cursor: not-allowed;
-}
-
-.error {
-  margin-top: var(--s-4);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--diff-del-ink);
-  overflow-wrap: anywhere;
-}
-
-/* ── the slim bar: the pick and the button, while step 3 is out of view ──
-   A rule above, the paper below: no shadow, no card. */
+/* ── the floating bar ─────────────────────────────────────── */
 .bar {
   position: fixed;
-  inset: auto 0 0 0;
+  inset: auto 0 var(--s-4) 0;
   z-index: 9;
-  background: var(--paper);
-  border-top: var(--rule-w) solid var(--rule);
+  padding-inline: var(--s-4);
+  pointer-events: none;
 }
 
-.bar-inner {
+.barInner {
   display: flex;
-  align-items: baseline;
-  gap: var(--s-2) var(--s-6);
-  max-width: calc(var(--page-narrow) + 2 * var(--s-6));
-  padding: var(--s-3) var(--s-6);
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  max-width: calc(var(--mantine-container-size-lg, 1140px) - 2rem);
+  margin: 0 auto;
+  padding: var(--s-3) var(--s-4);
+  pointer-events: auto;
 }
 
-.bar-what {
+.barIcon {
+  flex: none;
+  color: var(--mantine-primary-color-light-color);
+}
+
+.barWhat {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  align-items: baseline;
-  gap: var(--s-4);
+  flex-direction: column;
+  gap: 2px;
 }
 
 /* the pick gives way first: the models (or why it can't be told) stay readable */
-.bar-label {
-  flex: 0 1 auto;
+.barLabel {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8rem;
-  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--mantine-color-text);
 }
 
-.bar-models {
-  flex: 0 0 auto;
-  max-width: 60%;
+.barModels {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: var(--font-sans);
   font-size: var(--text-xs);
-  color: var(--ink-2);
-  white-space: nowrap;
+  color: var(--mantine-color-dimmed);
 }
 
-.bar-actions {
+.barActions {
   flex: none;
   display: flex;
-  align-items: baseline;
-  gap: var(--s-5);
+  align-items: center;
+  gap: var(--s-2);
 }
 
 @media (max-width: 700px) {
-  .bar-inner {
-    flex-direction: column;
+  .container {
+    padding-top: var(--s-5);
+    padding-bottom: var(--s-7);
+  }
+
+  .rangeForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .go {
     align-items: stretch;
-    gap: var(--s-1);
-    padding: var(--s-2) var(--s-4) var(--s-3);
+    width: 100%;
   }
-  /* phones: the pick on one line, the models on the next, then the buttons */
-  .bar-what {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
+
+  .reason {
+    text-align: left;
   }
-  .bar-models {
-    max-width: none;
+
+  .item {
+    flex-wrap: wrap;
   }
-  .bar-actions {
+
+  .told {
+    margin-left: calc(var(--s-3) + 3.75rem);
+  }
+
+  .bar {
+    inset: auto 0 var(--s-2) 0;
+    padding-inline: var(--s-2);
+  }
+
+  /* phones: the pick and the models, then the buttons */
+  .barInner {
+    flex-wrap: wrap;
+    padding: var(--s-2) var(--s-3);
+  }
+
+  .barIcon {
+    display: none;
+  }
+
+  .barWhat {
+    flex-basis: 100%;
+  }
+
+  .barActions {
+    width: 100%;
     justify-content: space-between;
   }
-}
-
-/* the models from Settings, said once before the button */
-.models-line {
-  margin-top: var(--s-4);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
 }

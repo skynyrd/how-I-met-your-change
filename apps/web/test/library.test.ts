@@ -13,9 +13,27 @@ import {
   plainTitle,
   reposOf,
 } from "../src/home/libraryModel";
-import { defaultRange, rel, toldCommits } from "../src/new/browse";
+import { baseName, crumbs, defaultRange, rel, toldCommits } from "../src/new/browse";
 import { modelsSummary } from "../src/new/ModelPicker";
 import { buildSteps } from "../src/story/walkthrough";
+
+describe("the folder browser's breadcrumbs", () => {
+  it("splits a path into the folders it opens", () => {
+    expect(crumbs("/home/me/code")).toEqual([
+      { name: "/", path: "/" },
+      { name: "home", path: "/home" },
+      { name: "me", path: "/home/me" },
+      { name: "code", path: "/home/me/code" },
+    ]);
+    expect(crumbs("/")).toEqual([{ name: "/", path: "/" }]);
+    expect(crumbs("C:\\work\\api").map((c) => c.path)).toEqual([
+      "C:\\",
+      "C:\\work",
+      "C:\\work\\api",
+    ]);
+    expect(baseName("/home/me/code/bovi/")).toBe("bovi");
+  });
+});
 
 const item = (id: string, repo: string, title: string, extra: Partial<LibraryItem> = {}) =>
   ({
@@ -74,6 +92,22 @@ describe("library cards and filters", () => {
     expect(filterStories(items, { repo: "", q: "KITCHEN lunch" }).map((i) => i.id)).toEqual(["1"]);
     expect(filterStories(items, { repo: "", q: "proto" }).map((i) => i.id)).toEqual(["2"]);
     expect(filterStories(items, { repo: "acme/shop", q: "lunch" })).toEqual([]);
+  });
+
+  it("filters by status: told, in progress (or waiting for you), failed", () => {
+    const mixed = [
+      item("1", "bovi", "a"),
+      item("2", "bovi", "b", { status: "partial" }),
+      item("3", "bovi", "c", { status: "running", jobId: "j3" }),
+      item("4", "bovi", "d", { status: "failed", jobId: "j4", waitingForSize: true }),
+      item("5", "bovi", "e", { status: "failed", jobId: "j5" }),
+    ];
+    const ids = (status: "told" | "progress" | "failed") =>
+      filterStories(mixed, { repo: "", q: "", status }).map((i) => i.id);
+    expect(ids("told")).toEqual(["1", "2"]);
+    expect(ids("progress")).toEqual(["3", "4"]);
+    expect(ids("failed")).toEqual(["5"]);
+    expect(filterStories(mixed, { repo: "", q: "", status: "" })).toHaveLength(5);
   });
 
   it("says which models wrote a story, with versions", () => {
