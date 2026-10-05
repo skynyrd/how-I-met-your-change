@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { batchUnits, isHardMechanical, packUnits } from "@himyc/inventory";
+import { batchUnits, formatUnit, isHardMechanical, packUnits } from "@himyc/inventory";
 import type {
+  Effort,
   ModelRouter,
   Profile,
   Role,
@@ -16,6 +17,9 @@ import {
   type Concept,
   type DiffBundle,
   EngineError,
+  extractTokens,
+  hunkOfLine,
+  indexInventory,
   isEngineError,
   LIMITS,
   OTHER_CATEGORIES,
@@ -28,6 +32,7 @@ import {
   type StageRecord,
   type UnitClassification,
   validateStory,
+  visibleLength,
 } from "@himyc/schema";
 import type { z } from "zod";
 import { blockTexts, Checker } from "./checks";
@@ -50,12 +55,21 @@ import {
   ClassifyCall,
   InvestigateCall,
   NarrativeCall,
+  NotesCall,
   PresentCall,
+  ShortenCall,
   StructureCall,
   SynthesisCall,
   TriageCall,
 } from "./schemas";
-import { printedHunks, stepHunks, stepHunksText, walkthroughAdvice } from "./walkthrough";
+import {
+  describeHunks,
+  printedHunks,
+  stepHunks,
+  stepHunksText,
+  unannotatedHunks,
+  walkthroughAdvice,
+} from "./walkthrough";
 
 export const PIPELINE_VERSION = `1.${P.PROMPT_VERSION}`;
 
@@ -216,6 +230,7 @@ class StoryRun {
     await this.presentStage();
     await this.synthesisStage();
     this.event({ type: "stage", stage: "assemble", status: "start" });
+    await this.shortenTexts();
     const result = this.assemble("final");
     this.event({ type: "stage", stage: "assemble", status: "done" });
     return result;
@@ -813,6 +828,9 @@ class StoryRun {
               ],
             },
           );
+          // blocks the walkthrough skipped: ask for just their notes, not the whole step again
+          const gaps = unannotatedHunks(out, hunks, this.input.inventory);
+          if (gaps.length) await this.completeNotes(c, out, gaps);
           this.presented.set(cid, out);
         } catch (e) {
           if (!isEngineError(e, "MODEL_OUTPUT_INVALID")) throw e;
@@ -824,6 +842,176 @@ class StoryRun {
       }),
     );
     this.event({ type: "stage", stage: "present", status: "done" });
+  }
+
+  /**
+   * Follow-up for a step whose notes skipped some of its diff blocks: one
+   * small call with the step's thesis, its notes so far and only the code of
+   * those blocks, instead of a second full call of the step. If it fails, the
+   * reader shows each skipped block with its change's summary.
+   */
+  private async completeNotes(
+    c: StructureCall["concepts"][number],
+    step: PresentCall,
+    gaps: { id: string; path: string }[],
+  ) {
+    const inv = this.input.inventory;
+    const want = new Set(gaps.map((g) => g.id));
+    const idx = indexInventory(inv);
+    // the units that own these hunks, cut down to them, in the step's own format
+    const code = inv.units
+      .filter((u) => u.hunkIds.some((h) => want.has(h)))
+      .map((u) =>
+        formatUnit(
+          {
+            ...u,
+            hunkIds: u.hunkIds.filter((h) => want.has(h)),
+            lineIds: u.lineIds.filter((l) => want.has(hunkOfLine(l))),
+          },
+          idx,
+          { context: 6, maxLines: 160 },
+        ),
+      )
+      .join("\n\n");
+    const changed = new Set(
+      inv.hunks
+        .filter((h) => want.has(h.id))
+        .flatMap((h) => h.lines.filter((l) => l.kind !== "context").map((l) => l.id)),
+    );
+    const user = [
+      section("step", `${c.id} "${c.title}"\nKicker: ${c.kicker}\nThesis: ${c.thesis}`),
+      section(
+        "existing_notes",
+        step.annotations.map((a) => `${a.at}: ${a.text}`).join("\n") || "(none)",
+      ),
+      section("blocks_without_notes", `${stepHunksText(describeHunks(inv, want))}\n\n${code}`),
+    ].join("\n\n");
+    try {
+      const notes = await this.call(
+        `present:${c.id}:notes`,
+        "writing",
+        NotesCall,
+        P.NOTES,
+        user,
+        (v) => {
+          const out: string[] = [];
+          v.annotations.forEach((a, i) => {
+            if (!changed.has(a.at))
+              out.push(
+                `note ${i + 1} is at ${a.at}, which is not a changed line of a block under <blocks_without_notes>`,
+              );
+            if (!a.text.trim()) out.push(`note ${i + 1} is empty`);
+          });
+          return out;
+        },
+        { system: `${P.PREAMBLE}\n\n${P.VOICE}`, effortCap: "high", schemaName: "notes" },
+      );
+      step.annotations.push(...notes.annotations);
+    } catch (e) {
+      if (!followUpFailed(e)) throw e;
+    }
+  }
+
+  /**
+   * Texts past the reader's caps (rare: the prompts ask for well under them)
+   * are rewritten shorter in one small call for the whole story, instead of
+   * a second full call of their stage. Whatever is still too long is fitted
+   * at assembly.
+   */
+  private async shortenTexts() {
+    const B = P.PROMPT_BUDGETS;
+    const items: { text: string; max: number; target: number; set: (t: string) => void }[] = [];
+    const add = (text: string, max: number, target: number, set: (t: string) => void) => {
+      if (visibleLength(text) > max) items.push({ text, max, target, set });
+    };
+    const diagram = (d: SynthesisCall["flow"] | null | undefined) => {
+      for (const node of d?.nodes ?? []) {
+        add(node.label, LIMITS.diagramLabel, B.diagramLabel, (t) => {
+          node.label = t;
+        });
+        add(node.sublabel, LIMITS.diagramSublabel, B.diagramSublabel, (t) => {
+          node.sublabel = t;
+        });
+      }
+    };
+    const blocks = (bs: PresentCall["body"]) => {
+      for (const b of bs) diagram(b.diagram);
+    };
+    const n = this.narrative;
+    if (n) {
+      add(n.headline, LIMITS.headline, B.headline, (t) => {
+        n.headline = t;
+      });
+      blocks(n.problem.body);
+      blocks(n.solution.body);
+      diagram(n.solution.before);
+      diagram(n.solution.after);
+    }
+    for (const c of this.structure?.concepts ?? [])
+      add(c.thesis, LIMITS.thesis, B.thesis, (t) => {
+        c.thesis = t;
+      });
+    for (const b of this.structure?.order.bridges ?? []) {
+      add(b.learned, LIMITS.bridge, B.bridge, (t) => {
+        b.learned = t;
+      });
+      add(b.next, LIMITS.bridge, B.bridge, (t) => {
+        b.next = t;
+      });
+    }
+    for (const step of this.presented.values()) {
+      for (const a of step.annotations)
+        add(a.text, LIMITS.annotation, B.note, (t) => {
+          a.text = t;
+        });
+      blocks(step.body);
+    }
+    diagram(this.synthesis?.flow);
+    if (!items.length) return;
+
+    const byKey = new Map(items.map((it, i) => [`T${i + 1}`, it]));
+    const tokens = (t: string) =>
+      extractTokens(t)
+        .map((x) => `${x.kind}:${x.id}`)
+        .sort()
+        .join(" ");
+    const user = section(
+      "texts",
+      JSON.stringify(
+        [...byKey].map(([key, { max, target, text }]) => ({ key, max, target, text })),
+        null,
+        1,
+      ),
+    );
+    try {
+      const out = await this.call(
+        "assemble:shorten",
+        "writing",
+        ShortenCall,
+        P.SHORTEN,
+        user,
+        (v) => {
+          const problems: string[] = [];
+          for (const r of v.texts) {
+            const it = byKey.get(r.key);
+            if (!it) problems.push(`unknown key ${r.key}`);
+            else if (!r.text.trim()) problems.push(`${r.key} is empty`);
+            else if (visibleLength(r.text) > it.max)
+              problems.push(
+                `${r.key} is ${visibleLength(r.text)} characters; keep it under ${it.target}`,
+              );
+            else if (tokens(r.text) !== tokens(it.text))
+              problems.push(`${r.key} must keep its {{…}} tokens exactly`);
+          }
+          return problems;
+        },
+        // rewording a sentence needs no deep reasoning
+        { system: `${P.PREAMBLE}\n\n${P.VOICE}`, effortCap: "low", schemaName: "shorten" },
+      );
+      for (const r of out.texts) byKey.get(r.key)?.set(r.text);
+    } catch (e) {
+      if (!followUpFailed(e)) throw e;
+    }
   }
 
   private checkPresent(v: PresentCall, cid: string, conceptIds: Set<string>): string[] {
@@ -905,6 +1093,8 @@ class StoryRun {
         {
           system: `${P.PREAMBLE}\n\n${P.VOICE}`,
           advise: (v) => this.checker.diagramAdvice(v.flow, "flow"),
+          // it summarizes what earlier stages worked out: the default effort is plenty
+          effortCap: "high",
         },
       );
       this.event({ type: "stage", stage: "synthesis", status: "done" });
@@ -1163,13 +1353,18 @@ class StoryRun {
     opts: {
       tools?: ToolDef[];
       system?: string;
-      /** Advisory checks: asked for once in the repair round, accepted afterwards. */
+      /** Advisory checks: listed with hard problems in a repair that is needed anyway. */
       advise?: (v: T) => string[];
+      /** A narrow task: never reason above this effort (see capEffort). */
+      effortCap?: Effort;
+      /** The answer's name in prompts and repairs (default: the stage, from `name`). */
+      schemaName?: string;
     } = {},
   ): Promise<T> {
-    const { tools, system = P.PREAMBLE, advise } = opts;
+    const { tools, system = P.PREAMBLE, advise, effortCap } = opts;
+    const schemaName = opts.schemaName ?? name.split(":")[0]!;
     if (this.opts.signal?.aborted) throw new EngineError("CANCELLED", "Cancelled");
-    const routed = this.opts.router.for(role);
+    const routed = this.opts.router.for(role, effortCap ? { effortCap } : {});
     const prompt = `${task}\n\n${user}`;
     const key = createHash("sha256")
       .update(
@@ -1197,7 +1392,7 @@ class StoryRun {
       if (c.context) this.registry.import(c.context);
       const parsed = schema.safeParse(c.value);
       if (parsed.success && validate(parsed.data).length === 0) {
-        this.progress.finish(stageName, name, countDone(stageName, parsed.data));
+        this.progress.finish(stageName, name, countDone(name, parsed.data));
         // a cached stage keeps the model that wrote it
         this.stages.push({
           name,
@@ -1217,7 +1412,7 @@ class StoryRun {
       system,
       messages: [{ role: "user", content: prompt }],
       schema,
-      schemaName: name.split(":")[0]!,
+      schemaName,
       validate,
       ...(advise ? { advise } : {}),
       ...(this.opts.signal ? { signal: this.opts.signal } : {}),
@@ -1230,7 +1425,7 @@ class StoryRun {
       },
       meta: { stage: name },
     });
-    this.progress.finish(stageName, name, countDone(stageName, res.value));
+    this.progress.finish(stageName, name, countDone(name, res.value));
     const record: StageRecord = {
       name,
       runner: routed.runner.info.id,
@@ -1242,7 +1437,11 @@ class StoryRun {
       cached: false,
     };
     if (res.usage.inputTokens !== undefined) record.inputTokens = res.usage.inputTokens;
+    if (res.usage.cachedInputTokens !== undefined)
+      record.cachedInputTokens = res.usage.cachedInputTokens;
     if (res.usage.outputTokens !== undefined) record.outputTokens = res.usage.outputTokens;
+    if (res.usage.turns !== undefined) record.turns = res.usage.turns;
+    if (res.repaired) record.repaired = true;
     if (res.usage.costUsd !== undefined) record.costUsd = res.usage.costUsd;
     if (res.toolTrace.length) record.toolCalls = res.toolTrace.length;
     this.toolBytes += res.toolTrace.reduce((a, t) => a + t.bytes, 0);
@@ -1265,6 +1464,15 @@ class StoryRun {
   }
 }
 
+/**
+ * A follow-up call is optional: the story has a fallback for it (summary
+ * notes, fitting at assembly), so any model failure keeps the story, except
+ * the reader stopping the run.
+ */
+function followUpFailed(e: unknown): boolean {
+  return isEngineError(e) && e.code !== "CANCELLED";
+}
+
 function chunk<T>(items: T[], size: number): T[][] {
   if (items.length <= size) return [items];
   const out: T[][] = [];
@@ -1273,10 +1481,12 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 /** Countable items a finished call completed (for stage progress). */
-function countDone(stage: string, value: unknown): number {
+function countDone(call: string, value: unknown): number {
+  const [stage, , followUp] = call.split(":");
   if (stage === "triage" || stage === "classify")
     return (value as { units?: unknown[] }).units?.length ?? 0;
-  if (stage === "present") return 1;
+  // "present:C2" writes a step; "present:C2:notes" only completes one
+  if (stage === "present") return followUp ? 0 : 1;
   return 0;
 }
 

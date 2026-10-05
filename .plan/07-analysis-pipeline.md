@@ -245,6 +245,18 @@ splits it and caches each part as if it came from separate stages.
       ≥ 1 note per hunk, top to bottom, hunk by hunk,
       deletion-only hunks on a "-" line; coverage/order are advisory
       (named in the repair round, a remaining gap is accepted); PROMPT_VERSION 4
+- [x] Token use (2026-10-05, owner: minimum tokens without quality loss):
+      hunks without a note get one follow-up call per step
+      (`present:<C>:notes`, only those hunks' code); over-cap texts of the
+      whole story are rewritten in one `assemble:shorten` call before
+      fitting; follow-ups degrade to the fallback when they fail; synthesis
+      and notes capped at high effort, shorten at low; investigation asks
+      for reads in few turns; triage rationale only for "other";
+      PROMPT_VERSION 5; `himyc usage`. See docs/token-usage.md
+- [ ] Measure the normal path on real runs with `himyc usage` (turns per
+      investigation, thinking per stage) before changing more prompts
+- [ ] Per-repository findings cache: reuse what an investigation learned
+      about unchanged files for the next change of the same repository
 - [x] Provenance keeps the served model and effort per stage (also for
       cached stages); progress events carry the served model
 - [x] Reader side of the walkthrough gaps: fill a hunk without a note with

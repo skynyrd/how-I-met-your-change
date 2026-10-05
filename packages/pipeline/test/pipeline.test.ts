@@ -1,7 +1,13 @@
 import { FixtureRepo } from "@himyc/fixtures";
 import { buildInventory } from "@himyc/inventory";
 import { type Effort, type FakeHandler, FakeRunner, ModelRouter } from "@himyc/models";
-import { type ChangeInventory, ChangeStory, LIMITS, validateStory } from "@himyc/schema";
+import {
+  type ChangeInventory,
+  ChangeStory,
+  EngineError,
+  LIMITS,
+  validateStory,
+} from "@himyc/schema";
 import { LocalGitSource } from "@himyc/sources";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -388,10 +394,43 @@ function scriptedModel(
             },
           },
         };
+      case "notes": {
+        // a note on the first changed line of each block the step skipped
+        const blocks = call.prompt.slice(call.prompt.indexOf("<blocks_without_notes>"));
+        const out: { at: string; text: string }[] = [];
+        let hunk = "";
+        for (const line of blocks.split("\n")) {
+          const h = /^@@ (F\d+\.H\d+)\s/.exec(line);
+          if (h) hunk = h[1]!;
+          const l = /^(L\d+)\s+[+-] /.exec(line);
+          if (l && hunk && !out.some((n) => n.at.startsWith(`${hunk}.`)))
+            out.push({ at: `${hunk}.${l[1]}`, text: "Derives the key from the order." });
+        }
+        return { value: { annotations: out } };
+      }
+      case "shorten": {
+        const json = call.prompt.slice(call.prompt.indexOf("["), call.prompt.lastIndexOf("]") + 1);
+        const texts = JSON.parse(json) as { key: string; target: number; text: string }[];
+        return {
+          value: {
+            texts: texts.map((t) => ({ key: t.key, text: shortened(t.text, t.target) })),
+          },
+        };
+      }
       default:
         throw new Error(`unexpected stage ${call.schemaName}`);
     }
   };
+}
+
+/** What a model asked to shorten might write: the first words, as one sentence. */
+function shortened(text: string, target: number): string {
+  let out = "";
+  for (const w of text.split(" ")) {
+    if (`${out} ${w}.`.trim().length > target) break;
+    out = `${out} ${w}`.trim();
+  }
+  return `${out.replace(/[.,;:]$/, "")}.`;
 }
 
 function run(
@@ -547,63 +586,61 @@ describe("analyzeChange (fake model, real git + inventory)", () => {
     expect(story.contextFiles).toHaveLength(1); // restored from the cached investigation
   });
 
-  it("asks once for a note on every hunk the step shows, in reading order", async () => {
+  it("asks a small follow-up for the blocks a walkthrough skipped, not the whole step", async () => {
     const { lines } = ids(input.inventory);
     const keysLine = lines("keys.ts")[0]!;
     const keysHunk = keysLine.slice(0, keysLine.lastIndexOf("."));
-    const prompts: string[] = [];
-    const base = scriptedModel();
-    const handler: FakeHandler = async (call, attempt) => {
-      const r = await base(call, attempt);
-      if (call.schemaName !== "present" || !call.prompt.includes("step 1 of")) return r;
-      prompts.push(call.prompt);
-      const v = r.value as PresentCall;
-      return call.prompt.includes("has no note")
-        ? {
-            value: {
-              ...v,
-              annotations: [{ at: keysLine, text: "A key per order." }, ...v.annotations],
-            },
-          }
-        : r;
-    };
-    const { story } = await run(handler).result;
-    // the prompt lists the step's hunks; the repair names the one without a note
-    expect(prompts[0]).toContain("<step_hunks>");
-    expect(prompts[0]).toMatch(
-      new RegExp(`1\\. ${keysHunk.replace(".", "\\.")}  src/payments/keys\\.ts`),
-    );
-    expect(prompts).toHaveLength(2);
-    expect(prompts[1]).toContain(`this hunk has no note: ${keysHunk} (src/payments/keys.ts)`);
-    const c1 = story.concepts.find((c) => c.id === "C1")!;
-    expect(c1.presentation.annotations!.map((a) => a.at)).toEqual([
-      keysLine,
-      lines("service.ts")[0],
-    ]);
-    expect(story.status).toBe("complete");
-  });
-
-  it("accepts a walkthrough that still has a gap after the repair", async () => {
     const { result, runner } = run(scriptedModel());
     const { story } = await result;
-    const c1Calls = runner.calls.filter(
+    // the step is written once, and its prompt lists every hunk it shows
+    const step = runner.calls.filter(
       (c) => c.schemaName === "present" && c.prompt.includes("step 1 of"),
     );
-    expect(c1Calls).toHaveLength(2); // asked once, then accepted
+    expect(step).toHaveLength(1);
+    expect(step[0]!.prompt).toContain("<step_hunks>");
+    expect(step[0]!.prompt).toMatch(
+      new RegExp(`1\\. ${keysHunk.replace(".", "\\.")}  src/payments/keys\\.ts`),
+    );
+    // the follow-up carries the step's notes so far and only the skipped block's code
+    const notes = runner.calls.filter((c) => c.schemaName === "notes");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.prompt).toContain(`${lines("service.ts")[0]}: the key`);
+    expect(notes[0]!.prompt).toContain(`@@ ${keysHunk} `);
+    expect(notes[0]!.prompt).not.toContain("src/payments/service.ts");
+    expect(notes[0]!.prompt.length).toBeLessThan(step[0]!.prompt.length / 2);
+    const c1 = story.concepts.find((c) => c.id === "C1")!;
+    expect(c1.presentation.annotations!.map((a) => a.at)).toEqual([
+      lines("service.ts")[0],
+      keysLine,
+    ]);
+    // C2's single hunk was covered at once: no follow-up for it
+    expect(notes[0]!.prompt).toContain('C1 "Idempotency keys"');
+    // a follow-up completes a step; it doesn't count as one more
     expect(story.status).toBe("complete");
-    expect(story.concepts.find((c) => c.id === "C1")!.presentation.annotations).toHaveLength(1);
-    // C2's single hunk was covered at once: no repair
-    expect(
-      runner.calls.filter((c) => c.schemaName === "present" && c.prompt.includes("step 2 of")),
-    ).toHaveLength(1);
+    expect(runner.calls.filter((c) => c.prompt.includes("output has these problems"))).toEqual([]);
   });
 
-  it("fits over-long text instead of marking the story partial", async () => {
+  it("keeps the step when the follow-up for skipped blocks fails", async () => {
+    const base = scriptedModel();
+    const handler: FakeHandler = (call, attempt) =>
+      call.schemaName === "notes" ? { value: { nope: true } } : base(call, attempt);
+    const { result, runner } = run(handler);
+    const { story } = await result;
+    expect(story.status).toBe("complete");
+    expect(story.warnings).toEqual([]);
+    // the reader shows the skipped block with its change's summary instead
+    expect(story.concepts.find((c) => c.id === "C1")!.presentation.annotations).toHaveLength(1);
+    expect(
+      runner.calls.filter((c) => c.schemaName === "present" && c.prompt.includes("step 1 of")),
+    ).toHaveLength(1);
+    expect(runner.calls.filter((c) => c.schemaName === "notes")).toHaveLength(2); // + one repair
+  });
+
+  /** Answers with a headline, theses and notes far past the reader's caps. */
+  const overLong = (base: FakeHandler, repairs: string[]): FakeHandler => {
     const long = (word: string, n: number) =>
       Array.from({ length: n }, (_, i) => `${word}${i}`).join(" ");
-    const base = scriptedModel();
-    const repairs: string[] = [];
-    const handler: FakeHandler = async (call, attempt) => {
+    return async (call, attempt) => {
       const r = await base(call, attempt);
       if (call.prompt.includes("output has these problems")) repairs.push(call.prompt);
       if (call.schemaName === "structure") {
@@ -633,7 +670,36 @@ describe("analyzeChange (fake model, real git + inventory)", () => {
       }
       return r;
     };
-    const { story } = await run(handler).result;
+  };
+
+  it("shortens over-long text in one small call instead of re-running stages", async () => {
+    const repairs: string[] = [];
+    const { result, runner } = run(overLong(scriptedModel(), repairs), { effort: "xhigh" });
+    const { story } = await result;
+    // no stage ran twice for its lengths: one call rewrote them all
+    expect(repairs).toEqual([]);
+    const shorten = runner.calls.filter((c) => c.schemaName === "shorten");
+    expect(shorten).toHaveLength(1);
+    expect(shorten[0]!.effort).toBe("low");
+    expect(shorten[0]!.prompt).toContain('"target": 110');
+    expect(story.status).toBe("complete");
+    expect(validateStory(story, input.inventory)).toEqual([]);
+    expect(story.headline.length).toBeLessThanOrEqual(110);
+    expect(story.headline.endsWith("…")).toBe(false);
+    for (const c of story.concepts) {
+      expect(c.thesis.length).toBeLessThanOrEqual(160);
+      for (const a of c.presentation.annotations ?? [])
+        expect(a.text.length).toBeLessThanOrEqual(180);
+    }
+    const shortened = story.provenance.stages.find((s) => s.name === "assemble:shorten");
+    expect(shortened).toMatchObject({ effort: "low", cached: false });
+  });
+
+  it("fits what is still too long when shortening returns nothing usable", async () => {
+    const base = scriptedModel();
+    const handler: FakeHandler = (call, attempt) =>
+      call.schemaName === "shorten" ? { value: { texts: [] } } : base(call, attempt);
+    const { story } = await run(overLong(handler, [])).result;
     expect(story.status).toBe("complete");
     expect(story.warnings.filter((w) => w.code.startsWith("INVALID_"))).toEqual([]);
     expect(validateStory(story, input.inventory)).toEqual([]);
@@ -643,15 +709,70 @@ describe("analyzeChange (fake model, real git + inventory)", () => {
       expect(c.thesis.length).toBeLessThanOrEqual(LIMITS.thesis);
       for (const a of c.presentation.annotations ?? []) {
         expect(a.text.length).toBeLessThanOrEqual(LIMITS.annotation);
-        expect(a.text).toMatch(/^This line matters\. note0 .*…$/);
+        // the step's own (over-long) notes are fitted; the follow-up's note was short
+        if (a.text.startsWith("This line"))
+          expect(a.text).toMatch(/^This line matters\. note0 .*…$/);
       }
     }
-    // the one repair round asked with exact numbers
-    expect(repairs.some((p) => /C1's thesis is \d+ characters; keep it under 160/.test(p))).toBe(
-      true,
-    );
-    expect(repairs.some((p) => /headline is \d+ characters; keep it under 110/.test(p))).toBe(true);
-    expect(repairs.some((p) => /note 1 is \d+ characters; keep it under 180/.test(p))).toBe(true);
+  });
+
+  it("keeps the story when a follow-up call fails outright", async () => {
+    const base = scriptedModel();
+    const handler: FakeHandler = (call, attempt) => {
+      if (call.schemaName === "notes" || call.schemaName === "shorten")
+        throw new EngineError("PROVIDER_FAILED", "Claude Code failed (exit 1)");
+      return base(call, attempt);
+    };
+    const { story } = await run(overLong(handler, [])).result;
+    expect(story.status).toBe("complete");
+    expect(validateStory(story, input.inventory)).toEqual([]);
+    expect(story.headline.length).toBeLessThanOrEqual(LIMITS.headline);
+  });
+
+  it("stops at a follow-up call when the reader stops the run", async () => {
+    const base = scriptedModel();
+    const handler: FakeHandler = (call, attempt) => {
+      if (call.schemaName === "notes") throw new EngineError("CANCELLED", "Cancelled");
+      return base(call, attempt);
+    };
+    await expect(run(handler).result).rejects.toMatchObject({ code: "CANCELLED" });
+  });
+
+  it("reasons at the chosen effort where it matters, and caps it for narrow calls", async () => {
+    const { result, runner } = run(scriptedModel(), { effort: "xhigh" });
+    const { story } = await result;
+    const effort = (schema: string) => runner.calls.find((c) => c.schemaName === schema)?.effort;
+    expect(effort("structure")).toBe("xhigh");
+    expect(effort("narrative")).toBe("xhigh");
+    expect(effort("present")).toBe("xhigh");
+    expect(effort("synthesis")).toBe("high");
+    expect(effort("notes")).toBe("high");
+    expect(effort("triage")).toBeUndefined();
+    expect(story.provenance.stages.find((s) => s.name === "synthesis")).toMatchObject({
+      effort: "high",
+    });
+    // sorting asks for a reason only where readers see it: units set aside
+    const triage = runner.calls.find((c) => c.schemaName === "triage")!;
+    expect(triage.prompt).toContain('"" for meaningful and supporting units');
+  });
+
+  it("records which stages needed a second full call", async () => {
+    const base = scriptedModel();
+    let wrong = false;
+    const handler: FakeHandler = async (call, attempt) => {
+      const r = await base(call, attempt);
+      // the first answer of step 2 names the wrong concept: a hard problem
+      if (call.schemaName === "present" && call.prompt.includes("step 2 of") && !wrong) {
+        wrong = true;
+        return { value: { ...(r.value as PresentCall), conceptId: "C9" } };
+      }
+      return r;
+    };
+    const { story } = await run(handler).result;
+    const stage = (name: string) => story.provenance.stages.find((s) => s.name === name)!;
+    expect(stage("present:C2").repaired).toBe(true);
+    expect(stage("present:C1").repaired).toBeUndefined();
+    expect(stage("present:C1").inputTokens).toBeGreaterThan(0);
   });
 
   it("says each kind of warning once, in words", async () => {

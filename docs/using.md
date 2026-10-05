@@ -100,8 +100,14 @@ two ways on: **Tell it anyway — takes longer and uses more of your plan**, or
 
 Other commands: `himyc ls` lists your stories (id, date, repository, change,
 models, status, headline), `himyc open` opens the library, `himyc doctor`
-checks your setup and shows the most recent Claude Code calls, `himyc export`
-writes a story to a file (see [Exporting](#exporting)).
+checks your setup and shows the most recent Claude Code calls, `himyc usage`
+shows the tokens each model call of a story used (the latest story, or give
+the start of its id; see [Token use](token-usage.md)), `himyc export` writes a
+story to a file (see [Exporting](#exporting)).
+
+When a story is done, the terminal summary ends with the number of model
+calls, Claude Code's cost estimate, a line such as "Model use: 132k tokens in
+(15% read from cache) · 4.4k out", and the models that wrote it.
 
 ## While it runs
 

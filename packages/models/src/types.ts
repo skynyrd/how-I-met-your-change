@@ -33,9 +33,13 @@ export interface ModelInfo {
 }
 
 export interface Usage {
+  /** Every input token the call processed, cached or not. */
   inputTokens?: number;
   outputTokens?: number;
+  /** The part of inputTokens read back from the provider's prompt cache. */
   cachedInputTokens?: number;
+  /** Model round trips: one per answer, plus one per round of tool calls. */
+  turns?: number;
   costUsd?: number;
   costKind: "metered" | "subscription-estimate" | "free";
   durationMs: number;
@@ -47,7 +51,11 @@ export interface ToolDef {
   description: string;
   /** Zod schema for the arguments (converted to JSON Schema for the provider). */
   input: z.ZodObject;
-  run(args: unknown, signal: AbortSignal): Promise<string>;
+  /**
+   * `session` lives as long as one model conversation (one Claude Code call):
+   * tools use it to remember what that conversation has already been shown.
+   */
+  run(args: unknown, signal: AbortSignal, session: Map<string, unknown>): Promise<string>;
 }
 
 export interface ToolBudget {
@@ -122,10 +130,10 @@ export interface GenerateObjectRequest<T> extends GenerateBase {
    */
   validate?: (value: T) => string[];
   /**
-   * Advisory checks (a note that is too long, a hunk without a note): they
-   * ask for the one repair round like `validate`, but an answer that still
-   * has them afterwards is accepted. If the repair breaks a hard rule, the
-   * first answer is kept.
+   * Advisory checks (a note that is too long, a hunk without a note). They
+   * never start a repair round on their own; when `validate` problems need
+   * one anyway, the advice is listed with them. The caller handles what is
+   * left (a small follow-up call, or a deterministic fix).
    */
   advise?: (value: T) => string[];
 }

@@ -1,6 +1,6 @@
 // Engine API DTOs (Epic 02 routes). Shared by packages/server and apps/web.
 import { z } from "zod";
-import { modelLabel } from "./models";
+import { highestEffort, modelLabel } from "./models";
 import { describeSource, type GitHubPrRef, SourceRef } from "./source";
 import { ChangeStory } from "./story";
 
@@ -319,9 +319,11 @@ export function libraryModels(stages: ChangeStory["provenance"]["stages"]): Libr
   });
   return [...by.values()]
     .sort((a, b) => b.kinds.size - a.kinds.size || a.first - b.first)
-    .map(({ kinds: _k, first: _f, effortSet, ...m }) =>
-      effortSet.size ? { ...m, efforts: [...effortSet] } : m,
-    );
+    .map(({ kinds: _k, first: _f, effortSet, ...m }) => {
+      // the chosen effort: narrow calls (a summary, follow-ups) run capped below it
+      const effort = highestEffort(effortSet);
+      return effort ? { ...m, efforts: [effort] } : m;
+    });
 }
 
 /** The reader's step count for a story (see the web app's stepper). */
@@ -340,7 +342,7 @@ function stepCount(s: ChangeStory): number {
  * Bump whenever `libraryItem()` would build a different card from the same
  * story: the engine's index (`stories/index.json`) keeps cards until it does.
  */
-export const LIBRARY_CARD_VERSION = 2;
+export const LIBRARY_CARD_VERSION = 3;
 
 /**
  * A story's library card, from the story and (when at hand) the diff stats.

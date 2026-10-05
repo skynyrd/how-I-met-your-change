@@ -26,3 +26,17 @@ export function modelLabel(id: string): string {
 export function isModelAlias(id: string): boolean {
   return (FAMILIES as readonly string[]).includes(id.trim().toLowerCase());
 }
+
+const EFFORT_RANK = ["low", "medium", "high", "xhigh", "max"];
+
+/**
+ * The effort a story was told at: the highest any of its calls used. Narrow
+ * calls (a summary, a follow-up for a few notes) run capped below the chosen
+ * effort, so the highest is the one the reader picked.
+ */
+export function highestEffort(efforts: Iterable<string | undefined>): string | undefined {
+  let best: string | undefined;
+  for (const e of efforts)
+    if (e && EFFORT_RANK.indexOf(e) > (best ? EFFORT_RANK.indexOf(best) : -1)) best = e;
+  return best;
+}

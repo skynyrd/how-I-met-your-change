@@ -272,6 +272,7 @@ export class ClaudeCodeRunner implements ModelRunner {
       if (result.usage?.cache_read_input_tokens !== undefined)
         usage.cachedInputTokens = result.usage.cache_read_input_tokens;
       if (result.total_cost_usd !== undefined) usage.costUsd = result.total_cost_usd;
+      if (typeof result.num_turns === "number") usage.turns = result.num_turns;
       const attempt: RawAttempt = { usage, toolTrace: tools?.trace ?? [] };
       if (result.servedModel) attempt.servedModel = result.servedModel;
       if (result.structured_output !== undefined && result.structured_output !== null)
@@ -409,6 +410,8 @@ export class ClaudeCodeRunner implements ModelRunner {
             subtype: ev.subtype,
             // the model's name only: never the prompt or the answer
             ...(isInit && served ? { model: served } : {}),
+            // how much the call cost: counts only
+            ...(ev.type === "result" ? usageCounts(ev) : {}),
           });
         if (isInit) {
           activity("started", `Claude Code started · ${modelLabel(served ?? req.model)}`);
@@ -615,6 +618,22 @@ function removeQuietly(dir: string) {
   } catch {
     // left for the OS temp cleaner
   }
+}
+
+/** Token counts and turns of a `result` event, for the diagnostics log (numbers only). */
+function usageCounts(ev: Record<string, unknown>): Record<string, number> {
+  const u = (ev.usage ?? {}) as Record<string, unknown>;
+  const out: Record<string, number> = {};
+  for (const [from, to] of [
+    ["input_tokens", "inputTokens"],
+    ["cache_read_input_tokens", "cacheReadTokens"],
+    ["cache_creation_input_tokens", "cacheWriteTokens"],
+    ["output_tokens", "outputTokens"],
+  ] as const)
+    if (typeof u[from] === "number") out[to] = u[from] as number;
+  if (typeof ev.num_turns === "number") out.turns = ev.num_turns;
+  if (typeof ev.total_cost_usd === "number") out.costUsd = ev.total_cost_usd;
+  return out;
 }
 
 /** `claude -p` takes one prompt: serialize multi-turn (repair) conversations into it. */

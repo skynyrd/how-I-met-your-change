@@ -271,6 +271,16 @@ The MVP UI chooses one profile. Per-role models are editable in an
 - [x] Advisory checks (`advise` on `generateObject`, 2026-10-04): asked for
       in the one repair round like `validate`, accepted afterwards; if the
       repair breaks a hard rule the first answer is kept
+- [x] Advisory checks never start a repair round (2026-10-05): listed only
+      in a repair a `validate` problem needs anyway; callers fill what is
+      left with small follow-up calls
+- [x] Effort caps (2026-10-05): `router.for(role, { effortCap })` and
+      `capEffort()` lower the effort of narrow calls, never raise it
+- [x] Usage (2026-10-05): `Usage.turns` and `cachedInputTokens` from Claude
+      Code's result event; token counts in the diagnostics log
+- [x] Tool sessions (2026-10-05): `ToolDef.run` gets a per-conversation
+      session map (RepoTools use it so `read_file` never repeats lines); MCP
+      tools carry `readOnlyHint`
 - [x] Served model (2026-10-04): the Claude Code runner reads the model
       from the init event and returns it as `servedModel` (objects, text,
       activity events, diagnostics log); `ModelRouter` reports it through

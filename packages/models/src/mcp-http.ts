@@ -97,7 +97,13 @@ export class McpToolServer {
       case "ping":
         return ok({});
       case "tools/list":
-        return ok({ tools: this.tools.describe() });
+        // all of our tools only read: Claude Code may run several in one turn
+        return ok({
+          tools: this.tools.describe().map((t) => ({
+            ...t,
+            annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+          })),
+        });
       case "tools/call": {
         const name = String(m.params?.name ?? "");
         const r = await this.tools.call(name, m.params?.arguments ?? {}, this.abort.signal);

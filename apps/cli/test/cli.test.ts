@@ -26,6 +26,7 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
   let repo: FixtureRepo;
   let data: string;
   let log: string;
+  let firstId: string;
   beforeAll(() => {
     repo = new FixtureRepo();
     repo.commit("base", {
@@ -78,6 +79,7 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(r.stderr).not.toContain("Unexpected error");
     expect(r.status).toBe(0);
     const story = ChangeStory.parse(JSON.parse(r.stdout));
+    firstId = story.id;
     expect(story.status).toBe("complete");
     expect(story.concepts).toHaveLength(1);
     expect(story.otherChanges.map((g) => g.category).sort()).toEqual(["formatting", "lockfile"]);
@@ -96,6 +98,25 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(tasks).toHaveLength(6); // triage, investigate, structure, narrative, present, synthesis
   });
 
+  it("shows what each model call used", () => {
+    const r = himyc(["usage", firstId.slice(0, 8)], { HIMYC_DATA_DIR: data });
+    expect(r.status).toBe(0);
+    const lines = r.stdout.split("\n");
+    expect(lines.find((l) => l.startsWith("call"))).toMatch(
+      /^call\s+model\s+effort\s+input\s+cached\s+output\s+turns$/,
+    );
+    // the investigation used tools, so it took more than one round trip
+    expect(lines.find((l) => l.startsWith("investigate"))).toMatch(/Opus 5\.5 .* 2$/);
+    expect(lines.find((l) => l.startsWith("triage"))).toContain("Haiku 4.5");
+    expect(r.stdout).toContain("6 model calls");
+    expect(r.stdout).toMatch(
+      /Model use: [\d.]+k? tokens in \(\d+% read from cache\) · [\d.]+k? out/,
+    );
+    const missing = himyc(["usage", "ffffffff"], { HIMYC_DATA_DIR: data });
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toContain("No story “ffffffff” in your library");
+  });
+
   it("reuses cached stages and lists saved stories", () => {
     const before = readFileSync(log, "utf8").trim().split("\n").length;
     const r = himyc([repo.dir, "--yes"], {
@@ -108,6 +129,11 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(r.stdout).toContain("01  The problem");
     expect(r.stdout).toContain("Other changes");
     expect(r.stdout).toContain("0 model calls");
+    expect(r.stdout).not.toContain("Model use:"); // nothing was paid for
+    const usage = himyc(["usage"], { HIMYC_DATA_DIR: data }); // the latest story
+    expect(usage.stdout).toContain("from the stage cache, free");
+    expect(usage.stdout).toContain("0 model calls (6 served from the stage cache)");
+    expect(usage.stdout).not.toContain("reported no token counts");
     expect(r.stdout).toContain("Written by Opus 5.5 · sorted by Haiku 4.5"); // kept from the cache
     const ls = himyc(["ls"], { HIMYC_DATA_DIR: data });
     expect(ls.stdout).toContain("complete");

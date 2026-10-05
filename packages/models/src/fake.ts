@@ -1,6 +1,7 @@
 import { generateValidated } from "./structured";
 import { ToolExecutor } from "./tools";
 import type {
+  Effort,
   GenerateBase,
   GenerateObjectRequest,
   ModelInfo,
@@ -13,6 +14,8 @@ import type {
 
 export interface FakeCall {
   model: string;
+  /** The effort the call was made with (none: the model's default). */
+  effort?: Effort;
   schemaName?: string;
   system: string;
   prompt: string;
@@ -91,6 +94,7 @@ export class FakeRunner implements ModelRunner {
     const attempt = this.attempts.get(key) ?? 0;
     this.attempts.set(key, attempt + 1);
     const call: FakeCall = { model: req.model, system: req.system, prompt };
+    if (req.effort) call.effort = req.effort;
     if (schemaName) call.schemaName = schemaName;
     this.calls.push(call);
     const r = await this.handler(call, attempt);

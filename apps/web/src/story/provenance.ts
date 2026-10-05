@@ -1,4 +1,4 @@
-import { modelLabel, type StageRecord } from "@himyc/schema";
+import { highestEffort, modelLabel, type StageRecord } from "@himyc/schema";
 
 /**
  * Which models wrote the story and which sorted the changes, with versions
@@ -6,9 +6,20 @@ import { modelLabel, type StageRecord } from "@himyc/schema";
  * that answered (servedModel) wins over the one asked for ("opus").
  */
 export function modelsLine(stages: StageRecord[]): string {
-  const label = (s: StageRecord) =>
-    `${modelLabel(s.servedModel ?? s.model)}${s.effort ? ` (${s.effort})` : ""}`;
-  const names = (list: StageRecord[]) => [...new Set(list.map(label))].join(" and ");
+  // one entry per model, at the effort chosen for it (narrow calls run capped below it)
+  const names = (list: StageRecord[]) => {
+    const by = new Map<string, StageRecord[]>();
+    for (const s of list) {
+      const name = modelLabel(s.servedModel ?? s.model);
+      by.set(name, [...(by.get(name) ?? []), s]);
+    }
+    return [...by]
+      .map(([name, group]) => {
+        const effort = highestEffort(group.map((s) => s.effort));
+        return `${name}${effort ? ` (${effort})` : ""}`;
+      })
+      .join(" and ");
+  };
   const used = stages.filter((s) => s.runner !== "human" && s.model.trim() !== "");
   const sorting = used.filter((s) => s.name.startsWith("triage"));
   const writing = used.filter((s) => !s.name.startsWith("triage"));

@@ -206,3 +206,13 @@ describe("modelLabel", () => {
     expect(isModelAlias("claude-sonnet-5-5")).toBe(false);
   });
 });
+
+describe("highestEffort", () => {
+  it("names the effort a story was told at", async () => {
+    const { highestEffort } = await import("../src/models");
+    expect(highestEffort(["high", "xhigh", "low", undefined])).toBe("xhigh");
+    expect(highestEffort(["max", "high"])).toBe("max");
+    expect(highestEffort([undefined])).toBeUndefined();
+    expect(highestEffort([])).toBeUndefined();
+  });
+});

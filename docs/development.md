@@ -34,7 +34,14 @@ No test calls a real model.
   prompt, answers every stage with valid JSON, calls the MCP tools over real
   HTTP, streams thinking and partial JSON, and answers questions in plain
   text. Point the engine at it with `HIMYC_CLAUDE_BIN`; `HIMYC_FAKE_DELAY_MS`
-  slows it down to watch progress, `HIMYC_FAKE_LOG` records its calls.
+  slows it down to watch progress, `HIMYC_FAKE_LOG` records its calls. It
+  reports token counts estimated from what it was sent, so `himyc usage`
+  works. `HIMYC_FAKE_MEASURE=<file>` writes one line per call with the
+  sizes of its system prompt, prompt and schema (never their text), which is
+  how prompt changes are measured without a model.
+  `HIMYC_FAKE_SKIP_NOTES=<n>` leaves the last n blocks of each step without
+  a note, and `HIMYC_FAKE_LONG=1` writes an over-long headline, to exercise
+  the follow-up calls.
 - **Reference stories** (`packages/fixtures/src/stories`) are hand-written
   stories built against real fixture repositories, so every ID is genuine. The
   reader's tests and screenshots use them (`/fixture/retry-idempotency`,

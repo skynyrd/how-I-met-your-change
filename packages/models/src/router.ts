@@ -1,12 +1,13 @@
 import { EngineError } from "@himyc/schema";
-import type {
-  Effort,
-  GenerateBase,
-  GenerateObjectRequest,
-  ModelRunner,
-  ObjectResult,
-  Role,
-  TextResult,
+import {
+  EFFORTS,
+  type Effort,
+  type GenerateBase,
+  type GenerateObjectRequest,
+  type ModelRunner,
+  type ObjectResult,
+  type Role,
+  type TextResult,
 } from "./types";
 
 export interface Profile {
@@ -37,6 +38,21 @@ export const DEFAULT_PROFILES: Record<string, Profile> = {
 };
 
 const DEFAULT_CONCURRENCY: Record<string, number> = { "claude-code-cli": 2, "anthropic-api": 4 };
+
+/** The models' own default effort (Claude Code's when none is passed). */
+const DEFAULT_EFFORT: Effort = "high";
+
+/**
+ * The effort for a narrow call: the chosen effort, but never above `cap`.
+ * With no effort chosen the model's default (high) applies, so a cap only
+ * shows when it is below that default. A cap never raises the effort.
+ */
+export function capEffort(chosen: Effort | undefined, cap: Effort | undefined): Effort | undefined {
+  if (!cap) return chosen;
+  const rank = (e: Effort) => EFFORTS.indexOf(e);
+  if (chosen) return rank(chosen) > rank(cap) ? cap : chosen;
+  return rank(cap) < rank(DEFAULT_EFFORT) ? cap : undefined;
+}
 
 class Semaphore {
   private queue: (() => void)[] = [];
@@ -80,7 +96,12 @@ export class ModelRouter {
       this.limits.set(id, new Semaphore(concurrency[id] ?? DEFAULT_CONCURRENCY[id] ?? 2));
   }
 
-  for(role: Role): Routed {
+  /**
+   * The model and effort for a role. `effortCap` lowers the effort for calls
+   * whose task is narrow (a summary, a follow-up for a few notes): more
+   * reasoning there only costs tokens.
+   */
+  for(role: Role, opts: { effortCap?: Effort } = {}): Routed {
     const runner = this.runners.get(this.profile.runner);
     if (!runner)
       throw new EngineError(
@@ -91,7 +112,7 @@ export class ModelRouter {
         },
       );
     const model = this.profile.roles[role] ?? this.profile.default;
-    const effort = this.profile.effort?.[role];
+    const effort = capEffort(this.profile.effort?.[role], opts.effortCap);
     const sem = this.limits.get(runner.info.id)!;
     const queued = (req: Pick<GenerateBase, "onEvent">) => {
       if (sem.busy)

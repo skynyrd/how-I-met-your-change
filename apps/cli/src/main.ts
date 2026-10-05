@@ -26,6 +26,7 @@ import { INPUT_EXAMPLES, parseInput } from "@himyc/sources";
 import { Store } from "@himyc/store";
 import { EXPORT_HELP, exportCommand } from "./export";
 import { renderList, renderPreview, renderSummary, StageNarrator } from "./output";
+import { usageCommand } from "./usage";
 
 const HELP = `How I Met Your Change — understand a commit or pull request as a story.
 
@@ -34,6 +35,8 @@ Usage
   himyc open                open your library of stories in the browser
   himyc doctor              check git, Claude Code and GitHub access
   himyc ls                  list stories you generated
+  himyc usage [story]       what each model call of a story used, in tokens
+                            (the latest story unless you give the start of an id)
   himyc export <story>      write a story as an offline page, Markdown or JSON
                             (himyc export --help for details)
 
@@ -101,6 +104,7 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(renderList(store.listStories()));
     return 0;
   }
+  if (positionals[0] === "usage") return usageCommand(store, positionals[1]);
   if (positionals[0] === "export")
     return exportCommand(
       store,

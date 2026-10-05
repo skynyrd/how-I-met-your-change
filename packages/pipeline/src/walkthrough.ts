@@ -25,7 +25,15 @@ export interface StepHunk {
 
 /** The hunks of these units, in the order git shows them (the reader's default order). */
 export function stepHunks(inv: ChangeInventory, unitIds: string[]): StepHunk[] {
-  const wanted = new Set(inv.units.filter((u) => unitIds.includes(u.id)).flatMap((u) => u.hunkIds));
+  return describeHunks(
+    inv,
+    inv.units.filter((u) => unitIds.includes(u.id)).flatMap((u) => u.hunkIds),
+  );
+}
+
+/** These hunks, described for a prompt, in the order git shows them. */
+export function describeHunks(inv: ChangeInventory, hunkIds: Iterable<string>): StepHunk[] {
+  const wanted = new Set(hunkIds);
   const files = new Map(inv.files.map((f) => [f.id, f.path]));
   return inv.hunks
     .filter((h) => wanted.has(h.id))
@@ -78,26 +86,19 @@ export function stepHunksText(hunks: StepHunk[]): string {
   ].join("\n");
 }
 
-/**
- * Advisory checks of a step's notes (asked for once in the repair round,
- * accepted afterwards): every hunk the reader will show has a note, a
- * deletion-only hunk's note sits on a deleted line, the notes run top to
- * bottom, hunk by hunk, and no note is longer than the reader's cap.
- */
-export function walkthroughAdvice(
-  v: PresentCall,
-  required: StepHunk[],
-  inv: ChangeInventory,
-): string[] {
-  const out: string[] = [];
-  const lineIndex = new Map<string, { hunk: string; pos: number; kind: string }>();
+/** Where each diff line sits: its hunk, its position in it, and its kind. */
+function lineIndexOf(inv: ChangeInventory) {
+  const index = new Map<string, { hunk: string; pos: number; kind: string }>();
   for (const h of inv.hunks)
     h.lines.forEach((l, pos) => {
-      lineIndex.set(l.id, { hunk: h.id, pos, kind: l.kind });
+      index.set(l.id, { hunk: h.id, pos, kind: l.kind });
     });
-  const hunkById = new Map(inv.hunks.map((h) => [h.id, h]));
+  return index;
+}
 
-  // the hunks the reader will show: the concept's own, plus any the body cites
+/** The hunks the reader will show for a step: the concept's own, plus any its body cites. */
+function shownHunks(v: PresentCall, required: StepHunk[], inv: ChangeInventory) {
+  const hunkById = new Map(inv.hunks.map((h) => [h.id, h]));
   const shown = new Map(required.map((h) => [h.id, h.path]));
   const refs = new Map(v.refs.map((r) => [r.id, r]));
   // like the reader: a block's refs and the {{ref:…}} tokens in its text
@@ -115,12 +116,47 @@ export function walkthroughAdvice(
     if (hunk && hunkById.has(hunk) && !shown.has(hunk))
       shown.set(hunk, files.get(hunkById.get(hunk)!.fileId) ?? hunk);
   }
+  return shown;
+}
+
+/**
+ * The diff blocks a step will show that none of its notes sits on, in the
+ * reader's order (hunk id → file path). A follow-up asks for just these.
+ */
+export function unannotatedHunks(
+  v: PresentCall,
+  required: StepHunk[],
+  inv: ChangeInventory,
+): { id: string; path: string }[] {
+  const lineIndex = lineIndexOf(inv);
+  const covered = new Set(v.annotations.map((a) => lineIndex.get(a.at)?.hunk).filter(Boolean));
+  return [...shownHunks(v, required, inv)]
+    .filter(([id]) => !covered.has(id))
+    .map(([id, path]) => ({ id, path }));
+}
+
+/**
+ * Advisory checks of a step's notes (listed in a repair round that hard
+ * problems need anyway; a gap left after that is filled by a small
+ * follow-up call): every hunk the reader will show has a note, a
+ * deletion-only hunk's note sits on a deleted line, the notes run top to
+ * bottom, hunk by hunk, and no note is longer than the reader's cap.
+ */
+export function walkthroughAdvice(
+  v: PresentCall,
+  required: StepHunk[],
+  inv: ChangeInventory,
+): string[] {
+  const out: string[] = [];
+  const lineIndex = lineIndexOf(inv);
+  const hunkById = new Map(inv.hunks.map((h) => [h.id, h]));
+  const shown = shownHunks(v, required, inv);
 
   const notes = v.annotations.map((a, i) => ({ n: i + 1, at: a.at, line: lineIndex.get(a.at) }));
   for (const note of notes)
     if (!note.line) out.push(`note ${note.n} is at ${note.at}, which is not a diff line`);
 
-  const missing = [...shown].filter(([id]) => !notes.some((n) => n.line?.hunk === id));
+  const missing = unannotatedHunks(v, required, inv).map(({ id, path }) => [id, path] as const);
   if (missing.length)
     out.push(
       `${missing.length === 1 ? "this hunk has" : "these hunks have"} no note: ${missing

@@ -43,8 +43,10 @@ When a stage (or a question) may read the repository, the engine starts a
 small **MCP server inside its own process** — on 127.0.0.1, a random port and
 a secret path, one per call — and gives Claude Code its address. The tools
 (`read_file`, `list_dir`, `grep`, `find_symbol`) are read-only, work on git objects (before
-or after the change), and are budgeted per call. Every call is recorded and
-shown in the progress view.
+or after the change), and are budgeted per call. They tell Claude Code so
+(`readOnlyHint`), and they remember what the call has already been shown:
+`read_file` leaves out lines it sent earlier in the same call. Every call is
+recorded and shown in the progress view.
 
 ## Models and effort
 
@@ -63,6 +65,12 @@ and, per question, the answering model and effort. Aliases (`opus`, `sonnet`,
 `haiku`, `fable`) follow the latest version; full names
 (`claude-opus-5-5`…) pin one. Effort is passed as `--effort`. At most two
 Claude Code calls run at once.
+
+A few narrow calls run below the chosen effort, because they need less
+reasoning: the synthesis and the notes follow-up at most `high`, shortening
+over-long texts at `low`. A cap only ever lowers the effort, and with no
+effort chosen (Claude Code's default) only the `low` cap is passed. Bylines
+name the effort you chose, not the capped one. See [Token use](token-usage.md).
 
 Models are always named with their version ("Opus 5.5", not "opus"). The
 model pickers label an alias with the version it resolves to today ("Opus
@@ -95,8 +103,9 @@ what drives the live summaries and counted bars.
 Every call writes one small log to `<data dir>/logs/` (the newest 60 are
 kept): the command and arguments (the prompt and JSON schema left out), the
 time of each event type, the name of the model that answered, silence
-periods, stderr and the exit status. **It
-never contains your code or Claude's answers.** `himyc doctor` and the
+periods, stderr, the exit status and the token counts Claude Code reports at
+the end (input, read from and written to the prompt cache, output, turns,
+its cost estimate). **It never contains your code or Claude's answers.** `himyc doctor` and the
 browser's Doctor page summarize the most recent calls: what the call was for
 ("Sorting the changes", "Writing a step"), when it ran, the model that
 answered with its version, when it started answering, how long it took and how

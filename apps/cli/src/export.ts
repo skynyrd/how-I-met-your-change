@@ -67,7 +67,7 @@ interface Loaded {
 }
 
 /** A story id from `himyc ls`, or the first characters of exactly one. */
-function libraryId(store: Store, target: string): string | null {
+export function libraryId(store: Store, target: string): string | null {
   if (!/^[0-9a-f]{4,16}$/i.test(target)) return null;
   const want = target.toLowerCase();
   const ids = store

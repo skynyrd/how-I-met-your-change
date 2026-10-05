@@ -301,8 +301,15 @@ export const StageRecord = z.object({
   servedModel: z.string().optional(),
   effort: z.string().optional(),
   durationMs: z.number(),
+  /** Every input token the call processed, including those read from the prompt cache. */
   inputTokens: z.number().optional(),
+  /** The part of inputTokens read back from the provider's prompt cache (cheaper). */
+  cachedInputTokens: z.number().optional(),
   outputTokens: z.number().optional(),
+  /** Model round trips (an answer, or a round of tool calls). */
+  turns: z.number().optional(),
+  /** The first answer needed the repair round (a second full call). */
+  repaired: z.boolean().optional(),
   costUsd: z.number().optional(),
   costKind: z.enum(["metered", "subscription-estimate", "free"]).optional(),
   cached: z.boolean(),

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   ClaudeCodeRunner,
+  capEffort,
   extractJson,
   FakeRunner,
   McpToolServer,
@@ -174,10 +175,10 @@ describe("ClaudeCodeRunner (against a fake claude)", () => {
     expect(text).not.toContain("Explain U1.");
   });
 
-  it("asks once for advisory fixes and accepts what comes back", async () => {
+  it("never pays for a second call just for advice", async () => {
     const { runner, calls } = fake([
       { structured: { answer: "a very long answer", n: 1 } },
-      { structured: { answer: "still long-ish", n: 2 } },
+      { structured: { answer: "unused", n: 2 } },
     ]);
     const r = await runner.generateObject({
       ...base,
@@ -185,15 +186,15 @@ describe("ClaudeCodeRunner (against a fake claude)", () => {
       schemaName: "answer",
       advise: (v) => (v.answer.length > 5 ? [`answer is ${v.answer.length} characters`] : []),
     });
-    expect(r.value).toEqual({ answer: "still long-ish", n: 2 });
-    expect(r.repaired).toBe(true);
-    expect(calls()[1]!.stdin).toContain("- answer is 18 characters");
+    expect(r.value).toEqual({ answer: "a very long answer", n: 1 });
+    expect(r.repaired).toBe(false);
+    expect(calls()).toHaveLength(1);
   });
 
-  it("keeps the first answer when the advisory repair breaks a hard rule", async () => {
-    const { runner } = fake([
-      { structured: { answer: "too long", n: 1 } },
-      { structured: { answer: "ok", n: -1 } },
+  it("lists the advice in a repair that a hard problem needs anyway", async () => {
+    const { runner, calls } = fake([
+      { structured: { answer: "too long", n: -1 } },
+      { structured: { answer: "still long", n: 2 } },
     ]);
     const r = await runner.generateObject({
       ...base,
@@ -202,8 +203,11 @@ describe("ClaudeCodeRunner (against a fake claude)", () => {
       validate: (v) => (v.n < 0 ? ["n must be positive"] : []),
       advise: (v) => (v.answer.length > 5 ? ["shorter, please"] : []),
     });
-    expect(r.value).toEqual({ answer: "too long", n: 1 });
-    expect(r.repaired).toBe(false);
+    // the repaired answer is taken with whatever advice is left
+    expect(r.value).toEqual({ answer: "still long", n: 2 });
+    expect(r.repaired).toBe(true);
+    expect(calls()).toHaveLength(2);
+    expect(calls()[1]!.stdin).toContain("- n must be positive\n- shorter, please");
   });
 
   it("gives up after one repair", async () => {
@@ -428,6 +432,18 @@ describe("building blocks", () => {
       ((await init.json()) as { result: { protocolVersion: string } }).result.protocolVersion,
     ).toBe("2025-06-18");
     expect(JSON.parse(server.mcpConfig()).mcpServers.himyc.type).toBe("http");
+    // every tool says it only reads, so Claude Code may run several in one turn
+    const list = await fetch(url, {
+      method: "POST",
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+    });
+    const { tools } = ((await list.json()) as { result: { tools: { annotations: object }[] } })
+      .result;
+    expect(tools[0]!.annotations).toEqual({
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    });
     await server.stop();
   });
 
@@ -473,6 +489,27 @@ describe("building blocks", () => {
     const r = await router.for("writing").generateText({ system: "", messages: [] });
     expect(r.servedModel).toBe("claude-opus-5-5");
     expect(seen).toEqual([["opus", "claude-opus-5-5"]]);
+  });
+
+  it("caps the effort of narrow calls without ever raising it", async () => {
+    expect(capEffort("max", "high")).toBe("high");
+    expect(capEffort("xhigh", "high")).toBe("high");
+    expect(capEffort("medium", "high")).toBe("medium");
+    expect(capEffort(undefined, "high")).toBeUndefined(); // the default already is high
+    expect(capEffort(undefined, "low")).toBe("low");
+    expect(capEffort("xhigh", undefined)).toBe("xhigh");
+    const runner = new FakeRunner(() => ({ text: "ok" }));
+    const router = new ModelRouter(new Map([["fake", runner]]), {
+      runner: "fake",
+      default: "big",
+      roles: {},
+      effort: { writing: "xhigh" },
+    });
+    expect(router.for("writing").effort).toBe("xhigh");
+    const capped = router.for("writing", { effortCap: "high" });
+    expect(capped.effort).toBe("high");
+    await capped.generateText({ system: "", messages: [] });
+    expect(runner.calls[0]!.effort).toBe("high");
   });
 
   it("fails clearly when the profile's runner is missing", () => {

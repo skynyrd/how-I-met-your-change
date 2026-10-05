@@ -9,6 +9,8 @@ import type { ToolBudget, ToolCallRecord, ToolDef } from "./types";
 export class ToolExecutor {
   readonly trace: ToolCallRecord[] = [];
   private bytes = 0;
+  /** State the tools keep for this one conversation (see ToolDef.run). */
+  private readonly session = new Map<string, unknown>();
   private readonly byName: Map<string, ToolDef>;
 
   constructor(
@@ -58,7 +60,7 @@ export class ToolExecutor {
       return { text, isError: true };
     }
     try {
-      let text = await def.run(parsed.data, signal);
+      let text = await def.run(parsed.data, signal, this.session);
       const left = this.budget.maxBytes - this.bytes;
       if (text.length > left)
         text = `${text.slice(0, Math.max(0, left))}\n… truncated (byte budget reached)`;

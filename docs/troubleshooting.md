@@ -52,6 +52,12 @@ to attach.
 - **Claude Code (login not confirmed)** with a grey dot — `claude auth status`
   didn't say whether you are logged in. Stories may still work; if they fail
   to start, run `claude auth login`.
+- **A story used more of your plan than expected** — run `himyc usage` (or
+  `himyc usage <id>`) to see each call: its input, how much came from the
+  prompt cache, output (thinking included) and turns. Effort and the size of
+  the change matter most; a call marked "needed a second full call" had to
+  be repaired. [Token use](token-usage.md) lists the options that trade
+  quality for tokens.
 
 ## A story looks wrong
 

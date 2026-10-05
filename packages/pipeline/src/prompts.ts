@@ -2,7 +2,7 @@
  * Prompt assets (Epic 07 D7.6). Versioned: bump PROMPT_VERSION on any change
  * so stage caches invalidate and eval reports stay comparable.
  */
-export const PROMPT_VERSION = "4";
+export const PROMPT_VERSION = "5";
 
 /**
  * Lengths the prompts ask for, in visible characters. They sit clearly below
@@ -66,7 +66,7 @@ export const TRIAGE = `TASK: triage this change.
    - quotes: up to 6 short verbatim quotes that state the problem or intent (source + ref + exact text). ref is "pr" for the PR description, the commit sha for a commit message, "#N" for an issue.
    - vocabulary: domain terms a newcomer needs (0–6).
    - repoGist: one or two sentences on what this repository is, from the README/manifests.
-2. "units": classify EVERY unit listed under CHANGE UNITS exactly once, in the order listed: tier, category, a summary of ≤ 16 words saying what the unit changes, confidence 0–1, and a rationale of ≤ 14 words (shown to readers for "other" units, so make it specific). The category decides the tier — pick the category first.
+2. "units": classify EVERY unit listed under CHANGE UNITS exactly once, in the order listed: tier, category, a summary of ≤ 16 words saying what the unit changes, confidence 0–1, and a rationale: for tier "other" only, ≤ 14 words, shown to readers as the reason the unit is set aside, so make it specific; "" for meaningful and supporting units. The category decides the tier — pick the category first.
 
 ${TIERS}`;
 
@@ -78,6 +78,8 @@ Find out, as far as the evidence allows:
 - what the tests assert, and which other code depends on the changed interfaces.
 
 Be economical: you have a limited tool budget. Read the most relevant code first (callers of changed functions, the old version of changed code, tests). Stop when you can explain the change; do not explore unrelated code.
+
+Work in few rounds: every round re-reads the whole conversation so far. Ask for all the reads you already know you need in the same turn (several tool calls at once), and use later turns only to follow up on what they showed. When you know where to look, read that line range rather than a whole file; a range you have already been shown is not repeated.
 
 Report findings as short question/answer pairs. Every finding cites code: define refs (ids R1, R2…) pointing at context files (X ids with line numbers from read_file, as numbers in "from"/"to") or changed lines (F….H….L… ids). Mark evidence levels honestly. List openQuestions you could not settle.`;
 
@@ -136,3 +138,13 @@ export const SYNTHESIS = `TASK: write "How it fits together" — the closing syn
 - flow: a diagram of how the pieces connect end to end (≤ 10 nodes, labels ≤ ${B.diagramLabel} characters), nodes linked to concepts via conceptId.
 - answers — each ≤ 50 words, concrete, consistent with the story:
   problem (what problem was solved), affected (who/what experienced it), solution (what the developers chose), whyItWorks, keyPieces (one line per concept, in teaching order), connections (how the pieces connect), otherChanges (what else changed that was not part of the main story).`;
+
+// ── follow-ups: small calls that complete an answer instead of re-running a stage ──
+
+export const NOTES = `TASK: complete one step's walkthrough. The reader shows the step's change as diff blocks with numbered notes beside the lines they explain. The notes under <existing_notes> are written; the diff blocks under <blocks_without_notes> have none yet.
+
+Write at least one note for each block under <blocks_without_notes>, attached to one of its changed lines by its line id — the block's hunk id and the line's L-number, e.g. F3.H2.L14 (a "+" line; a block that only deletes gets its note on a "-" line). Each note is at most ${B.note} characters and says what that line or block does and why, consistent with the step's thesis and in the voice of the existing notes, without repeating them. Return only the new notes.`;
+
+export const SHORTEN = `TASK: shorten texts that are longer than the reader allows.
+
+Rewrite each item under <texts> to at most its "max" visible characters (aim for "target"). Keep its meaning, facts and tone: drop words, not facts. Keep every {{…}} token exactly as it is; keep \`code\` spans and *emphasis* where they still apply. Return every item with its key.`;

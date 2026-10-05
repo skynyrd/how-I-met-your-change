@@ -21,8 +21,46 @@ for await (const c of process.stdin) prompt += c;
 const delay = Number(process.env.HIMYC_FAKE_DELAY_MS ?? 0);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const flag = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
+// HIMYC_FAKE_MEASURE=<file>: one JSON line per call with what it was sent (sizes only)
+if (process.env.HIMYC_FAKE_MEASURE && args[0] === "-p") {
+  const sys = flag("--system-prompt-file");
+  appendFileSync(
+    process.env.HIMYC_FAKE_MEASURE,
+    `${JSON.stringify({
+      task: /^TASK: ([^\n]{0,40})/m.exec(prompt)?.[1] ?? "(question)",
+      model: flag("--model"),
+      effort: flag("--effort") ?? null,
+      tools: args.includes("--mcp-config"),
+      system: sys ? readFileSync(sys, "utf8").length : 0,
+      prompt: prompt.length,
+      schema: (flag("--json-schema") ?? "").length,
+    })}\n`,
+  );
+}
 if (process.env.HIMYC_FAKE_LOG)
   appendFileSync(process.env.HIMYC_FAKE_LOG, `${prompt.split("\n")[0]}\n`);
+// token counts like Claude Code's result event, from what was sent (~4 chars a token)
+const sentChars = () => {
+  const sys = flag("--system-prompt-file");
+  return (
+    (sys ? readFileSync(sys, "utf8").length : 0) +
+    prompt.length +
+    (flag("--json-schema") ?? "").length
+  );
+};
+// the first turn writes the prompt to the cache, later turns read it back
+const usage = (answer, turns) => {
+  const sent = Math.ceil(sentChars() / 4);
+  return {
+    num_turns: turns,
+    usage: {
+      input_tokens: 40,
+      cache_creation_input_tokens: sent + 300 * (turns - 1),
+      cache_read_input_tokens: sent * (turns - 1),
+      output_tokens: Math.ceil(answer.length / 4),
+    },
+  };
+};
 
 // MCP tools, if configured
 const cfgPath = flag("--mcp-config");
@@ -87,9 +125,9 @@ const stepHunks = [
     /^\d+\. (F\d+\.H\d+) /gm,
   ),
 ].map((m) => m[1]);
-/** One note per hunk, on its first added line (or deleted line, if it only deletes). */
-const walkthrough = () =>
-  stepHunks.flatMap((id) => {
+/** A note on a hunk's first added line (or deleted line, if it only deletes). */
+const noteOn = (id) => {
+  {
     const h = hunks.get(id);
     const line = h?.lines.find((x) => x.mark === "+") ?? h?.lines.find((x) => x.mark === "-");
     if (!line) return [];
@@ -100,7 +138,17 @@ const walkthrough = () =>
     return [
       { at: line.id, text: `In \`${file}\`, ${code ? `\`${code}\`` : "a blank line"} ${what}.` },
     ];
-  });
+  }
+};
+/**
+ * One note per hunk of the step. HIMYC_FAKE_SKIP_NOTES=<n> leaves the last n
+ * hunks (all but the first, at most) without one, like a model that skipped
+ * some: the pipeline's follow-up fills them in.
+ */
+const walkthrough = () => {
+  const skip = Math.min(Number(process.env.HIMYC_FAKE_SKIP_NOTES ?? 0), stepHunks.length - 1);
+  return stepHunks.slice(0, stepHunks.length - Math.max(skip, 0)).flatMap(noteOn);
+};
 const ref = (u) => {
   const lines = u.adds.length ? u.adds : u.all;
   return {
@@ -171,7 +219,7 @@ if (!flag("--json-schema")) {
     is_error: false,
     result: text,
     duration_ms: 5,
-    usage: { input_tokens: 10, output_tokens: 5 },
+    ...usage(text, servers.length ? 2 : 1),
   });
   process.exit(0);
 }
@@ -256,9 +304,28 @@ if (task === "triage") {
       bridges: [{ conceptId: "C1", learned: "You saw the change.", next: "" }],
     },
   };
+} else if (task === "complete") {
+  // follow-up: notes for the blocks a step's walkthrough skipped
+  value = { annotations: [...hunks.keys()].flatMap(noteOn) };
+} else if (task === "shorten") {
+  // the instructions name <texts> too: the section is the one holding a JSON list
+  const texts = JSON.parse(/<texts>\s*(\[[\s\S]*?\])\s*<\/texts>/.exec(prompt)?.[1] ?? "[]");
+  value = {
+    texts: texts.map((t) => {
+      let cut = "";
+      for (const w of t.text.split(" ")) {
+        if (`${cut} ${w}`.trim().length >= t.target) break;
+        cut = `${cut} ${w}`.trim();
+      }
+      return { key: t.key, text: `${cut.replace(/[.,;:]$/, "")}.` };
+    }),
+  };
 } else if (task === "write" && prompt.includes("TASK: write the opening")) {
   value = {
-    headline: "The code changes in a small way.",
+    // HIMYC_FAKE_LONG=1: a headline past the reader's cap, for the shortening call
+    headline: process.env.HIMYC_FAKE_LONG
+      ? `The code changes in a small way, ${"and then it changes a little more, ".repeat(5)}until it is done.`
+      : "The code changes in a small way.",
     problem: {
       headline: "Something needed changing.",
       perspective: "developer",
@@ -342,5 +409,5 @@ out({
   structured_output: value,
   total_cost_usd: 0.01,
   duration_ms: 5,
-  usage: { input_tokens: 10, output_tokens: 5 },
+  ...usage(JSON.stringify(value), servers.length ? 2 : 1),
 });

@@ -4,11 +4,13 @@ import {
   type ChangeStory,
   describeSource,
   type EgressPreview,
+  highestEffort,
   type LibraryItem,
   modelLabel,
   richTextToPlain,
   type StageRecord,
 } from "@himyc/schema";
+import { usageLine } from "./usage";
 
 const tty = process.stderr.isTTY && !process.env.NO_COLOR;
 const dim = (s: string) => (tty ? `\x1b[2m${s}\x1b[22m` : s);
@@ -208,10 +210,12 @@ export function renderSummary(story: ChangeStory, dir: string, inv: ChangeInvent
   const cost = story.provenance.stages.reduce((a, s) => a + (s.costUsd ?? 0), 0);
   const calls = story.provenance.stages.filter((s) => !s.cached).length;
   const byline = writtenBy(story.provenance.stages);
+  const used = usageLine(story);
   out.push(
     dim(
       `${story.status} · ${calls} model call${calls === 1 ? "" : "s"}${cost ? ` · ~$${cost.toFixed(2)} of plan usage (estimate)` : ""}${story.contextFiles.length ? ` · read ${story.contextFiles.length} extra file${story.contextFiles.length === 1 ? "" : "s"}` : ""}`,
     ),
+    ...(used ? [dim(`${used} · details: himyc usage ${story.id.slice(0, 8)}`)] : []),
     ...(byline ? [dim(byline)] : []),
     dim(`saved to ${dir}`),
     "",
@@ -225,8 +229,9 @@ export function writtenBy(stages: StageRecord[]): string {
   const who = (group: StageRecord[]) => {
     if (!group.length) return "";
     const names = [...new Set(group.map((s) => modelLabel(s.servedModel ?? s.model)))];
-    const efforts = [...new Set(group.map((s) => s.effort).filter(Boolean))];
-    return `${names.join(" and ")}${efforts.length ? ` at ${efforts.join("/")}` : ""}`;
+    // the chosen effort: narrow calls run capped below it
+    const effort = highestEffort(group.map((s) => s.effort));
+    return `${names.join(" and ")}${effort ? ` at ${effort}` : ""}`;
   };
   const writer = who(stages.filter((s) => !sorting(s)));
   const sorter = who(stages.filter(sorting));

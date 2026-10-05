@@ -3,9 +3,11 @@ import {
   ClassifyOutput,
   ConceptsOutput,
   InvestigationOutput,
+  NotesOutput,
   OrderOutput,
   PresentOutput,
   ProblemOutput,
+  ShortenOutput,
   SolutionOutput,
   SynthesisOutput,
 } from "@himyc/schema";
@@ -42,6 +44,14 @@ export type PresentCall = z.infer<typeof PresentCall>;
 
 export const SynthesisCall = SynthesisOutput;
 export type SynthesisCall = z.infer<typeof SynthesisCall>;
+
+/** Follow-up: notes for the diff blocks a step's walkthrough left without one. */
+export const NotesCall = NotesOutput;
+export type NotesCall = z.infer<typeof NotesCall>;
+
+/** Follow-up: shorter versions of texts past the reader's caps. */
+export const ShortenCall = ShortenOutput;
+export type ShortenCall = z.infer<typeof ShortenCall>;
 
 export type CodeRefIR = InvestigateCall["findings"][number]["refs"][number];
 export type ClaimIR = NarrativeCall["problem"]["claims"][number];

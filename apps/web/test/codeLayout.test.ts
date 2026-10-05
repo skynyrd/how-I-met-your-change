@@ -96,6 +96,17 @@ describe("modelsLine", () => {
     ).toBe("Written by Opus 5.5 (xhigh) · sorted by Haiku 4.5");
   });
 
+  it("names a model once, at the chosen effort, when narrow calls ran capped", () => {
+    expect(
+      modelsLine([
+        stage("present:C1", "opus", { servedModel: "claude-opus-5-5", effort: "xhigh" }),
+        stage("present:C1:notes", "opus", { servedModel: "claude-opus-5-5", effort: "high" }),
+        stage("synthesis", "opus", { servedModel: "claude-opus-5-5", effort: "high" }),
+        stage("assemble:shorten", "opus", { servedModel: "claude-opus-5-5", effort: "low" }),
+      ]),
+    ).toBe("Written by Opus 5.5 (xhigh)");
+  });
+
   it("falls back to the requested name, and lists different models", () => {
     expect(modelsLine([stage("narrative", "opus"), stage("synthesis", "claude-sonnet-5-5")])).toBe(
       "Written by Opus and Sonnet 5.5",

@@ -222,6 +222,21 @@ export const SynthesisOutput = z.object({
 });
 export type SynthesisOutput = z.infer<typeof SynthesisOutput>;
 
+// Follow-ups (D7.x): small calls that complete a stage's answer, instead of a
+// second full call of the stage.
+
+/** Notes for the diff blocks a step's walkthrough left without one. */
+export const NotesOutput = z.object({
+  annotations: z.array(z.object({ at: Str, text: Str })),
+});
+export type NotesOutput = z.infer<typeof NotesOutput>;
+
+/** Shorter versions of texts that went past the reader's length caps. */
+export const ShortenOutput = z.object({
+  texts: z.array(z.object({ key: Str, text: Str })),
+});
+export type ShortenOutput = z.infer<typeof ShortenOutput>;
+
 export const STAGE_SCHEMAS = {
   classify: ClassifyOutput,
   brief: BriefOutput,
@@ -232,5 +247,7 @@ export const STAGE_SCHEMAS = {
   order: OrderOutput,
   present: PresentOutput,
   synthesis: SynthesisOutput,
+  notes: NotesOutput,
+  shorten: ShortenOutput,
 } as const;
 export type StageName = keyof typeof STAGE_SCHEMAS;

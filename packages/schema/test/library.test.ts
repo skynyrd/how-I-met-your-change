@@ -90,7 +90,8 @@ describe("library cards", () => {
     expect(models[0]).toMatchObject({
       model: "opus",
       servedModel: "claude-opus-5-5",
-      efforts: ["high", "max"],
+      // the effort the story was told at: narrow calls run capped below it
+      efforts: ["max"],
       stages: 3,
     });
     expect(models[1]!.efforts).toBeUndefined();

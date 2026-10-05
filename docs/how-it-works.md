@@ -88,9 +88,11 @@ A **compact** plan of about 6 + N Claude Code calls (N = number of concepts):
 
 Each answer is validated against a JSON schema and against the inventory. If
 something is wrong, the model gets one chance to repair it with the exact
-problems listed. Finished stages are cached, so re-running a story (or
-resuming after a usage limit) doesn't repeat finished work. Details:
-[the pipeline](pipeline.md).
+problems listed. Small gaps, such as a diff block without a note or a text
+over its length, don't redo a stage: a small follow-up call fills just them.
+Finished stages are cached, so re-running a story (or resuming after a usage
+limit) doesn't repeat finished work. Details: [the pipeline](pipeline.md) and
+[token use](token-usage.md).
 
 While it runs, the engine streams **progress**: for each stage, a bar (a real
 count where one exists — units sorted, steps written), a one-line summary of
