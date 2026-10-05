@@ -16,12 +16,15 @@ import {
   type ChangeUnit,
   type Concept,
   type DiffBundle,
+  describeCall,
   EngineError,
   extractTokens,
   hunkOfLine,
   indexInventory,
   isEngineError,
   LIMITS,
+  type ModelCall,
+  modelLabel,
   OTHER_CATEGORIES,
   type OtherCategory,
   type OtherChangeGroup,
@@ -92,6 +95,8 @@ export type PipelineEvent =
     }
   | { type: "tool"; stage: StageId; call: ToolCallRecord }
   | { type: "partial"; story: ChangeStory }
+  /** A model call started, changed what it is doing, or ended (which model, at what effort). */
+  | { type: "call"; call: ModelCall }
   | ProgressEvent
   | { type: "warning"; code: string; message: string };
 
@@ -1393,6 +1398,18 @@ class StoryRun {
       const parsed = schema.safeParse(c.value);
       if (parsed.success && validate(parsed.data).length === 0) {
         this.progress.finish(stageName, name, countDone(name, parsed.data));
+        this.event({
+          type: "call",
+          call: {
+            call: name,
+            stage: stageName,
+            state: "cached",
+            model: routed.model,
+            ...(typeof c.servedModel === "string" ? { servedModel: c.servedModel } : {}),
+            ...(routed.effort ? { effort: routed.effort } : {}),
+            elapsedMs: 0,
+          },
+        });
         // a cached stage keeps the model that wrote it
         this.stages.push({
           name,
@@ -1408,22 +1425,55 @@ class StoryRun {
     }
 
     const started = Date.now();
-    const res = await routed.generateObject({
-      system,
-      messages: [{ role: "user", content: prompt }],
-      schema,
-      schemaName,
-      validate,
-      ...(advise ? { advise } : {}),
-      ...(this.opts.signal ? { signal: this.opts.signal } : {}),
-      ...(tools ? { tools: { defs: tools, budget: this.investigation.budget } } : {}),
-      onEvent: (e) => {
-        if (e.type === "tool") {
-          this.event({ type: "tool", stage: stageName, call: e.call });
-          this.progress.tool(stageName, name, e.call);
-        } else this.progress.runner(stageName, name, e);
-      },
-      meta: { stage: name },
+    // what the page's "Models" panel shows for this call, updated as it changes
+    const live: ModelCall = {
+      call: name,
+      stage: stageName,
+      state: "running",
+      model: routed.model,
+      ...(routed.effort ? { effort: routed.effort } : {}),
+      elapsedMs: 0,
+    };
+    const tell = (p: Partial<ModelCall>) => {
+      Object.assign(live, p, { elapsedMs: Date.now() - started });
+      this.event({ type: "call", call: { ...live } });
+    };
+    tell({ activity: "queued" });
+    let res: Awaited<ReturnType<typeof routed.generateObject<T>>>;
+    try {
+      res = await routed.generateObject({
+        system,
+        messages: [{ role: "user", content: prompt }],
+        schema,
+        schemaName,
+        validate,
+        ...(advise ? { advise } : {}),
+        ...(this.opts.signal ? { signal: this.opts.signal } : {}),
+        ...(tools ? { tools: { defs: tools, budget: this.investigation.budget } } : {}),
+        onEvent: (e) => {
+          if (e.type === "tool") {
+            this.event({ type: "tool", stage: stageName, call: e.call });
+            this.progress.tool(stageName, name, e.call);
+          } else this.progress.runner(stageName, name, e);
+          if (
+            e.type === "activity" &&
+            (e.phase !== live.activity || (e.model && !live.servedModel))
+          )
+            tell({ activity: e.phase, ...(e.model ? { servedModel: e.model } : {}) });
+          else if (e.type === "retry" && e.api) tell({ retries: (live.retries ?? 0) + 1 });
+        },
+        meta: { stage: name },
+      });
+    } catch (e) {
+      tell({ state: isEngineError(e, "CANCELLED") ? "stopped" : "failed" });
+      throw this.namedFailure(e, name, live);
+    }
+    delete live.activity;
+    tell({
+      state: "done",
+      ...(res.servedModel ? { servedModel: res.servedModel } : {}),
+      ...(res.usage.inputTokens !== undefined ? { inputTokens: res.usage.inputTokens } : {}),
+      ...(res.usage.outputTokens !== undefined ? { outputTokens: res.usage.outputTokens } : {}),
     });
     this.progress.finish(stageName, name, countDone(name, res.value));
     const record: StageRecord = {
@@ -1452,6 +1502,26 @@ class StoryRun {
       ...(res.servedModel ? { servedModel: res.servedModel } : {}),
     });
     return res.value;
+  }
+
+  /**
+   * A model call failed: say which one and with which model ("Sorting the
+   * changes, batch 2 · Haiku 4.5"), keeping the error's code and facts.
+   */
+  private namedFailure(e: unknown, name: string, live: ModelCall): unknown {
+    if (!isEngineError(e) || e.code === "CANCELLED" || e.code === "MODEL_OUTPUT_INVALID") return e;
+    const model = modelLabel(live.servedModel ?? live.model);
+    const details =
+      e.details && typeof e.details === "object" && !Array.isArray(e.details) ? e.details : {};
+    return new EngineError(e.code, e.message, {
+      ...(e.hint ? { hint: e.hint } : {}),
+      details: {
+        ...details,
+        call: describeCall(name),
+        model: `${model}${live.effort ? ` at ${live.effort} effort` : ""}`,
+      },
+      cause: e,
+    });
   }
 
   private event(e: PipelineEvent) {

@@ -41,7 +41,9 @@ No test calls a real model.
   how prompt changes are measured without a model.
   `HIMYC_FAKE_SKIP_NOTES=<n>` leaves the last n blocks of each step without
   a note, and `HIMYC_FAKE_LONG=1` writes an over-long headline, to exercise
-  the follow-up calls.
+  the follow-up calls. `HIMYC_FAKE_HANG=triage` (any task word) makes that
+  call report two API retries and never answer; with a short
+  `HIMYC_CALL_TIMEOUT_MS` it exercises the timeout's explanation.
 - **Reference stories** (`packages/fixtures/src/stories`) are hand-written
   stories built against real fixture repositories, so every ID is genuine. The
   reader's tests and screenshots use them (`/fixture/retry-idempotency`,

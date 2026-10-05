@@ -23,6 +23,26 @@ to attach.
 
 ## Common errors
 
+- **Claude Code took too long to answer** — one call (10 minutes each by
+  default) got no answer. The failure lists the facts:
+
+  | Fact | Example |
+  |---|---|
+  | Call | Sorting the changes, batch 2 |
+  | Model | Haiku 4.5 |
+  | What it was doing | Claude Code never started answering · the model was still thinking (48,210 characters so far) · Claude Code had printed nothing for the last 9 min · Claude Code retried the API 6 times (overloaded_error 529) |
+  | Claude Code said | its last stderr lines |
+  | Log | the call's diagnostics log |
+
+  API retries mean Anthropic's API was busy or limiting requests: try again
+  later. "Never started" usually means `claude` is waiting for something it
+  can't ask here; run `claude -p "hi"` in a terminal. Still thinking or
+  writing means the call needed more time: use a lower effort, a smaller
+  range, or a longer limit with `HIMYC_CALL_TIMEOUT_MS` (milliseconds).
+  Finished stages are kept, so **Try again** picks up where it stopped.
+  When one call fails, the calls running beside it are stopped as well, so
+  they don't keep using your plan.
+
 - **Claude Code is not installed** — install it and make sure `claude` is on
   your PATH (the same PATH the terminal running `himyc` has).
 - **Claude Code is not logged in** — run `claude auth login`.

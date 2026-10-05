@@ -197,7 +197,9 @@ export class ProgressTracker {
       c.updated = Date.now();
       this.flush(stage, false);
     } else if (e.type === "retry") {
-      c.summary = `Asking Claude to fix its answer (${e.reason.slice(0, 80)})`;
+      c.summary = e.api
+        ? `Anthropic's API is busy: Claude Code is retrying (attempt ${e.attempt}${e.reason ? `, ${e.reason.slice(0, 40)}` : ""})`
+        : `Asking Claude to fix its answer (${e.reason.slice(0, 80)})`;
       c.updated = Date.now();
       this.flush(stage, true);
     }

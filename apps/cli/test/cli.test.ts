@@ -143,6 +143,25 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(ls.stdout).toContain("Opus 5.5 · Haiku 4.5");
   });
 
+  it("says which call took too long, with which model, and what Claude Code was doing", () => {
+    const r = himyc([repo.dir, "--yes", "--json"], {
+      HIMYC_CLAUDE_BIN: FAKE,
+      HIMYC_DATA_DIR: mkdtempSync(join(tmpdir(), "himyc-cli-hang-")),
+      HIMYC_FAKE_HANG: "triage",
+      HIMYC_CALL_TIMEOUT_MS: "1500",
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/✗ Claude Code took too long to answer: no answer after \ds/);
+    expect(r.stderr).toMatch(/Call: +Sorting the changes, batch 1/);
+    expect(r.stderr).toMatch(/Model: +Haiku 4\.5/);
+    expect(r.stderr).toMatch(
+      /What it was doing: +.*; Claude Code retried the API 2 times \(overloaded_error 529\)/,
+    );
+    expect(r.stderr).toContain("Claude Code said:  API Error: 529 overloaded_error, retrying");
+    expect(r.stderr).toMatch(/Log: +\S+triage_1\.jsonl/);
+    expect(r.stderr).toContain("Anthropic's API was busy or limiting requests");
+  });
+
   it("explains a missing Claude Code", () => {
     const r = himyc([repo.dir, "--yes"], {
       HIMYC_CLAUDE_BIN: "/nonexistent/claude",

@@ -118,6 +118,14 @@ moment ("src/api/pagination.ts — “Rounds the page count up”", "The problem
 ("with Haiku 4.5"). If Claude Code prints nothing for 45 seconds you'll see **Claude
 Code is quiet** — see [troubleshooting](troubleshooting.md).
 
+On a wide screen, a **Models** column sits beside the progress:
+
+- **Chosen for this story**: the model and effort for the analysis and writing, and for sorting the changes, named with their version ("Opus 5.5 · xhigh effort"). "Claude Code's default effort" means no effort was chosen.
+- **Working now**: every call answering at this moment, with its model, its effort, what it is for ("Sorting the changes, batch 2"), what it is doing (thinking, writing, reading the repository, quiet) and for how long. If Anthropic's API is busy, it says how many times Claude Code retried.
+- **Calls so far**: each finished call with its model, effort and duration, or "from the stage cache".
+
+On a narrow screen the column comes after the stages.
+
 **Stop** sits next to the overall bar. A stopped run says **Stopped by you**
 and keeps the stages that finished; **Try again** starts a new run that picks
 up from them. Every ending has **Try again** and **← Your stories**; a problem

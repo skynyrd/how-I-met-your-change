@@ -306,17 +306,24 @@ export class ClaudeCodeRunner implements ModelRunner {
       let stderr = "";
       let result: StreamResult | undefined;
       const started = Date.now();
-      const log = this.openLog(req, args);
+      const opened = this.openLog(req, args);
+      const log = opened?.write;
       let lastOutput = Date.now();
       let phase: ActivityPhase = "launching";
       let outputChars = 0;
       let blockKind: "thinking" | "text" | "structured" | "tool" | null = null;
       let partialJson = "";
       let silentReported = false;
+      /** What it was doing before it went quiet (for the timeout's reason). */
+      let lastPhase: ActivityPhase = "launching";
+      /** Claude Code's own API retries (rate limits, overload) and the last reason. */
+      let retries = 0;
+      let lastRetry: string | undefined;
       /** The model Claude Code reports in its init event ("claude-opus-5-5"). */
       let served: string | undefined;
       const activity = (next: ActivityPhase, detail?: string) => {
         phase = next;
+        if (next !== "silent") lastPhase = next;
         req.onEvent?.({
           type: "activity",
           phase,
@@ -384,8 +391,15 @@ export class ClaudeCodeRunner implements ModelRunner {
       const timer = setTimeout(
         () =>
           finish(
-            new EngineError("PROVIDER_FAILED", "Claude Code took too long to answer", {
-              hint: "Try again, or use a smaller change.",
+            timeoutError({
+              waitedMs: Date.now() - started,
+              quietMs: Date.now() - lastOutput,
+              phase: lastPhase,
+              outputChars,
+              retries,
+              ...(lastRetry ? { lastRetry } : {}),
+              stderr,
+              ...(opened ? { log: opened.file } : {}),
             }),
           ),
         req.timeoutMs ?? this.opts.defaultTimeoutMs ?? 600_000,
@@ -424,8 +438,12 @@ export class ClaudeCodeRunner implements ModelRunner {
               }),
             );
         } else if (ev.type === "system" && ev.subtype === "api_retry") {
+          retries++;
+          lastRetry =
+            [ev.error, ev.error_status].filter(Boolean).join(" ").slice(0, 80) || undefined;
           req.onEvent?.({
             type: "retry",
+            api: true,
             attempt: Number(ev.attempt ?? 1),
             reason: String(ev.error ?? "retry"),
           });
@@ -520,7 +538,10 @@ export class ClaudeCodeRunner implements ModelRunner {
   }
 
   /** One JSON-lines diagnostics file per call; keeps the newest 60. */
-  private openLog(req: GenerateBase, args: string[]): ((entry: object) => void) | undefined {
+  private openLog(
+    req: GenerateBase,
+    args: string[],
+  ): { write: (entry: object) => void; file: string } | undefined {
     const dir = this.opts.logDir;
     if (!dir) return undefined;
     try {
@@ -545,7 +566,7 @@ export class ClaudeCodeRunner implements ModelRunner {
         command: this.command.join(" "),
         args: args.map((a, i) => (args[i - 1] === "--json-schema" ? "<schema>" : a)),
       });
-      return write;
+      return { write, file };
     } catch {
       return undefined;
     }
@@ -618,6 +639,63 @@ function removeQuietly(dir: string) {
   } catch {
     // left for the OS temp cleaner
   }
+}
+
+const minutes = (ms: number) => {
+  const s = Math.round(ms / 1000);
+  return s < 90 ? `${s}s` : `${Math.round(s / 60)} min`;
+};
+
+/**
+ * "Claude Code took too long to answer", with what it was doing when the time
+ * ran out: it never started, it went quiet, it was still thinking or writing,
+ * or Claude Code kept retrying the API (rate limits, overload).
+ */
+export function timeoutError(t: {
+  waitedMs: number;
+  quietMs: number;
+  phase: ActivityPhase;
+  outputChars: number;
+  retries: number;
+  lastRetry?: string;
+  stderr: string;
+  log?: string;
+}): EngineError {
+  const chars = t.outputChars.toLocaleString("en");
+  const doing =
+    t.phase === "launching" || t.phase === "queued"
+      ? "Claude Code never started answering"
+      : t.quietMs >= 60_000
+        ? `Claude Code had printed nothing for the last ${minutes(t.quietMs)}`
+        : t.phase === "thinking"
+          ? `the model was still thinking (${chars} characters so far)`
+          : t.phase === "writing"
+            ? `the model was still writing its answer (${chars} characters so far)`
+            : t.phase === "using-tool"
+              ? "the model was still reading the repository"
+              : "Claude Code had started but not answered";
+  const retried = t.retries
+    ? `; Claude Code retried the API ${t.retries} time${t.retries === 1 ? "" : "s"}${t.lastRetry ? ` (${t.lastRetry})` : ""}`
+    : "";
+  const stderr = t.stderr.trim().split("\n").slice(-3).join(" · ").slice(0, 300);
+  return new EngineError(
+    "PROVIDER_FAILED",
+    `Claude Code took too long to answer: no answer after ${minutes(t.waitedMs)}`,
+    {
+      hint: t.retries
+        ? "Anthropic's API was busy or limiting requests. Try again in a few minutes: finished stages are kept."
+        : t.phase === "launching"
+          ? 'Claude Code never started: run `claude -p "hi"` in a terminal, it may be asking for a login or a confirmation.'
+          : "Try again: finished stages are kept. A lower effort or a smaller change answers sooner.",
+      details: {
+        reason: "timeout",
+        doing: `${doing}${retried}`,
+        waitedMs: t.waitedMs,
+        ...(stderr ? { stderr } : {}),
+        ...(t.log ? { log: t.log } : {}),
+      },
+    },
+  );
 }
 
 /** Token counts and turns of a `result` event, for the diagnostics log (numbers only). */

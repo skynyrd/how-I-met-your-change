@@ -738,6 +738,41 @@ describe("analyzeChange (fake model, real git + inventory)", () => {
     await expect(run(handler).result).rejects.toMatchObject({ code: "CANCELLED" });
   });
 
+  it("tells which model answers each call, as it starts and ends", async () => {
+    const events: PipelineEvent[] = [];
+    await run(scriptedModel(), { events, effort: "xhigh" }).result;
+    const calls = events.flatMap((e) => (e.type === "call" ? [e.call] : []));
+    const present = calls.filter((c) => c.call === "present:C1");
+    expect(present[0]).toMatchObject({ state: "running", activity: "queued", effort: "xhigh" });
+    expect(present.at(-1)).toMatchObject({ state: "done", stage: "present", effort: "xhigh" });
+    expect(present.at(-1)!.activity).toBeUndefined();
+    // every call that started also ended
+    const last = new Map(calls.map((c) => [c.call, c]));
+    expect([...last.values()].every((c) => c.state === "done")).toBe(true);
+    expect(last.get("synthesis")).toMatchObject({ effort: "high" });
+  });
+
+  it("names the call and the model in a failure", async () => {
+    const base = scriptedModel();
+    const handler: FakeHandler = (call, attempt) => {
+      if (call.schemaName === "triage")
+        throw new EngineError("PROVIDER_FAILED", "Claude Code took too long to answer", {
+          details: { doing: "the model was still thinking" },
+        });
+      return base(call, attempt);
+    };
+    const events: PipelineEvent[] = [];
+    const err = await run(handler, { events }).result.catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      code: "PROVIDER_FAILED",
+      message: "Claude Code took too long to answer",
+      details: { call: "Sorting the changes, batch 1", doing: "the model was still thinking" },
+    });
+    expect((err as EngineError).details).toHaveProperty("model");
+    const triage = events.flatMap((e) => (e.type === "call" ? [e.call] : []));
+    expect(triage.at(-1)).toMatchObject({ call: "triage:1", state: "failed" });
+  });
+
   it("reasons at the chosen effort where it matters, and caps it for narrow calls", async () => {
     const { result, runner } = run(scriptedModel(), { effort: "xhigh" });
     const { story } = await result;

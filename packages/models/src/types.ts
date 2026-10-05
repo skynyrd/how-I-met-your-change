@@ -107,7 +107,8 @@ export type ActivityPhase =
 export type RunnerEvent =
   | { type: "text"; delta: string }
   | { type: "tool"; call: ToolCallRecord }
-  | { type: "retry"; attempt: number; reason: string }
+  /** `api`: Claude Code retrying the API (rate limit, overload); otherwise a repair round. */
+  | { type: "retry"; attempt: number; reason: string; api?: boolean }
   | {
       type: "activity";
       phase: ActivityPhase;

@@ -1,8 +1,15 @@
-import { type ApiError, type EgressPreview, type JobEvent, modelLabel } from "@himyc/schema";
+import {
+  type ApiError,
+  type EgressPreview,
+  failureFacts,
+  type JobEvent,
+  modelLabel,
+} from "@himyc/schema";
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { type ApiDataSource, ApiRequestError, errorText, type JobDetail } from "../data/source";
 import { usePageTitle } from "../ui/hooks";
+import { ModelsPanel, type SeenCall } from "./ModelsPanel";
 import styles from "./RunningStory.module.css";
 
 /** Stages as sentences (Epic 15 "waiting is part of the story"); same copy as the CLI. */
@@ -43,12 +50,17 @@ interface RunState {
   warnings: string[];
   error?: ApiError;
   doneStoryId?: string;
+  /** Every model call of the run, by name, in the order they started. */
+  calls: Record<string, SeenCall>;
+  callOrder: string[];
 }
 
 const initial = (): RunState => ({
   steps: Object.fromEntries(STAGES.map(([id]) => [id, { state: "pending", reads: [] }])),
   chapters: [],
   warnings: [],
+  calls: {},
+  callOrder: [],
 });
 
 type Action = JobEvent | { type: "consent-answered" };
@@ -135,6 +147,12 @@ function reduce(s: RunState, e: Action): RunState {
       return {
         ...s,
         steps: patch(e.stage, { reads: [...(s.steps[e.stage]?.reads ?? []), e.summary] }),
+      };
+    case "call":
+      return {
+        ...s,
+        calls: { ...s.calls, [e.call.call]: { ...e.call, seenAt: now } },
+        callOrder: s.calls[e.call.call] ? s.callOrder : [...s.callOrder, e.call.call],
       };
     case "partial":
       return { ...s, headline: e.headline, chapters: e.chapters };
@@ -379,158 +397,173 @@ export function RunningStory({
             ? "Could not be told"
             : "Telling the story of";
 
+  const calls = s.callOrder.map((c) => s.calls[c]!);
+  const panel =
+    !s.consent && ending !== "declined" && (calls.length || job?.models?.length) ? (
+      <ModelsPanel plan={job?.models} calls={calls} now={now} over={!running} />
+    ) : null;
+
   return (
-    <main className={`page-frame ${styles.page}`} data-width="narrow" aria-busy={running}>
-      <p className="page-kicker">{kicker}</p>
-      {s.headline ? (
-        <h1 className="page-title">{stripTicks(s.headline)}</h1>
-      ) : change ? (
-        <h1 className="page-title">{change.subject ?? change.label}</h1>
-      ) : (
-        <h1 className={styles.inputTitle}>{input ?? job?.input ?? "a change"}</h1>
-      )}
-      {change ? (
-        <p className={styles.change}>
-          <code>{change.label}</code>
-          {s.headline && change.subject && stripTicks(s.headline) !== change.subject ? (
-            <span> · {change.subject}</span>
+    <main
+      className={`page-frame ${styles.page}`}
+      data-width={panel ? "wide" : "narrow"}
+      aria-busy={running}
+    >
+      <div className={panel ? styles.layout : undefined}>
+        <div className={styles.main}>
+          <p className="page-kicker">{kicker}</p>
+          {s.headline ? (
+            <h1 className="page-title">{stripTicks(s.headline)}</h1>
+          ) : change ? (
+            <h1 className="page-title">{change.subject ?? change.label}</h1>
+          ) : (
+            <h1 className={styles.inputTitle}>{input ?? job?.input ?? "a change"}</h1>
+          )}
+          {change ? (
+            <p className={styles.change}>
+              <code>{change.label}</code>
+              {s.headline && change.subject && stripTicks(s.headline) !== change.subject ? (
+                <span> · {change.subject}</span>
+              ) : null}
+            </p>
           ) : null}
-        </p>
-      ) : null}
 
-      {s.consent ? (
-        <Consent preview={s.consent} busy={busy} error={retryError} onAnswer={answer} />
-      ) : ending ? null : (
-        <div className={styles.overall}>
-          <div className={styles.overallRow}>
-            <div
-              className={styles.overallBar}
-              role="progressbar"
-              aria-label="Overall progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={s.doneStoryId ? 100 : pct}
-            >
-              <span style={{ width: `${s.doneStoryId ? 100 : pct}%` }} />
-            </div>
-            {running ? (
-              <button type="button" className={styles.stop} onClick={stop} disabled={stopping}>
-                {stopping ? "Stopping…" : "Stop"}
-              </button>
-            ) : null}
-          </div>
-          <p className={styles.overallText}>
-            {s.doneStoryId ? "Done" : `About ${pct}%`} · {secs(now - startedAt)}
-          </p>
-        </div>
-      )}
-
-      {s.error && ending ? (
-        <EndingNote
-          ending={ending}
-          error={s.error}
-          job={job}
-          busy={busy}
-          retryError={retryError}
-          onRetry={retry}
-        />
-      ) : null}
-
-      {silent ? (
-        <section className={styles.silent} role="status">
-          <h2>Claude Code is quiet</h2>
-          <p>{silent.summary}</p>
-          <p className={styles.hint}>
-            It may still be thinking, or waiting on something it can't ask here. The diagnostics log
-            for each call is in the <code>logs</code> folder of your data directory (
-            <code>himyc doctor</code> shows where).
-          </p>
-        </section>
-      ) : null}
-
-      {ending === "declined" ? null : (
-        <ol className={styles.stages} aria-label="Progress">
-          {STAGES.map(([id, text]) => {
-            const st = s.steps[id]!;
-            const elapsed =
-              st.startedAt !== undefined ? (st.endedAt ?? now) - st.startedAt : undefined;
-            const meta = stepMeta(st, elapsed);
-            return (
-              <li key={id} data-state={st.state} data-activity={st.activity}>
-                <span className={styles.glyph} aria-hidden>
-                  {GLYPH[st.state]}
-                </span>
-                <div className={styles.stepBody}>
-                  <div className={styles.stepHead}>
-                    <span className={styles.stageText}>
-                      {text}
-                      {/* said once: "done by Haiku 4.5" already names the state */}
-                      {meta.startsWith(STATE_NAME[st.state]) ? null : (
-                        <span className="visually-hidden">, {STATE_NAME[st.state]}</span>
-                      )}
-                    </span>
-                    <span className={styles.stepMeta}>{meta}</span>
-                  </div>
-                  {st.state === "current" ? (
-                    <div
-                      className={styles.bar}
-                      data-indeterminate={st.fraction === undefined || undefined}
-                      aria-hidden
-                    >
-                      {/* not countable: the CSS slides a segment instead of a width */}
-                      <span
-                        style={
-                          st.fraction === undefined
-                            ? undefined
-                            : { width: `${Math.round(st.fraction * 100)}%` }
-                        }
-                      />
-                    </div>
-                  ) : null}
-                  {st.state === "current" && st.summary ? (
-                    <p className={styles.summary} aria-live="polite">
-                      {st.summary}
-                    </p>
-                  ) : st.detail && st.state !== "pending" ? (
-                    <p className={styles.detail}>{st.detail}</p>
-                  ) : null}
-                  {st.state === "current" && earlierReads(st).length ? (
-                    <ul className={styles.reads}>
-                      {earlierReads(st).map((r, i) => (
-                        <li key={i}>{r}</li>
-                      ))}
-                    </ul>
-                  ) : null}
+          {s.consent ? (
+            <Consent preview={s.consent} busy={busy} error={retryError} onAnswer={answer} />
+          ) : ending ? null : (
+            <div className={styles.overall}>
+              <div className={styles.overallRow}>
+                <div
+                  className={styles.overallBar}
+                  role="progressbar"
+                  aria-label="Overall progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={s.doneStoryId ? 100 : pct}
+                >
+                  <span style={{ width: `${s.doneStoryId ? 100 : pct}%` }} />
                 </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+                {running ? (
+                  <button type="button" className={styles.stop} onClick={stop} disabled={stopping}>
+                    {stopping ? "Stopping…" : "Stop"}
+                  </button>
+                ) : null}
+              </div>
+              <p className={styles.overallText}>
+                {s.doneStoryId ? "Done" : `About ${pct}%`} · {secs(now - startedAt)}
+              </p>
+            </div>
+          )}
 
-      {s.chapters.length && !ending ? (
-        <section className={styles.coming} aria-labelledby="coming-title">
-          <h2 id="coming-title" className={styles.comingTitle}>
-            Chapters to come
-          </h2>
-          <ol>
-            <li>The problem</li>
-            <li>The solution</li>
-            {s.chapters.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-            <li>The big picture</li>
-          </ol>
-        </section>
-      ) : null}
+          {s.error && ending ? (
+            <EndingNote
+              ending={ending}
+              error={s.error}
+              job={job}
+              busy={busy}
+              retryError={retryError}
+              onRetry={retry}
+            />
+          ) : null}
 
-      {s.warnings.length ? (
-        <ul className={styles.warnings}>
-          {s.warnings.map((w) => (
-            <li key={w}>{w}</li>
-          ))}
-        </ul>
-      ) : null}
+          {silent ? (
+            <section className={styles.silent} role="status">
+              <h2>Claude Code is quiet</h2>
+              <p>{silent.summary}</p>
+              <p className={styles.hint}>
+                It may still be thinking, or waiting on something it can't ask here. The diagnostics
+                log for each call is in the <code>logs</code> folder of your data directory (
+                <code>himyc doctor</code> shows where).
+              </p>
+            </section>
+          ) : null}
+
+          {ending === "declined" ? null : (
+            <ol className={styles.stages} aria-label="Progress">
+              {STAGES.map(([id, text]) => {
+                const st = s.steps[id]!;
+                const elapsed =
+                  st.startedAt !== undefined ? (st.endedAt ?? now) - st.startedAt : undefined;
+                const meta = stepMeta(st, elapsed);
+                return (
+                  <li key={id} data-state={st.state} data-activity={st.activity}>
+                    <span className={styles.glyph} aria-hidden>
+                      {GLYPH[st.state]}
+                    </span>
+                    <div className={styles.stepBody}>
+                      <div className={styles.stepHead}>
+                        <span className={styles.stageText}>
+                          {text}
+                          {/* said once: "done by Haiku 4.5" already names the state */}
+                          {meta.startsWith(STATE_NAME[st.state]) ? null : (
+                            <span className="visually-hidden">, {STATE_NAME[st.state]}</span>
+                          )}
+                        </span>
+                        <span className={styles.stepMeta}>{meta}</span>
+                      </div>
+                      {st.state === "current" ? (
+                        <div
+                          className={styles.bar}
+                          data-indeterminate={st.fraction === undefined || undefined}
+                          aria-hidden
+                        >
+                          {/* not countable: the CSS slides a segment instead of a width */}
+                          <span
+                            style={
+                              st.fraction === undefined
+                                ? undefined
+                                : { width: `${Math.round(st.fraction * 100)}%` }
+                            }
+                          />
+                        </div>
+                      ) : null}
+                      {st.state === "current" && st.summary ? (
+                        <p className={styles.summary} aria-live="polite">
+                          {st.summary}
+                        </p>
+                      ) : st.detail && st.state !== "pending" ? (
+                        <p className={styles.detail}>{st.detail}</p>
+                      ) : null}
+                      {st.state === "current" && earlierReads(st).length ? (
+                        <ul className={styles.reads}>
+                          {earlierReads(st).map((r, i) => (
+                            <li key={i}>{r}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+
+          {s.chapters.length && !ending ? (
+            <section className={styles.coming} aria-labelledby="coming-title">
+              <h2 id="coming-title" className={styles.comingTitle}>
+                Chapters to come
+              </h2>
+              <ol>
+                <li>The problem</li>
+                <li>The solution</li>
+                {s.chapters.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+                <li>The big picture</li>
+              </ol>
+            </section>
+          ) : null}
+
+          {s.warnings.length ? (
+            <ul className={styles.warnings}>
+              {s.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+        {panel}
+      </div>
     </main>
   );
 }
@@ -666,6 +699,16 @@ function EndingNote({
     <section className={styles.error} role="alert" aria-labelledby="ending-title">
       <h2 id="ending-title">The story could not be told</h2>
       <p>{error.message}</p>
+      {failureFacts(error.details).length ? (
+        <dl className={styles.facts}>
+          {failureFacts(error.details).map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{k === "Log" || k === "Claude Code said" ? <code>{v}</code> : v}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {error.hint ? <p className={styles.hint}>{error.hint}</p> : null}
       <Actions>
         {again}

@@ -101,7 +101,14 @@ export class Engine {
 
   constructor(opts: EngineOptions) {
     this.store = opts.store;
-    this.runner = opts.runner ?? new ClaudeCodeRunner({ logDir: this.logDir });
+    // HIMYC_CALL_TIMEOUT_MS: how long one Claude Code call may take (default 10 minutes)
+    const timeout = Number(process.env.HIMYC_CALL_TIMEOUT_MS);
+    this.runner =
+      opts.runner ??
+      new ClaudeCodeRunner({
+        logDir: this.logDir,
+        ...(timeout > 0 ? { defaultTimeoutMs: timeout } : {}),
+      });
   }
 
   /** Resolve the input and build its inventory. No model is involved yet. */

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   ChangeStory,
+  describeCall,
   extractTokens,
+  failureFacts,
   indexInventory,
   LIMITS,
   parseLineId,
@@ -214,5 +216,34 @@ describe("highestEffort", () => {
     expect(highestEffort(["max", "high"])).toBe("max");
     expect(highestEffort([undefined])).toBeUndefined();
     expect(highestEffort([])).toBeUndefined();
+  });
+});
+
+describe("model calls in words", () => {
+  it("says what each call is for", () => {
+    expect(describeCall("triage:2")).toBe("Sorting the changes, batch 2");
+    expect(describeCall("present:C3")).toBe("Writing step C3");
+    expect(describeCall("present:C3:notes")).toBe("Notes for skipped blocks of C3");
+    expect(describeCall("assemble:shorten")).toBe("Shortening long texts");
+    expect(describeCall("investigate")).toBe("Looking around the repository");
+  });
+
+  it("lists the facts behind a failed call, leaving out what is unknown", () => {
+    expect(
+      failureFacts({
+        call: "Sorting the changes, batch 2",
+        model: "Haiku 4.5",
+        doing: "Claude Code never started answering",
+        waitedMs: 600_000,
+        log: "/data/logs/x-triage_2.jsonl",
+      }),
+    ).toEqual([
+      ["Call", "Sorting the changes, batch 2"],
+      ["Model", "Haiku 4.5"],
+      ["What it was doing", "Claude Code never started answering"],
+      ["Waited", "10 min"],
+      ["Log", "/data/logs/x-triage_2.jsonl"],
+    ]);
+    expect(failureFacts(undefined)).toEqual([]);
   });
 });

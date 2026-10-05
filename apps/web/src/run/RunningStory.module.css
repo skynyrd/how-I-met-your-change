@@ -462,3 +462,56 @@
   font-size: var(--text-sm);
   color: var(--ink-2);
 }
+
+/* ── the models panel beside the progress (wide screens) ─── */
+.layout {
+  display: grid;
+  gap: var(--s-7);
+}
+
+.main {
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, var(--page-narrow)) minmax(15rem, 19rem);
+    gap: var(--s-8);
+    align-items: start;
+  }
+
+  .layout > aside {
+    position: sticky;
+    top: var(--s-6);
+  }
+}
+
+/* what a failed call was doing: call, model, what it was doing, how long, the log */
+.facts {
+  margin-top: var(--s-4);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+
+.facts div {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+}
+
+.facts dt {
+  color: var(--ink-2);
+}
+
+.facts dd {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .facts div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

@@ -14,6 +14,7 @@ import {
   renderPrompt,
   type ToolDef,
   ToolExecutor,
+  timeoutError,
 } from "../src";
 
 const FAKE = fileURLToPath(new URL("./fake-claude.mjs", import.meta.url));
@@ -519,5 +520,21 @@ describe("building blocks", () => {
       roles: {},
     });
     expect(() => router.for("analysis")).toThrow(/not available/);
+  });
+});
+
+describe("a call that takes too long", () => {
+  const base = { waitedMs: 600_000, quietMs: 5_000, outputChars: 48_210, retries: 0, stderr: "" };
+  it("says what Claude Code was doing when the time ran out", () => {
+    const never = timeoutError({ ...base, phase: "launching", quietMs: 600_000 });
+    expect(never.message).toBe("Claude Code took too long to answer: no answer after 10 min");
+    expect(never.details).toMatchObject({ doing: "Claude Code never started answering" });
+    expect(never.hint).toContain('claude -p "hi"');
+    expect(timeoutError({ ...base, phase: "thinking" }).details).toMatchObject({
+      doing: "the model was still thinking (48,210 characters so far)",
+    });
+    expect(timeoutError({ ...base, phase: "writing", quietMs: 240_000 }).details).toMatchObject({
+      doing: "Claude Code had printed nothing for the last 4 min",
+    });
   });
 });

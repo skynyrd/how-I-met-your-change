@@ -40,3 +40,58 @@ export function highestEffort(efforts: Iterable<string | undefined>): string | u
     if (e && EFFORT_RANK.indexOf(e) > (best ? EFFORT_RANK.indexOf(best) : -1)) best = e;
   return best;
 }
+
+/**
+ * What a model call of the pipeline is for, in words: "triage:2" → "Sorting
+ * the changes, batch 2", "present:C3:notes" → "Notes for skipped blocks of C3".
+ */
+export function describeCall(call: string): string {
+  const [stage = call, part, followUp] = call.split(":");
+  if (followUp === "notes") return `Notes for skipped blocks of ${part}`;
+  switch (stage) {
+    case "triage":
+      return part ? `Sorting the changes, batch ${part}` : "Sorting the changes";
+    case "classify":
+      return "Sorting changes an answer missed";
+    case "investigate":
+      return "Looking around the repository";
+    case "structure":
+      return "Finding the concepts";
+    case "narrative":
+      return "Writing the problem and the solution";
+    case "present":
+      return part ? `Writing step ${part}` : "Writing a step";
+    case "synthesis":
+      return "Putting it all together";
+    case "assemble":
+      return part === "shorten" ? "Shortening long texts" : "Checking every reference";
+    default:
+      return call;
+  }
+}
+
+/**
+ * The facts behind a failed model call, in words, for the failure panel and
+ * the terminal: which call, which model, what it was doing, how long it
+ * waited, what Claude Code printed and where its log is.
+ */
+export function failureFacts(details: Record<string, unknown> | undefined): [string, string][] {
+  if (!details) return [];
+  const text = (k: string) => (typeof details[k] === "string" ? (details[k] as string) : "");
+  const waited = typeof details.waitedMs === "number" ? details.waitedMs : undefined;
+  const mins =
+    waited === undefined
+      ? ""
+      : waited < 90_000
+        ? `${Math.round(waited / 1000)}s`
+        : `${Math.round(waited / 60_000)} min`;
+  const facts: [string, string][] = [
+    ["Call", text("call")],
+    ["Model", text("model")],
+    ["What it was doing", text("doing")],
+    ["Waited", mins],
+    ["Claude Code said", text("stderr")],
+    ["Log", text("log")],
+  ];
+  return facts.filter(([, v]) => v);
+}

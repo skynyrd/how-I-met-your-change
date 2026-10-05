@@ -5,6 +5,7 @@ export {
   ClaudeCodeRunner,
   type ClaudeCodeRunnerOptions,
   renderPrompt,
+  timeoutError,
 } from "./claude-code/runner";
 export { type FakeCall, type FakeHandler, type FakeReply, FakeRunner } from "./fake";
 export { extractJson } from "./json";

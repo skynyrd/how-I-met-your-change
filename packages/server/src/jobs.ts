@@ -253,6 +253,8 @@ export class JobRunner {
         .catch((e: unknown) => {
           job.status = "failed";
           this.emit(job, { type: "error", error: toApiError(e) });
+          // calls still running beside the one that failed would only spend the plan
+          job.abort.abort();
         })
         .finally(finish),
     );
@@ -289,6 +291,11 @@ export class JobRunner {
     // progress is frequent: late subscribers only need the latest per stage
     if (e.type === "progress") {
       const i = job.events.findIndex((x) => x.type === "progress" && x.stage === e.stage);
+      if (i !== -1) job.events.splice(i, 1);
+    }
+    // a call changes often too: keep its latest state only
+    if (e.type === "call") {
+      const i = job.events.findIndex((x) => x.type === "call" && x.call.call === e.call.call);
       if (i !== -1) job.events.splice(i, 1);
     }
     job.events.push(e);
@@ -333,6 +340,8 @@ function convert(e: PipelineEvent): JobEvent | null {
           .map((id) => e.story.concepts.find((c) => c.id === id)?.title)
           .filter((t): t is string => !!t),
       };
+    case "call":
+      return { type: "call", call: e.call };
     case "progress":
       return {
         type: "progress",

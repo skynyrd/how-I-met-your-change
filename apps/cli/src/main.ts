@@ -17,6 +17,7 @@ import {
   describeSource,
   EngineError,
   type ErrorCode,
+  failureFacts,
   isEngineError,
   ModelChoice,
   modelLabel,
@@ -188,6 +189,7 @@ async function main(argv: string[]): Promise<number> {
       await server.close();
       throw new EngineError(end.error.code as ErrorCode, end.error.message, {
         ...(end.error.hint ? { hint: end.error.hint } : {}),
+        ...(end.error.details ? { details: end.error.details } : {}),
       });
     }
     narrator.done();
@@ -383,8 +385,13 @@ function exitWhenFlushed(code: number): void {
 
 main(process.argv.slice(2)).then(exitWhenFlushed, (e: unknown) => {
   if (isEngineError(e)) {
+    const facts = failureFacts(
+      e.details && typeof e.details === "object"
+        ? (e.details as Record<string, unknown>)
+        : undefined,
+    );
     process.stderr.write(
-      `\n✗ ${e.message}\n${e.hint ? `  ${e.hint.replace(/\n/g, "\n  ")}\n` : ""}`,
+      `\n✗ ${e.message}\n${facts.map(([k, v]) => `  ${`${k}:`.padEnd(19)}${v}\n`).join("")}${e.hint ? `  ${e.hint.replace(/\n/g, "\n  ")}\n` : ""}`,
     );
     if (process.env.HIMYC_DEBUG && e.details)
       process.stderr.write(`${JSON.stringify(e.details, null, 2)}\n`);

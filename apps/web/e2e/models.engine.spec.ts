@@ -71,6 +71,13 @@ test("models are named with their version: picker, progress, doctor", async ({ p
     .getByRole("region", { name: "Before anything is sent" })
     .getByRole("button", { name: "Send and tell the story" })
     .click();
+  // beside the progress: the models chosen, the call answering now, and the calls so far
+  const models = page.getByRole("complementary", { name: "Models" });
+  await expect(models).toContainText("Chosen for this story");
+  await expect(models).toContainText(/Analysis and writing\s*Opus 5\.5/);
+  await expect(models).toContainText(/Sorting the changes\s*Haiku 4\.5/);
+  await expect(models.getByText(/^Sorting the changes, batch 1$/)).toBeVisible();
+  await expect(models).toContainText(/Calls so far · \d+/, { timeout: 15_000 });
   // while it runs, each stage says which model answers it
   const progress = page.getByRole("list", { name: "Progress" });
   await expect(progress).toContainText(/(with|done by) Haiku 4\.5/);

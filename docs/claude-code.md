@@ -123,5 +123,11 @@ confirmed)", never as a failure: stories may still work.
 
 Common failures are recognised and explained: not logged in, usage limit
 reached (finished stages are cached — resume later), overloaded, out of
-turns, prompt too long, took too long (10 minutes per call). Cancelling (Stop,
+turns, prompt too long, took too long (10 minutes per call, or
+`HIMYC_CALL_TIMEOUT_MS`). A call that takes too long says what Claude Code
+was doing when the time ran out: it never started, it went quiet, it was
+still thinking or writing, or it kept retrying a busy API (Claude Code's
+`api_retry` events). Every failure names the call and the model, and links
+the call's log. When one call fails, the job stops the calls running beside
+it. Cancelling (Stop,
 or Ctrl-C in the terminal) stops the `claude` process.

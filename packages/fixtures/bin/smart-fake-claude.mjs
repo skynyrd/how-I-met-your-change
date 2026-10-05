@@ -226,6 +226,19 @@ if (!flag("--json-schema")) {
 
 let value;
 const task = /^TASK: (\w+)/m.exec(prompt)?.[1];
+// HIMYC_FAKE_HANG=<task word> ("triage"): Claude Code retries a busy API, then never answers
+if (task && process.env.HIMYC_FAKE_HANG === task) {
+  for (const attempt of [1, 2])
+    out({
+      type: "system",
+      subtype: "api_retry",
+      attempt,
+      error: "overloaded_error",
+      error_status: 529,
+    });
+  process.stderr.write("API Error: 529 overloaded_error, retrying\n");
+  await new Promise(() => setInterval(() => {}, 60_000));
+}
 if (task === "triage") {
   const cls = units.map((u) => {
     const fmt = /whitespace-only/.test(u.signals);

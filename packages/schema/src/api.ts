@@ -93,6 +93,38 @@ export const ApiError = z.object({
 });
 export type ApiError = z.infer<typeof ApiError>;
 
+const CallActivity = z.enum([
+  "queued",
+  "launching",
+  "started",
+  "thinking",
+  "writing",
+  "using-tool",
+  "silent",
+]);
+
+/** One model call of a run, as it starts, changes what it is doing and ends. */
+export const ModelCall = z.object({
+  /** The pipeline's name for it: "triage:2", "present:C3", "present:C3:notes". */
+  call: z.string(),
+  stage: z.string(),
+  /** "stopped": the run was stopped (by you, or because another call failed). */
+  state: z.enum(["running", "done", "failed", "stopped", "cached"]),
+  /** What was asked for ("opus" or a full name). */
+  model: z.string(),
+  /** What answered, once Claude Code says ("claude-opus-5-5"). */
+  servedModel: z.string().optional(),
+  effort: z.string().optional(),
+  activity: CallActivity.optional(),
+  /** Time since it started; its duration once it ended. */
+  elapsedMs: z.number(),
+  /** Claude Code's own API retries (rate limits, overload) so far. */
+  retries: z.number().int().optional(),
+  inputTokens: z.number().optional(),
+  outputTokens: z.number().optional(),
+});
+export type ModelCall = z.infer<typeof ModelCall>;
+
 /** Events of one generation job, streamed over SSE and replayed on reconnect. */
 export const JobEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("source"), phase: z.string(), detail: z.string().optional() }),
@@ -111,14 +143,13 @@ export const JobEvent = z.discriminatedUnion("type", [
     /** 0…1 for the whole stage; absent when it can't be counted. */
     fraction: z.number().min(0).max(1).optional(),
     summary: z.string(),
-    activity: z
-      .enum(["queued", "launching", "started", "thinking", "writing", "using-tool", "silent"])
-      .optional(),
+    activity: CallActivity.optional(),
     elapsedMs: z.number(),
     outputChars: z.number(),
     /** The model answering in this stage, once Claude Code reports it ("claude-haiku-4-5-20251001"). */
     model: z.string().optional(),
   }),
+  z.object({ type: z.literal("call"), call: ModelCall }),
   z.object({ type: z.literal("partial"), headline: z.string(), chapters: z.array(z.string()) }),
   z.object({ type: z.literal("warning"), code: z.string(), message: z.string() }),
   z.object({ type: z.literal("done"), storyId: z.string(), status: ChangeStory.shape.status }),
