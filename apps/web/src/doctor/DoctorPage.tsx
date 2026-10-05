@@ -5,30 +5,13 @@ import { callModel } from "../new/modelNames";
 import { TopBar } from "../shell/TopBar";
 import { usePageTitle } from "../ui/hooks";
 import styles from "./DoctorPage.module.css";
+import { stageName } from "./stageName";
 
 const secs = (ms?: number) =>
   ms === undefined ? "—" : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
 
 /** Recent calls shown before "Show all". */
 const FIRST_CALLS = 12;
-
-/** "present_C2" (the log file's stage) → "Writing a step", with the step's ID as its title. */
-const STAGE_NAMES: Record<string, string> = {
-  triage: "Sorting the changes",
-  classify: "Sorting the changes",
-  investigate: "Looking around the repository",
-  structure: "Finding the concepts",
-  narrative: "Problem and solution",
-  present: "Writing a step",
-  synthesis: "Putting it together",
-  question: "Answering a question",
-};
-function stageName(stage: string): { name: string; title?: string } {
-  const [head = stage, rest] = stage.split(/_(.+)/);
-  const name = STAGE_NAMES[head];
-  if (!name) return { name: stage };
-  return head === "present" && rest ? { name, title: `Concept ${rest}` } : { name };
-}
 
 /** When a call started, relative to now: "just now", "12 min ago", "3 h ago", "Oct 2". */
 function ago(iso: string, now: number): string {
