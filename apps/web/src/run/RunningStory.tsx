@@ -6,10 +6,40 @@ import {
   modelLabel,
   sentToText,
 } from "@himyc/schema";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Code,
+  Group,
+  Loader,
+  Progress,
+  Stack,
+  Table,
+  Text,
+  Timeline,
+  Title,
+} from "@mantine/core";
+import {
+  IconAlertCircle,
+  IconAlertTriangle,
+  IconArrowLeft,
+  IconCheck,
+  IconClockPause,
+  IconFolderOpen,
+  IconInfoCircle,
+  IconMinus,
+  IconPlayerStopFilled,
+  IconRefresh,
+  IconSend,
+  IconX,
+} from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { type ApiDataSource, ApiRequestError, errorText, type JobDetail } from "../data/source";
 import { usePageTitle } from "../ui/hooks";
+import { PageHeader } from "../ui/PageHeader";
 import { ModelsPanel, type SeenCall } from "./ModelsPanel";
 import styles from "./RunningStory.module.css";
 
@@ -221,6 +251,9 @@ const newHref = (job: JobDetail | null) => {
   return path ? `/new?path=${encodeURIComponent(path)}` : "/new";
 };
 
+/** Mantine's Timeline draws `div`s; the stages stay an ordered list (`list "Progress"`, `li[data-state]`). */
+const as = (component: "ol" | "li") => ({ component }) as unknown as Record<string, never>;
+
 /** Shown while the engine writes a story (Epic 09 "Progressive generation UX"). */
 export function RunningStory({
   api,
@@ -362,27 +395,34 @@ export function RunningStory({
 
   if (lost)
     return (
-      <main className={`page-frame ${styles.page}`} data-width="narrow">
-        <p className="page-kicker">{lost === "gone" ? "An earlier run" : "Reader link expired"}</p>
-        <h1 className="page-title">
-          {lost === "gone"
-            ? "This run belongs to an earlier launch of himyc."
-            : "This page’s link is from an earlier launch of himyc."}
-        </h1>
-        <p className={styles.lede}>
-          {lost === "gone" ? (
-            "Finished stories are in your library."
-          ) : (
-            <>
-              Run <code>pnpm himyc open</code> for a fresh one.
-            </>
-          )}
-        </p>
-        <Actions>
-          <Link to="/" className={styles.primary}>
-            ← Your stories
-          </Link>
-        </Actions>
+      <main className={styles.page} data-width="narrow">
+        <PageHeader
+          kicker={lost === "gone" ? "An earlier run" : "Reader link expired"}
+          title={
+            lost === "gone"
+              ? "This run belongs to an earlier launch of himyc."
+              : "This page’s link is from an earlier launch of himyc."
+          }
+        />
+        <Alert
+          data-tone="gray"
+          role="note"
+          icon={<IconInfoCircle size={18} stroke={1.8} />}
+          classNames={alertClasses}
+        >
+          <Stack gap="md" align="flex-start">
+            <Text size="sm">
+              {lost === "gone" ? (
+                "Finished stories are in your library."
+              ) : (
+                <>
+                  Run <Code>pnpm himyc open</Code> for a fresh one.
+                </>
+              )}
+            </Text>
+            <HomeButton primary />
+          </Stack>
+        </Alert>
       </main>
     );
 
@@ -396,64 +436,78 @@ export function RunningStory({
           ? "Stopped"
           : ending
             ? "Could not be told"
-            : "Telling the story of";
+            : s.doneStoryId
+              ? "Told"
+              : "Telling the story of";
+
+  const title = s.headline ? (
+    stripTicks(s.headline)
+  ) : change ? (
+    (change.subject ?? change.label)
+  ) : (
+    <span className={styles.inputTitle}>{input ?? job?.input ?? "a change"}</span>
+  );
+  // the change, by its label; its subject too when the headline says something else
+  const changeLine = change ? (
+    <>
+      <Code className={styles.changeLabel}>{change.label}</Code>
+      {s.headline && change.subject && stripTicks(s.headline) !== change.subject ? (
+        <span> · {change.subject}</span>
+      ) : null}
+    </>
+  ) : undefined;
 
   const calls = s.callOrder.map((c) => s.calls[c]!);
   const panel =
     !s.consent && ending !== "declined" && (calls.length || job?.models?.length) ? (
       <ModelsPanel plan={job?.models} calls={calls} now={now} over={!running} />
     ) : null;
+  const current = STAGES.find(([id]) => s.steps[id]!.state === "current");
 
   return (
-    <main
-      className={`page-frame ${styles.page}`}
-      data-width={panel ? "wide" : "narrow"}
-      aria-busy={running}
-    >
-      <div className={panel ? styles.layout : undefined}>
+    <main className={styles.page} data-width={panel ? "wide" : "narrow"} aria-busy={running}>
+      <PageHeader kicker={kicker} title={title} description={changeLine} />
+      <div className={panel ? styles.layout : styles.single}>
         <div className={styles.main}>
-          <p className="page-kicker">{kicker}</p>
-          {s.headline ? (
-            <h1 className="page-title">{stripTicks(s.headline)}</h1>
-          ) : change ? (
-            <h1 className="page-title">{change.subject ?? change.label}</h1>
-          ) : (
-            <h1 className={styles.inputTitle}>{input ?? job?.input ?? "a change"}</h1>
-          )}
-          {change ? (
-            <p className={styles.change}>
-              <code>{change.label}</code>
-              {s.headline && change.subject && stripTicks(s.headline) !== change.subject ? (
-                <span> · {change.subject}</span>
-              ) : null}
-            </p>
-          ) : null}
-
           {s.consent ? (
             <Consent preview={s.consent} busy={busy} error={retryError} onAnswer={answer} />
           ) : ending ? null : (
-            <div className={styles.overall}>
-              <div className={styles.overallRow}>
-                <div
+            <Card className={styles.overall}>
+              <Group justify="space-between" align="baseline" gap="xs" wrap="wrap" mb="sm">
+                <Text fw={600} size="md">
+                  {s.doneStoryId ? "Opening the story" : current ? current[1] : "Starting"}
+                </Text>
+                <Text size="sm" c="dimmed" className={styles.num}>
+                  {s.doneStoryId ? "Done" : `About ${pct}%`} · {secs(now - startedAt)}
+                </Text>
+              </Group>
+              <Group gap="md" wrap="nowrap" align="center">
+                <Progress.Root
                   className={styles.overallBar}
+                  size="md"
                   role="progressbar"
                   aria-label="Overall progress"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={s.doneStoryId ? 100 : pct}
                 >
-                  <span style={{ width: `${s.doneStoryId ? 100 : pct}%` }} />
-                </div>
+                  <Progress.Section value={s.doneStoryId ? 100 : pct} withAria={false} />
+                </Progress.Root>
                 {running ? (
-                  <button type="button" className={styles.stop} onClick={stop} disabled={stopping}>
+                  <Button
+                    variant="default"
+                    size="xs"
+                    onClick={stop}
+                    disabled={stopping}
+                    leftSection={
+                      <IconPlayerStopFilled size={12} className={styles.stopIcon} aria-hidden />
+                    }
+                  >
                     {stopping ? "Stopping…" : "Stop"}
-                  </button>
+                  </Button>
                 ) : null}
-              </div>
-              <p className={styles.overallText}>
-                {s.doneStoryId ? "Done" : `About ${pct}%`} · {secs(now - startedAt)}
-              </p>
-            </div>
+              </Group>
+            </Card>
           )}
 
           {s.error && ending ? (
@@ -468,99 +522,65 @@ export function RunningStory({
           ) : null}
 
           {silent ? (
-            <section className={styles.silent} role="status">
-              <h2>Claude Code is quiet</h2>
-              <p>{silent.summary}</p>
-              <p className={styles.hint}>
-                It may still be thinking, or waiting on something it can't ask here. The diagnostics
-                log for each call is in the <code>logs</code> folder of your data directory (
-                <code>himyc doctor</code> shows where).
-              </p>
-            </section>
+            <Alert
+              data-tone="yellow"
+              role="status"
+              title="Claude Code is quiet"
+              icon={<IconClockPause size={18} stroke={1.8} />}
+              classNames={alertClasses}
+            >
+              <Stack gap={6}>
+                {silent.summary ? <Text size="sm">{silent.summary}</Text> : null}
+                <Text size="sm" c="dimmed">
+                  It may still be thinking, or waiting on something it can't ask here. The
+                  diagnostics log for each call is in the <Code>logs</Code> folder of your data
+                  directory (<Code>himyc doctor</Code> shows where).
+                </Text>
+              </Stack>
+            </Alert>
           ) : null}
 
-          {ending === "declined" ? null : (
-            <ol className={styles.stages} aria-label="Progress">
-              {STAGES.map(([id, text]) => {
-                const st = s.steps[id]!;
-                const elapsed =
-                  st.startedAt !== undefined ? (st.endedAt ?? now) - st.startedAt : undefined;
-                const meta = stepMeta(st, elapsed);
-                return (
-                  <li key={id} data-state={st.state} data-activity={st.activity}>
-                    <span className={styles.glyph} aria-hidden>
-                      {GLYPH[st.state]}
-                    </span>
-                    <div className={styles.stepBody}>
-                      <div className={styles.stepHead}>
-                        <span className={styles.stageText}>
-                          {text}
-                          {/* said once: "done by Haiku 4.5" already names the state */}
-                          {meta.startsWith(STATE_NAME[st.state]) ? null : (
-                            <span className="visually-hidden">, {STATE_NAME[st.state]}</span>
-                          )}
-                        </span>
-                        <span className={styles.stepMeta}>{meta}</span>
-                      </div>
-                      {st.state === "current" ? (
-                        <div
-                          className={styles.bar}
-                          data-indeterminate={st.fraction === undefined || undefined}
-                          aria-hidden
-                        >
-                          {/* not countable: the CSS slides a segment instead of a width */}
-                          <span
-                            style={
-                              st.fraction === undefined
-                                ? undefined
-                                : { width: `${Math.round(st.fraction * 100)}%` }
-                            }
-                          />
-                        </div>
-                      ) : null}
-                      {st.state === "current" && st.summary ? (
-                        <p className={styles.summary} aria-live="polite">
-                          {st.summary}
-                        </p>
-                      ) : st.detail && st.state !== "pending" ? (
-                        <p className={styles.detail}>{st.detail}</p>
-                      ) : null}
-                      {st.state === "current" && earlierReads(st).length ? (
-                        <ul className={styles.reads}>
-                          {earlierReads(st).map((r, i) => (
-                            <li key={i}>{r}</li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+          {ending === "declined" || s.consent ? null : (
+            <Card component="section" aria-labelledby="stages-title">
+              <Title order={2} id="stages-title" className={styles.cardTitle}>
+                Stages
+              </Title>
+              <Stages steps={s.steps} now={now} />
+            </Card>
           )}
 
           {s.chapters.length && !ending ? (
-            <section className={styles.coming} aria-labelledby="coming-title">
-              <h2 id="coming-title" className={styles.comingTitle}>
+            <Card component="section" aria-labelledby="coming-title">
+              <Title order={2} id="coming-title" className={styles.cardTitle}>
                 Chapters to come
-              </h2>
-              <ol>
-                <li>The problem</li>
-                <li>The solution</li>
-                {s.chapters.map((c) => (
-                  <li key={c}>{c}</li>
+              </Title>
+              <ol className={styles.chapters}>
+                {["The problem", "The solution", ...s.chapters, "The big picture"].map((c, i) => (
+                  <li key={`${i}-${c}`}>
+                    <span className={styles.chapterNo} aria-hidden>
+                      {i + 1}
+                    </span>
+                    <span>{c}</span>
+                  </li>
                 ))}
-                <li>The big picture</li>
               </ol>
-            </section>
+            </Card>
           ) : null}
 
           {s.warnings.length ? (
-            <ul className={styles.warnings}>
-              {s.warnings.map((w) => (
-                <li key={w}>{w}</li>
-              ))}
-            </ul>
+            <Alert
+              data-tone="yellow"
+              role="note"
+              title="Worth knowing"
+              icon={<IconAlertTriangle size={18} stroke={1.8} />}
+              classNames={alertClasses}
+            >
+              <ul className={styles.warnings}>
+                {s.warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </Alert>
           ) : null}
         </div>
         {panel}
@@ -569,14 +589,108 @@ export function RunningStory({
   );
 }
 
-const GLYPH: Record<StepState, string> = {
-  done: "✓",
-  current: "",
-  pending: "○",
-  skipped: "–",
-  failed: "✕",
-  stopped: "–",
+const alertClasses = {
+  root: styles.alert,
+  icon: styles.alertIcon,
+  title: styles.alertTitle,
+  message: styles.alertMessage,
 };
+
+/** The stages as a timeline: done, the one answering now (with what it reads), the rest to come. */
+function Stages({ steps, now }: { steps: RunState["steps"]; now: number }) {
+  return (
+    <Timeline
+      {...as("ol")}
+      aria-label="Progress"
+      active={-1}
+      bulletSize={24}
+      lineWidth={2}
+      classNames={{
+        root: styles.timeline,
+        item: styles.item,
+        itemBullet: styles.bullet,
+        itemTitle: styles.itemTitle,
+        itemContent: styles.itemContent,
+      }}
+    >
+      {STAGES.map(([id, text]) => {
+        const st = steps[id]!;
+        const elapsed = st.startedAt !== undefined ? (st.endedAt ?? now) - st.startedAt : undefined;
+        const meta = stepMeta(st, elapsed);
+        const reads = st.state === "current" ? earlierReads(st) : [];
+        return (
+          <Timeline.Item
+            {...as("li")}
+            key={id}
+            data-state={st.state}
+            data-activity={st.activity}
+            bullet={<Bullet state={st.state} />}
+            title={
+              <>
+                <span className={styles.stageText}>
+                  {text}
+                  {/* said once: "done by Opus 5.5" already names the state */}
+                  {meta.startsWith(STATE_NAME[st.state]) ? null : (
+                    <span className="visually-hidden">, {STATE_NAME[st.state]}</span>
+                  )}
+                </span>
+                {meta ? <span className={styles.stepMeta}>{meta}</span> : null}
+              </>
+            }
+          >
+            {st.state === "current" && st.fraction !== undefined ? (
+              <Progress
+                value={Math.round(st.fraction * 100)}
+                size={4}
+                className={styles.stageBar}
+                aria-hidden
+              />
+            ) : null}
+            {st.state === "current" && st.summary ? (
+              <Text size="sm" className={styles.summary} aria-live="polite">
+                {st.summary}
+              </Text>
+            ) : st.detail && st.state !== "pending" ? (
+              <Text size="xs" c="dimmed" className={styles.detail}>
+                {st.detail}
+              </Text>
+            ) : null}
+            {reads.length ? (
+              <Group component="ul" gap={6} className={styles.reads} aria-label="Read just before">
+                {reads.map((r, i) => (
+                  <Badge
+                    key={`${i}-${r}`}
+                    component="li"
+                    color="gray"
+                    variant="light"
+                    size="md"
+                    className={styles.read}
+                  >
+                    {r}
+                  </Badge>
+                ))}
+              </Group>
+            ) : null}
+          </Timeline.Item>
+        );
+      })}
+    </Timeline>
+  );
+}
+
+function Bullet({ state }: { state: StepState }) {
+  const icon =
+    state === "done" ? (
+      <IconCheck size={14} stroke={2.6} />
+    ) : state === "failed" ? (
+      <IconX size={14} stroke={2.6} />
+    ) : state === "skipped" || state === "stopped" ? (
+      <IconMinus size={14} stroke={2.4} />
+    ) : state === "current" ? (
+      <Loader size={12} color="var(--mantine-primary-color-filled)" />
+    ) : null;
+  return icon ? <span aria-hidden>{icon}</span> : null;
+}
 
 const STATE_NAME: Record<StepState, string> = {
   done: "done",
@@ -604,8 +718,17 @@ function stepMeta(st: Step, elapsed: number | undefined): string {
   }
 }
 
-function Actions({ children }: { children: ReactNode }) {
-  return <p className={styles.actions}>{children}</p>;
+function HomeButton({ primary }: { primary?: boolean }) {
+  return (
+    <Button
+      component={Link}
+      to="/"
+      variant={primary ? "filled" : "subtle"}
+      leftSection={<IconArrowLeft size={16} stroke={1.8} aria-hidden />}
+    >
+      Your stories
+    </Button>
+  );
 }
 
 /** How a run ended without a story, and every way on from there. */
@@ -626,102 +749,169 @@ function EndingNote({
 }) {
   // a run started in a terminal is started again there
   const canRetry = job?.retryable !== false;
-  const home = (
-    <Link to="/" className={styles.secondary}>
-      ← Your stories
-    </Link>
-  );
   const again = canRetry ? (
-    <button type="button" className={styles.primary} disabled={busy} onClick={() => onRetry()}>
+    <Button
+      disabled={busy}
+      onClick={() => onRetry()}
+      leftSection={<IconRefresh size={16} stroke={1.8} aria-hidden />}
+    >
       {busy ? "Starting…" : "Try again"}
-    </button>
+    </Button>
   ) : null;
   const after = (
     <>
       {retryError ? (
-        <p className={styles.problem} role="alert">
+        <Text size="sm" className={styles.problem} role="alert">
           {retryError}
-        </p>
+        </Text>
       ) : null}
       {!canRetry ? (
-        <p className={styles.small}>
+        <Text size="xs" c="dimmed">
           This run was started in a terminal; run the command there again.
-        </p>
+        </Text>
       ) : null}
     </>
+  );
+  const heading = (text: string) => (
+    <Title order={2} className={styles.endingTitle}>
+      {text}
+    </Title>
   );
 
   if (ending === "too-large")
     return (
-      <section className={styles.calm} aria-labelledby="ending-title" data-ending={ending}>
-        <h2 id="ending-title">This change is big</h2>
-        {/* the buttons say what the engine's hint says */}
-        <p>{error.message}</p>
-        <Actions>
-          {canRetry ? (
-            <button
-              type="button"
-              className={styles.primary}
-              disabled={busy}
-              onClick={() => onRetry(true)}
+      <Alert
+        data-tone="yellow"
+        role="region"
+        data-ending={ending}
+        title={heading("This change is big")}
+        icon={<IconAlertTriangle size={20} stroke={1.8} />}
+        classNames={alertClasses}
+      >
+        <Stack gap="md">
+          {/* the buttons say what the engine's hint says */}
+          <Text size="sm">{error.message}</Text>
+          <Group gap="sm">
+            {canRetry ? (
+              <Button
+                disabled={busy}
+                onClick={() => onRetry(true)}
+                classNames={{ root: styles.wrapRoot, label: styles.wrapLabel }}
+              >
+                {busy ? "Starting…" : "Tell it anyway — takes longer and uses more of your plan"}
+              </Button>
+            ) : null}
+            <Button
+              component={Link}
+              to={newHref(job)}
+              variant="default"
+              leftSection={<IconFolderOpen size={16} stroke={1.8} aria-hidden />}
             >
-              {busy ? "Starting…" : "Tell it anyway — takes longer and uses more of your plan"}
-            </button>
-          ) : null}
-          <Link to={newHref(job)} className={styles.secondary}>
-            Pick a smaller range
-          </Link>
-          {home}
-        </Actions>
-        {after}
-      </section>
+              Pick a smaller range
+            </Button>
+            <HomeButton />
+          </Group>
+          {after}
+        </Stack>
+      </Alert>
     );
 
   if (ending === "declined" || ending === "stopped")
     return (
-      <section className={styles.calm} aria-labelledby="ending-title" data-ending={ending}>
-        <h2 id="ending-title">
-          {ending === "declined" ? "Not sent — nothing left this computer" : "Stopped by you"}
-        </h2>
-        <p>
-          {ending === "declined"
-            ? "No code was sent to a model. Try again to see what would be sent, or pick another change."
-            : "Nothing more is sent. The stages that finished are kept, so trying again picks up from there."}
-        </p>
-        <Actions>
-          {again}
-          {home}
-        </Actions>
-        {after}
-      </section>
+      <Alert
+        data-tone="gray"
+        role="region"
+        data-ending={ending}
+        title={heading(
+          ending === "declined" ? "Not sent — nothing left this computer" : "Stopped by you",
+        )}
+        icon={
+          ending === "declined" ? (
+            <IconInfoCircle size={20} stroke={1.8} />
+          ) : (
+            <IconPlayerStopFilled size={18} />
+          )
+        }
+        classNames={alertClasses}
+      >
+        <Stack gap="md">
+          <Text size="sm">
+            {ending === "declined"
+              ? "No code was sent to a model. Try again to see what would be sent, or pick another change."
+              : "Nothing more is sent. The stages that finished are kept, so trying again picks up from there."}
+          </Text>
+          <Group gap="sm">
+            {again}
+            <HomeButton />
+          </Group>
+          {after}
+        </Stack>
+      </Alert>
     );
 
+  const facts = failureFacts(error.details);
   return (
-    <section className={styles.error} role="alert" aria-labelledby="ending-title">
-      <h2 id="ending-title">The story could not be told</h2>
-      <p>{error.message}</p>
-      {failureFacts(error.details).length ? (
-        <dl className={styles.facts}>
-          {failureFacts(error.details).map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{k === "Log" || k === "Claude Code said" ? <code>{v}</code> : v}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-      {error.hint ? <p className={styles.hint}>{error.hint}</p> : null}
-      <Actions>
-        {again}
-        {SOURCE_ERRORS.has(error.code) ? (
-          <Link to={newHref(job)} className={styles.secondary}>
-            Browse a repository
-          </Link>
+    <Alert
+      data-tone="red"
+      data-ending={ending}
+      title={heading("The story could not be told")}
+      icon={<IconAlertCircle size={20} stroke={1.8} />}
+      classNames={alertClasses}
+    >
+      <Stack gap="md">
+        <Text size="sm">{error.message}</Text>
+        {facts.length ? (
+          <Table
+            variant="vertical"
+            layout="fixed"
+            withTableBorder
+            fz="xs"
+            className={styles.facts}
+            aria-label="What happened"
+          >
+            <Table.Tbody>
+              {facts.map(([k, v]) => (
+                <Table.Tr key={k}>
+                  <Table.Th scope="row">{k}</Table.Th>
+                  <Table.Td>
+                    {k === "Log" || k === "Claude Code said" ? <code>{v}</code> : v}
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
         ) : null}
-        {home}
-      </Actions>
-      {after}
-    </section>
+        {error.hint ? (
+          <Text size="sm" c="dimmed">
+            {error.hint}
+          </Text>
+        ) : null}
+        <Group gap="sm">
+          {again}
+          {SOURCE_ERRORS.has(error.code) ? (
+            <Button
+              component={Link}
+              to={newHref(job)}
+              variant="default"
+              leftSection={<IconFolderOpen size={16} stroke={1.8} aria-hidden />}
+            >
+              Browse a repository
+            </Button>
+          ) : null}
+          <HomeButton />
+        </Group>
+        {after}
+      </Stack>
+    </Alert>
+  );
+}
+
+function Fact({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <Table.Tr>
+      <Table.Th scope="row">{term}</Table.Th>
+      <Table.Td>{children}</Table.Td>
+    </Table.Tr>
   );
 }
 
@@ -737,100 +927,89 @@ function Consent({
   onAnswer: (accept: boolean) => void;
 }) {
   return (
-    <section className={styles.consent} aria-labelledby="consent-title">
-      <h2 id="consent-title" className={styles.consentTitle}>
+    <Card component="section" aria-labelledby="consent-title" className={styles.consent}>
+      <Title order={2} id="consent-title" className={styles.consentTitle}>
         Before anything is sent
-      </h2>
-      <p className={styles.consentLede}>
+      </Title>
+      <Text size="sm" c="dimmed" mt={4} mb="lg">
         This story will send code to {preview.recipient} through your Claude Code. Nothing has been
         sent yet.
-      </p>
-      <dl className={styles.preview}>
-        {preview.change ? (
-          <>
-            <dt>Change</dt>
-            <dd>
-              <code>{preview.change.label}</code>
+      </Text>
+      <Table variant="vertical" layout="fixed" withTableBorder className={styles.preview}>
+        <Table.Tbody>
+          {preview.change ? (
+            <Fact term="Change">
+              <Code>{preview.change.label}</Code>
               {preview.change.subject ? ` · ${preview.change.subject}` : ""}
-            </dd>
-          </>
-        ) : null}
-        <dt>Sent to</dt>
-        <dd>
-          {preview.models?.length ? (
-            <ul className={styles.models}>
-              {sentToText(preview.models).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
+            </Fact>
           ) : null}
-          <span className={styles.via}>{preview.recipient}, through your Claude Code</span>
-        </dd>
-        <dt>Repository</dt>
-        <dd>{preview.repo}</dd>
-        <dt>Code included</dt>
-        <dd>
-          {plural(preview.files, "file")} · ~{preview.diffKb} KB of diff, plus surrounding code
-        </dd>
-        {preview.changedLines !== undefined ? (
-          <>
-            <dt>Size</dt>
-            <dd>
+          <Fact term="Sent to">
+            {preview.models?.length ? (
+              <ul className={styles.models}>
+                {sentToText(preview.models).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            ) : null}
+            <span className={styles.via}>{preview.recipient}, through your Claude Code</span>
+          </Fact>
+          <Fact term="Repository">
+            <span className={styles.mono}>{preview.repo}</span>
+          </Fact>
+          <Fact term="Code included">
+            {plural(preview.files, "file")} · ~{preview.diffKb} KB of diff, plus surrounding code
+          </Fact>
+          {preview.changedLines !== undefined ? (
+            <Fact term="Size">
               {plural(preview.changedLines, "changed line")} to read, mechanical changes set aside
               {preview.lineLimit && preview.changedLines > preview.lineLimit ? (
                 <span className={styles.sizeNote}>
-                  More than the {preview.lineLimit.toLocaleString("en")} stories work best with:
-                  before any model reads it, you&rsquo;ll be asked whether to tell it anyway or pick
-                  a smaller range.
+                  <IconAlertTriangle size={14} stroke={1.8} aria-hidden />
+                  <span>
+                    More than the {preview.lineLimit.toLocaleString("en")} stories work best with:
+                    before any model reads it, you&rsquo;ll be asked whether to tell it anyway or
+                    pick a smaller range.
+                  </span>
                 </span>
               ) : null}
-            </dd>
-          </>
-        ) : null}
-        <dt>Also included</dt>
-        <dd>{preview.alsoIncluded.join(", ") || "nothing else"}</dd>
-        <dt>Investigation</dt>
-        <dd>
-          {preview.investigation.enabled
-            ? `The model may read up to ${preview.investigation.maxCalls} more files (read-only); they're listed afterwards.`
-            : "Off (diff only)."}
-        </dd>
-        {preview.neverSent ? (
-          <>
-            <dt>Never sent</dt>
-            <dd>{plural(preview.neverSent, "generated, lock, vendored or binary file")}</dd>
-          </>
-        ) : null}
-        <dt>Billing</dt>
-        <dd>{preview.billing}</dd>
-        <dt>Data policy</dt>
-        <dd>{preview.policy}</dd>
-      </dl>
-      <p className={styles.actions}>
-        <button
-          type="button"
-          className={styles.primary}
+            </Fact>
+          ) : null}
+          <Fact term="Also included">{preview.alsoIncluded.join(", ") || "nothing else"}</Fact>
+          <Fact term="Investigation">
+            {preview.investigation.enabled
+              ? `The model may read up to ${preview.investigation.maxCalls} more files (read-only); they're listed afterwards.`
+              : "Off (diff only)."}
+          </Fact>
+          {preview.neverSent ? (
+            <Fact term="Never sent">
+              {plural(preview.neverSent, "generated, lock, vendored or binary file")}
+            </Fact>
+          ) : null}
+          <Fact term="Billing">{preview.billing}</Fact>
+          <Fact term="Data policy">{preview.policy}</Fact>
+        </Table.Tbody>
+      </Table>
+      <Group gap="sm" mt="xl">
+        <Button
           disabled={busy}
           onClick={() => onAnswer(true)}
+          leftSection={<IconSend size={16} stroke={1.8} aria-hidden />}
         >
           Send and tell the story
-        </button>
-        <button
-          type="button"
-          className={styles.secondary}
-          disabled={busy}
-          onClick={() => onAnswer(false)}
-        >
+        </Button>
+        <Button variant="default" disabled={busy} onClick={() => onAnswer(false)}>
           Cancel
-        </button>
-      </p>
+        </Button>
+      </Group>
       {error ? (
-        <p className={styles.problem} role="alert">
+        <Text size="sm" className={styles.problem} role="alert" mt="sm">
           {error}
-        </p>
+        </Text>
       ) : null}
-      <p className={styles.small}>Once you send, you won’t be asked again for this repository.</p>
-    </section>
+      <Text size="xs" c="dimmed" mt="md">
+        Once you send, you won’t be asked again for this repository.
+      </Text>
+    </Card>
   );
 }
 
