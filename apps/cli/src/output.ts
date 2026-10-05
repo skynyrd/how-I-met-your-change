@@ -153,7 +153,8 @@ export function renderSummary(story: ChangeStory, dir: string, inv: ChangeInvent
     out.push(
       bold("01  The problem"),
       wrap(story.problem.headline),
-      wrap(dim(`Affected: ${plain(story.problem.affected)}`)),
+      // the first paragraph says who; the user flow under it is for the reader
+      wrap(dim(`Affected: ${plain(story.problem.affected.split(/\n\s*\n/)[0])}`)),
     );
     if (story.problem.evidenceSummary === "undocumented")
       out.push(

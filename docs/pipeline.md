@@ -28,6 +28,17 @@ IDs; the engine resolves them and rejects any that don't exist. Quotes from
 the PR description or commit messages must be verbatim — they are checked
 against the text.
 
+## Writing: Simplified Technical English
+
+Every text a reader sees is written in **ASD-STE100 Simplified Technical
+English**: simple words with one meaning each, one topic per sentence, at most
+20 words for a procedure and 25 for a description, at most 6 sentences per
+paragraph, active voice, simple tenses, no noun clusters of more than three
+words, lists for sequences. The rules (`STE` in `prompts.ts`) are part of the
+system prompt of every call — each stage, each follow-up and each question.
+Code identifiers and names keep their exact spelling, and quotes stay
+verbatim.
+
 ## Stages
 
 1. **Set aside (pretriage)** — deterministic. Units with hard mechanical
@@ -67,7 +78,12 @@ against the text.
 5. **Narrative** — the headline, the **problem** (perspective, who was
    affected, claims with evidence levels: observed / inferred / uncertain; an
    undocumented motivation is labelled as such) and the **solution** (with an
-   optional before → after diagram and why it works).
+   optional before → after diagram and why it works). "Who it affected" names
+   who is impacted in one sentence, then — when the problem shows in a flow a
+   person goes through — that **user flow** as a list: what the person does,
+   what the system does in reply, and the step where the problem shows. A
+   problem outside any user flow (internal code, a build, a refactor) gets the
+   sentence only.
 6. **Present** — one call per concept, two at a time: the step's text, its
    code references, why it's done this way, and an ordered **walkthrough**
    of short notes (≤ 180 characters) anchored on changed lines. The reader

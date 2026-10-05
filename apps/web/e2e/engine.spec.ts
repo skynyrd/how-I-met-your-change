@@ -74,7 +74,13 @@ test("tell a story from the browser: consent, progress, then the story", async (
   await expect(progress.locator('li[data-state="current"]').first()).toBeVisible();
 
   await expect(page).toHaveURL(/\/s\/[0-9a-f]{16}$/, { timeout: 30_000 });
-  await expect(page.locator("main[data-kind='problem']")).toBeVisible();
+  const problem = page.locator("main[data-kind='problem']");
+  await expect(problem).toBeVisible();
+  // who is affected, then their flow as a list (the narrative prompt asks for both)
+  await expect(problem.getByText("Developers who run the code see the old values.")).toBeVisible();
+  await expect(
+    problem.getByRole("listitem").filter({ hasText: "The app shows the old values." }),
+  ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Steps" })
     .getByRole("button", { name: /Other changes/ })

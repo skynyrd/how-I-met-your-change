@@ -15,6 +15,7 @@ import {
   analyzeChange,
   type PipelineEvent,
   type PresentCall,
+  QUESTION_SYSTEM,
   type StageCache,
   type StructureCall,
 } from "../src";
@@ -540,6 +541,14 @@ describe("analyzeChange (fake model, real git + inventory)", () => {
     ]);
     expect(events.filter((e) => e.type === "tool")).toHaveLength(2);
     expect(events.filter((e) => e.type === "partial").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("asks for ASD-STE100 Simplified Technical English in every call, and in questions", async () => {
+    const { result, runner } = run(scriptedModel());
+    await result;
+    expect(runner.calls.length).toBeGreaterThan(4);
+    for (const c of runner.calls) expect(c.system, c.schemaName).toContain("ASD-STE100");
+    expect(QUESTION_SYSTEM).toContain("ASD-STE100");
   });
 
   it("asks again only for units the sorting answer missed", async () => {

@@ -11,6 +11,7 @@ import {
   richTextToPlain,
 } from "@himyc/schema";
 import { changeHeader, section } from "./context";
+import { STE } from "./prompts";
 import { ContextRegistry, type RepoReader, repoTools } from "./repo-tools";
 
 export const QUESTION_SYSTEM = `You explain a code change to a developer who is reading a story about it, step by step. They ask a question about the step in front of them.
@@ -21,7 +22,9 @@ export const QUESTION_SYSTEM = `You explain a code change to a developer who is 
 - Use only what you are given or what you read with the tools. If the answer is not in the code or the story, say what is unknown and what would settle it — never guess as if it were fact.
 - When you read with the tools, ask for every read you already know you need in one turn (several calls at once), and read line ranges rather than whole files when you know where to look: every turn re-reads the conversation so far.
 - You explain; you do not review. Don't suggest improvements or find bugs unless the question asks for that.
-- Write Markdown: paragraphs, \`inline code\`, fenced code blocks, "- " lists, **bold**. No headings, no tables, no HTML.`;
+- Write Markdown: paragraphs, \`inline code\`, fenced code blocks, "- " lists, **bold**. No headings, no tables, no HTML.
+
+${STE}`;
 
 export interface QuestionFocus {
   /** "problem", "solution", "c-C2", "fits", "other" — a step of the story. */

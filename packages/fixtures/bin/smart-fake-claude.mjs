@@ -344,7 +344,9 @@ if (task === "triage") {
     problem: {
       headline: "Something needed changing.",
       perspective: "developer",
-      affected: "Developers.",
+      // the narrative prompt asks for who, then the user flow as a list
+      affected:
+        "Developers who run the code see the old values.\n\n- A developer starts the app.\n- The app reads the values.\n- The app shows the old values.",
       evidenceSummary: "undocumented",
       body: [block("The change does not state its motivation.")],
       refs: [],
