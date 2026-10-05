@@ -189,6 +189,14 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
                     Data directory <Code className={styles.path}>{report.dataDir}</Code>
                   </Text>
                 </div>
+                {report.storiesDir ? (
+                  <div className={styles.fact}>
+                    <IconFolder size={16} stroke={1.8} aria-hidden className={styles.factIcon} />
+                    <Text size="sm">
+                      Stories folder <Code className={styles.path}>{report.storiesDir}</Code>
+                    </Text>
+                  </div>
+                ) : null}
               </div>
 
               <section className={styles.section} aria-labelledby="calls">

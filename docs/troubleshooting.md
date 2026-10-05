@@ -53,6 +53,17 @@ to attach.
   preview's Size row warns you first). Pick a smaller range, press **Tell it
   anyway** in the browser, or pass `--allow-large` in the terminal. In your
   library the run waits as "A big change in <repo> waits for your OK".
+- **himyc can't save stories in …** — the stories folder (Settings → Where
+  stories are saved) is missing or can't be written to, for example a disk that
+  is not connected. A story stops with this before any model is called, so no
+  plan usage is lost. Connect the disk, or choose another folder in Settings or
+  with `himyc settings --stories-dir`; `himyc doctor` shows the folder in use.
+  Stories left in the old folder come back when you point the setting at it.
+- **The library is empty after I changed the stories folder** — you left the
+  stories in the old folder (*Move the stories* was off), so they are no longer
+  listed. Choose the old folder again in Settings, or move its story folders
+  into the new one. When the chosen folder is missing, the library says "Your
+  stories folder can't be used now" above the (empty) list.
 - **Refusing to run: unexpected tools were loaded** — Claude Code loaded
   something the isolation check didn't expect (for example a newer Claude Code
   with a new built-in). Update How I Met Your Change, or report the message.

@@ -39,7 +39,8 @@ A story id comes from \`himyc ls\`; its first few characters are enough when no
 other story starts with them.
 
 Options
-  -o, --output <file>   where to write (default: <repo>-<change>-story.<format>; - for stdout)
+  -o, --output <file>   where to write (default: named by the export file names of Settings,
+                        <repo>-<change>-story.<format> unless you chose others; - for stdout)
   --format <format>     html, md or json (default: from the output's extension, else html)
   --no-qa               leave out saved questions and answers
   -y, --yes             write without asking first
@@ -216,7 +217,7 @@ export async function exportCommand(
     out = renderExportHtml(readFileSync(file, "utf8"), envelope, fontCss ? { fontCss } : {});
   }
 
-  const dest = args.output ?? exportFileName(story, format);
+  const dest = args.output ?? exportFileName(story, format, store.exportName());
   const size = fileSize(Buffer.byteLength(out));
   extra.push(["File", dest === "-" ? `standard output (${size})` : `${dest} (${size})`]);
   const lines = [`Exporting ${KIND[format]}:`, ...summary(loaded, format, answers, extra)];

@@ -3,12 +3,19 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ChangeStory,
+  checkExportName,
   coversLatin,
+  DEFAULT_EXPORT_NAME,
   DiffBundle,
   describeExportChange,
   describeExportRepo,
+  EXPORT_NAME_PRESETS,
+  EXPORT_NAME_SAMPLE,
+  type ExportNamed,
   exportAlsoText,
   exportCodeText,
+  exportFileName,
+  exportNameParts,
   fontFaceInfo,
   fontFacesIn,
   HOUSE_FONTS,
@@ -202,5 +209,132 @@ describe("fonts inside an offline page", () => {
     expect(inlineFontRule(rule, "data:font/woff2;base64,AAAA")).toBe(
       '@font-face{font-family:"Inter Variable";font-style:normal;src: url(data:font/woff2;base64,AAAA) format("woff2-variations");unicode-range:U+??,U+131}',
     );
+  });
+});
+
+describe("export file names", () => {
+  const pr = (title: string, over: ExportNamed["meta"] = {}): ExportNamed => ({
+    source: { kind: "github-pr", host: "github.com", owner: "acme", repo: "shop", number: 482 },
+    meta: { title, ...over },
+  });
+  const local = (title: string, over: ExportNamed["meta"] = {}): ExportNamed => ({
+    source: { kind: "local-commit", repoPath: "/Users/me/Workspace/bovi", rev: "HEAD" },
+    meta: { title, headSha: "39fb74b".padEnd(40, "b"), ...over },
+  });
+
+  it("names a file as it always did, unless another name is chosen", () => {
+    expect(DEFAULT_EXPORT_NAME).toBe("{repo}-{change}-story");
+    expect(exportFileName(pr("Add retries"), "html")).toBe("shop-pr482-story.html");
+    expect(exportFileName(pr("Add retries"), "md", DEFAULT_EXPORT_NAME)).toBe(
+      "shop-pr482-story.md",
+    );
+    expect(exportFileName(local("x"), "json")).toBe("bovi-39fb74b-story.json");
+  });
+
+  it("makes every name the Settings page offers", () => {
+    const sample = (template: string) => exportFileName(EXPORT_NAME_SAMPLE, "html", template);
+    expect(EXPORT_NAME_PRESETS.map((p) => sample(p.template))).toEqual([
+      "shop-pr482-story.html",
+      "shop-pr482.html",
+      "shop-add-checkout-retries.html",
+      "shop-pr482-add-checkout-retries.html",
+      "add-checkout-retries.html",
+      "2026-10-04-shop-add-checkout-retries.html",
+    ]);
+    // every preset is a template that passes its own check, and the default comes first
+    expect(EXPORT_NAME_PRESETS.map((p) => checkExportName(p.template))).toEqual(
+      EXPORT_NAME_PRESETS.map(() => null),
+    );
+    expect(EXPORT_NAME_PRESETS[0]?.template).toBe(DEFAULT_EXPORT_NAME);
+    expect(new Set(EXPORT_NAME_PRESETS.map((p) => p.template)).size).toBe(
+      EXPORT_NAME_PRESETS.length,
+    );
+  });
+
+  it("names a local repository by its folder and a change by its title", () => {
+    // "folder or repo, then the title of the change"
+    expect(exportFileName(local("Fix the retry loop"), "html", "{repo}-{title}")).toBe(
+      "bovi-fix-the-retry-loop.html",
+    );
+    expect(exportFileName(pr("Fix the retry loop"), "html", "{repo}-{title}")).toBe(
+      "shop-fix-the-retry-loop.html",
+    );
+  });
+
+  it("writes a title as a short, safe word list", () => {
+    const title = (t: string) => exportNameParts(pr(t)).title;
+    expect(title("Résumé: add (v2) retries!")).toBe("resume-add-v2-retries");
+    expect(title("Fix `charge()` — it doubled   payments")).toBe("fix-charge-it-doubled-payments");
+    // long titles end at a whole word
+    const long = title(
+      "Make the checkout retry with exponential backoff when the payment provider times out",
+    );
+    expect(long.length).toBeLessThanOrEqual(60);
+    expect(long).toBe("make-the-checkout-retry-with-exponential-backoff-when-the");
+    expect(title("x".repeat(90))).toBe("x".repeat(60));
+    // nothing a file name can hold
+    expect(title("日本語")).toBe("");
+  });
+
+  it("leaves out a part with nothing to say, with its separator", () => {
+    expect(exportFileName(pr(""), "html", "{repo}-{title}")).toBe("shop.html");
+    expect(exportFileName(pr(""), "html", "{date}-{repo}-{change}")).toBe("shop-pr482.html");
+    expect(exportFileName(pr(""), "html", "{repo}-{title}-{change}")).toBe("shop-pr482.html");
+    // nothing at all: the default name
+    expect(exportFileName(pr(""), "html", "{title}")).toBe("shop-pr482-story.html");
+    expect(exportFileName({ source: pr("").source }, "html", "{title}")).toBe(
+      "shop-pr482-story.html",
+    );
+  });
+
+  it("dates a name with the day the change was made", () => {
+    const date = (meta: ExportNamed["meta"]) => exportNameParts(pr("t", meta)).date;
+    expect(date({ mergedAt: "2026-10-04T09:30:00Z", createdAt: "2026-09-30T08:00:00Z" })).toBe(
+      "2026-10-04",
+    );
+    expect(date({ createdAt: "2026-09-30T08:00:00Z" })).toBe("2026-09-30");
+    expect(date({ commits: [{ date: "2026-08-01T10:00:00+02:00" }, { date: "2026-08-03" }] })).toBe(
+      "2026-08-03",
+    );
+    expect(date({})).toBe("");
+    expect(date({ mergedAt: "yesterday" })).toBe("");
+  });
+
+  it("takes any pattern of the parts, with - _ . and spaces between them", () => {
+    const named = (template: string) => exportFileName(EXPORT_NAME_SAMPLE, "md", template);
+    expect(named("{repo}_{title}_{date}")).toBe("shop_add-checkout-retries_2026-10-04.md");
+    expect(named("{repo} - {title}")).toBe("shop - add-checkout-retries.md");
+    expect(named("story of {repo}.{change}")).toBe("story of shop.pr482.md");
+    expect(named("  {title}  ")).toBe("add-checkout-retries.md");
+  });
+
+  it("keeps names to a sane length and off the names Windows keeps", () => {
+    const wordy = "{title}-".repeat(8);
+    const name = exportFileName(pr("one two three four five six seven eight"), "html", wordy);
+    expect(name.length).toBeLessThanOrEqual(100 + ".html".length);
+    expect(name.endsWith("-.html")).toBe(false);
+    const device = {
+      source: { kind: "local-commit", repoPath: "/w/con", rev: "abcdef1" },
+    } as const;
+    expect(exportFileName(device, "html", "{repo}")).toBe("con-story.html");
+    expect(exportFileName(device, "html", "{repo}-{change}")).toBe("con-abcdef1.html");
+  });
+
+  it("uses the default for a pattern that can't be used", () => {
+    for (const bad of ["", "   ", "plain", "{nope}", "../{repo}", "{repo}/{title}", "{repo}.html"])
+      expect(exportFileName(pr("t"), "html", bad)).toBe("shop-pr482-story.html");
+  });
+
+  it("says what is wrong with a pattern, and nothing about a good one", () => {
+    expect(checkExportName("{repo}-{title}")).toBeNull();
+    expect(checkExportName("{date} {repo}_{change}.v2")).toBeNull();
+    expect(checkExportName("")).toMatch(/Write a name/);
+    expect(checkExportName("{owner}-{repo}")).toMatch(/“\{owner\}” is not a part.*\{repo\}/);
+    expect(checkExportName("story")).toMatch(/Use at least one part/);
+    expect(checkExportName("{repo}/{title}")).toMatch(/not “\/”/);
+    expect(checkExportName("{repo}:{title}")).toMatch(/not “:”/);
+    expect(checkExportName("{repo")).toMatch(/not “\{”/);
+    expect(checkExportName("{repo}.HTML")).toMatch(/Leave out the extension/);
+    expect(checkExportName("{repo}-".repeat(20))).toMatch(/too long/);
   });
 });

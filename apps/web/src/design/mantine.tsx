@@ -109,12 +109,15 @@ const resolver: CSSVariablesResolver = (theme) => ({
     "--mantine-color-text": "#1f2328",
     "--mantine-color-dimmed": "#59636e",
     "--mantine-color-default-border": "#d1d9e0",
+    // an input in error and its message: Mantine's red-6 is 3.3:1 on white
+    "--mantine-color-error": "#cf222e",
   },
   dark: {
     "--mantine-color-body": "#0f1217",
     "--mantine-color-text": "#e6edf3",
     "--mantine-color-dimmed": "#9da7b3",
     "--mantine-color-default-border": "#30363d",
+    "--mantine-color-error": "#ff7b72",
   },
 });
 

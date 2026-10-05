@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import {
@@ -396,6 +396,25 @@ async function engineStory(request: Request): Promise<{ id: string; sha: string;
   }
   throw new Error("the story took too long");
 }
+
+test("an export is named after the file names chosen in Settings", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const { id } = await engineStory(request);
+  // the shared engine's own settings stay as they are: this page is told another pattern
+  await page.route(`${ENGINE}/api/settings`, async (route) => {
+    const real = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...real, exportName: "{repo}-{title}" } });
+  });
+  await page.goto(`${ENGINE}/s/${id}#token=${ENGINE_TOKEN}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // the folder's name, then the title of the change (a commit's subject)
+  const name = /^himyc-e2e-export-[a-z0-9]+-make-a-configurable\.md$/;
+  const file = await exportAs(page, /Markdown/, [
+    /himyc-e2e-export-[a-z0-9]+-make-a-configurable\.md/,
+  ]);
+  expect(basename(file)).toMatch(name);
+  await expect(exportStatus(page)).toContainText(/^Downloading himyc-e2e-export-/);
+});
 
 test("stories from the engine export as Markdown and as an offline page", async ({
   page,

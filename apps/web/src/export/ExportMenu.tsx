@@ -1,6 +1,7 @@
 import {
   type Answer,
   type ChangeStory,
+  DEFAULT_EXPORT_NAME,
   describeExportChange,
   describeExportRepo,
   exportAlsoText,
@@ -325,7 +326,9 @@ function ExportDialog({
   const [measured, setMeasured] = useState<Measured | null>(null);
   const [measureFailed, setMeasureFailed] = useState(false);
   const story = model.story;
-  const name = exportFileName(story, format);
+  // the file's name follows Settings: null while the engine is asked (a built-in example has none)
+  const [template, setTemplate] = useState<string | null>(storyId ? null : DEFAULT_EXPORT_NAME);
+  const name = exportFileName(story, format, template ?? DEFAULT_EXPORT_NAME);
   const theme = currentTheme();
   const themeName = THEMES.find((t) => t.id === theme)?.name ?? theme;
   const auto = !document.documentElement.hasAttribute("data-theme");
@@ -333,6 +336,18 @@ function ExportDialog({
   const also = format === "json" ? exportAlsoText(story) : "";
 
   useEffect(() => setOpened(true), []);
+
+  useEffect(() => {
+    if (!storyId) return;
+    let alive = true;
+    api.settings().then(
+      (settings) => alive && setTemplate(settings.exportName),
+      () => alive && setTemplate(DEFAULT_EXPORT_NAME),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [storyId]);
 
   useEffect(() => {
     if (!storyId || format === "json") {
@@ -466,7 +481,11 @@ function ExportDialog({
                 </Fact>
               ) : null}
               <Fact label="File">
-                <code className={styles.fileName}>{name}</code>
+                {template === null ? (
+                  "Looking up the name…"
+                ) : (
+                  <code className={styles.fileName}>{name}</code>
+                )}
               </Fact>
             </Table.Tbody>
           </Table>
@@ -492,7 +511,7 @@ function ExportDialog({
             <Button
               color="indigo.7"
               loading={!!busy}
-              disabled={answers === null}
+              disabled={answers === null || template === null}
               leftSection={<IconDownload size={16} stroke={1.8} aria-hidden />}
               onClick={() => void run()}
             >

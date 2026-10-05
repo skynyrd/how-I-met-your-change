@@ -109,6 +109,63 @@
   flex: none;
 }
 
+/* "Where stories are saved": the folder's field with its Browse button */
+.folderRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+}
+
+.folderField {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+/* paths and patterns are code: set in the monospace face */
+.path {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+
+/* "Export file names": the select and the pattern share a width */
+.nameField {
+  max-width: 34rem;
+}
+
+/* a pattern's error, as large as the text around it (Mantine's is 11 px) */
+.nameField .error {
+  font-size: var(--text-sm);
+}
+
+.parts {
+  display: grid;
+  gap: var(--s-1);
+  margin: var(--s-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--mantine-color-dimmed);
+}
+
+.parts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.parts dt,
+.parts dd {
+  margin: 0;
+}
+
 .hint {
   display: flex;
   align-items: flex-start;

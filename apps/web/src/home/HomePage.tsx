@@ -1,4 +1,4 @@
-import type { DirListing } from "@himyc/schema";
+import type { DirListing, SettingsResponse } from "@himyc/schema";
 import {
   Alert,
   Anchor,
@@ -37,6 +37,10 @@ import { Library, ReferenceStories } from "./Library";
 /** `stale`: the page's link is from an earlier launch of himyc (each launch has its own token). */
 type LoadError = { message: string; stale: boolean };
 type Loaded = { items: StoryListItem[]; error: LoadError | null };
+
+/** The stories folder, when a chosen one is missing or can't be written to (its stories aren't listed). */
+const goneFolder = (s: SettingsResponse): string | null =>
+  s.storiesFolder && !s.storiesFolder.usable ? s.storiesFolder.path : null;
 
 /** While a story is being told, the library looks again this often. */
 const POLL_MS = 4000;
@@ -86,6 +90,8 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
   // where bare revisions are read, loaded with the library so the page doesn't
   // shift under a restored scroll position when it arrives
   const [cwd, setCwd] = useState<DirListing["cwdRepo"] | undefined>(undefined);
+  // a chosen stories folder that has gone (an unplugged disk): the library would look empty
+  const [folderGone, setFolderGone] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     const where = api.connected
@@ -94,8 +100,12 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
           () => undefined,
         )
       : Promise.resolve(undefined);
+    const folder = api.connected
+      ? api.settings().then(goneFolder, () => null)
+      : Promise.resolve(null);
     Promise.all([
       where,
+      folder,
       ...sources.map((s) =>
         s.list().then(
           (items) => ({ items, error: null }),
@@ -108,9 +118,10 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
           }),
         ),
       ),
-    ]).then(([repo, ...lists]) => {
+    ]).then(([repo, gone, ...lists]) => {
       if (!alive) return;
       setCwd(repo);
+      setFolderGone(gone);
       setLoaded({
         items: lists.flatMap((l) => l.items),
         error: lists.find((l) => l.error)?.error ?? null,
@@ -148,7 +159,13 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
       },
       () => {}, // keep what is shown; the next look may work
     );
-  }, [api]);
+    // the notice about a missing stories folder goes once the folder is back
+    if (folderGone)
+      api.settings().then(
+        (settings) => alive.current && setFolderGone(goneFolder(settings)),
+        () => {},
+      );
+  }, [api, folderGone]);
   const ready = loaded !== null;
   useEffect(() => {
     if (!ready) return;
@@ -227,6 +244,23 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
               </div>
             )}
           </Card>
+
+          {folderGone ? (
+            <Alert
+              color="yellow"
+              icon={<IconAlertTriangle size={18} stroke={1.8} />}
+              title="Your stories folder can't be used now"
+              className={styles.notice}
+            >
+              <Code>{folderGone}</Code> is missing or can&rsquo;t be written to, so the stories
+              saved there aren&rsquo;t listed and a new story can&rsquo;t be saved. Connect its
+              disk, or{" "}
+              <Anchor component={Link} to="/settings">
+                choose another folder in Settings
+              </Anchor>
+              .
+            </Alert>
+          ) : null}
 
           {loaded === null ? (
             <section className={styles.section} aria-labelledby="library" aria-busy="true">

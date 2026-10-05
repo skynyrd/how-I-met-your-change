@@ -1,24 +1,32 @@
 // @himyc/store — local data directory, stories, stage cache, settings (Epic 02 / 13).
 import {
+  accessSync,
   chmodSync,
+  constants,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, posix, win32 } from "node:path";
+import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from "node:path";
 import {
   ChangeStory,
+  checkExportName,
+  DEFAULT_EXPORT_NAME,
   DiffBundle,
+  EngineError,
   LIBRARY_CARD_VERSION,
   type LibraryItem,
   libraryItem,
   type ModelSettings,
+  type StoriesFolder,
 } from "@himyc/schema";
 
 /** Platform data directory (XDG / macOS / Windows), overridable via HIMYC_DATA_DIR. */
@@ -79,8 +87,19 @@ export class Store {
     };
   }
 
+  /** The folder stories are saved in when Settings choose none. */
+  get defaultStoriesDir() {
+    return join(this.root, "stories");
+  }
+
+  /** Where stories are saved: the folder chosen in Settings, else `<data dir>/stories`. */
+  get storiesDir(): string {
+    const chosen = this.settings().storiesDir;
+    return chosen && isAbsolute(chosen) ? chosen : this.defaultStoriesDir;
+  }
+
   storyDir(id: string): string {
-    return join(this.root, "stories", id);
+    return join(this.storiesDir, id);
   }
 
   saveStory(story: ChangeStory, bundle: DiffBundle): string {
@@ -94,7 +113,7 @@ export class Store {
   }
 
   loadStory(id: string): { story: ChangeStory; bundle: DiffBundle } | undefined {
-    const dir = join(this.root, "stories", id);
+    const dir = this.storyDir(id);
     const story = readJson(join(dir, "story.json"));
     const bundle = readJson(join(dir, "bundle.json"));
     if (!story || !bundle) return undefined;
@@ -107,12 +126,17 @@ export class Store {
    * since) is read once and added, so listing stays fast with many stories.
    */
   listStories(): LibraryItem[] {
-    const dir = join(this.root, "stories");
-    if (!existsSync(dir)) return [];
+    const dir = this.storiesDir;
+    let ids: string[];
+    try {
+      ids = readdirSync(dir);
+    } catch {
+      return []; // no folder yet, or one that has gone
+    }
     const index = this.readIndex();
     const next: LibraryIndex = { version: INDEX_VERSION, items: {} };
     let changed = false;
-    for (const id of readdirSync(dir)) {
+    for (const id of ids) {
       const stamp = stampOf(join(dir, id, "story.json"));
       if (!stamp) continue; // not a story (yet)
       const known = index.items[id];
@@ -131,7 +155,7 @@ export class Store {
   }
 
   private get indexPath() {
-    return join(this.root, "stories", "index.json");
+    return join(this.storiesDir, "index.json");
   }
 
   private readIndex(): LibraryIndex {
@@ -183,7 +207,9 @@ export class Store {
   }
 
   deleteStory(id: string) {
-    rmSync(join(this.root, "stories", id), { recursive: true, force: true });
+    const dir = this.storyDir(id);
+    // only ever a story's own folder: the stories folder can be one the person chose
+    if (isFile(join(dir, "story.json"))) rmSync(dir, { recursive: true, force: true });
     this.updateIndex(id);
   }
 
@@ -215,6 +241,78 @@ export class Store {
     this.saveSettings({ ...this.settings(), explainTests: on });
   }
 
+  /** The file name template of an export (Settings); today's names unless one is chosen. */
+  exportName(): string {
+    const chosen = this.settings().exportName;
+    return chosen && !checkExportName(chosen) ? chosen : DEFAULT_EXPORT_NAME;
+  }
+
+  /** `null`, or the default itself, goes back to the default. Throws when the template can't be used. */
+  saveExportName(template: string | null) {
+    const s = this.settings();
+    const chosen = template?.trim();
+    if (chosen === undefined || chosen === DEFAULT_EXPORT_NAME) delete s.exportName;
+    else {
+      const problem = checkExportName(chosen);
+      if (problem) throw new EngineError("INPUT_INVALID", problem);
+      s.exportName = chosen;
+    }
+    this.saveSettings(s);
+  }
+
+  // ── where stories are kept ────────────────────────────────────
+
+  /** What Settings show: the folder in use, and whether it can be used now. */
+  storiesFolder(): StoriesFolder {
+    const path = this.storiesDir;
+    const chosen = path !== this.defaultStoriesDir;
+    return {
+      path,
+      defaultPath: this.defaultStoriesDir,
+      chosen,
+      usable: !chosen || isWritableFolder(path),
+      stories: countStories(path),
+    };
+  }
+
+  /**
+   * Proves the stories folder can be written to (and makes it), so a story
+   * isn't told for minutes and then lost. Throws STORE_UNAVAILABLE.
+   */
+  ensureStoriesDir() {
+    ensureFolder(this.storiesDir);
+  }
+
+  /**
+   * Saves stories in this folder from now on (`null`: the default one again).
+   * The folder is made when it isn't there. With `move` (the default), the
+   * stories saved so far go along; a story the new folder already has stays
+   * where it was (`left`). Throws an EngineError that says what is wrong.
+   */
+  useStoriesDir(
+    folder: string | null,
+    opts: { move?: boolean } = {},
+  ): { moved: number; left: number } {
+    const from = this.storiesDir;
+    const to = folder === null ? this.defaultStoriesDir : resolveFolder(folder);
+    if (isInside(to, from) || isInside(from, to))
+      throw new EngineError(
+        "INPUT_INVALID",
+        isInside(to, from)
+          ? `${to} is inside the folder in use (${from})`
+          : `${to} holds the folder in use (${from})`,
+        { hint: "Choose a folder beside the current one." },
+      );
+    ensureFolder(to);
+    const same = real(from) === real(to);
+    const result = same || opts.move === false ? { moved: 0, left: 0 } : moveStories(from, to);
+    const s = this.settings();
+    if (to === this.defaultStoriesDir) delete s.storiesDir;
+    else s.storiesDir = to;
+    this.saveSettings(s);
+    return result;
+  }
+
   /** Local repositories stories were made from, newest first (for the repository browser). */
   recentRepos(): string[] {
     return this.settings().recentRepos ?? [];
@@ -236,6 +334,154 @@ export class Store {
       s.consents.push({ repo, runner, at: new Date().toISOString() });
     this.saveSettings(s);
   }
+}
+
+/** A folder as typed: `~` is the home folder, and it has to be a full path. */
+export function resolveFolder(input: string, home: string = homedir()): string {
+  const typed = input.trim();
+  const path = typed.replace(/^~(?=$|[\\/])/, home);
+  if (!path) throw new EngineError("INPUT_INVALID", "Write the path of a folder");
+  if (!isAbsolute(path))
+    throw new EngineError("INPUT_INVALID", `“${typed}” is not a full path`, {
+      hint: "Start with / or ~ (on Windows, with a drive such as C:\\).",
+    });
+  return resolve(path);
+}
+
+/** Is `child` a folder below `parent` (not the same one)? */
+function isInside(child: string, parent: string): boolean {
+  const path = relative(parent, child);
+  return path !== "" && path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+
+/** The folder behind symbolic links and letter case, when it exists. */
+function real(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** Why a file system call failed, for someone who isn't reading error codes. */
+function why(e: unknown): string {
+  switch ((e as NodeJS.ErrnoException).code) {
+    case "EACCES":
+    case "EPERM":
+      return "You have no permission to write there.";
+    case "ENOENT":
+      return "A folder on the way is missing and can't be made.";
+    case "ENOTDIR":
+      return "A part of that path is a file, not a folder.";
+    case "EROFS":
+      return "That disk is read-only.";
+    case "ENOSPC":
+      return "That disk is full.";
+    default:
+      return (e as Error).message;
+  }
+}
+
+/** Makes the folder when needed, then proves a file can be written in it. */
+function ensureFolder(dir: string) {
+  try {
+    if (statSync(dir, { throwIfNoEntry: false })?.isFile())
+      throw new EngineError("INPUT_INVALID", `${dir} is a file, not a folder`);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const probe = join(dir, `.himyc-write-test-${process.pid}`);
+    writeFileSync(probe, "");
+    rmSync(probe, { force: true });
+  } catch (e) {
+    if (e instanceof EngineError) throw e;
+    throw new EngineError("STORE_UNAVAILABLE", `himyc can't save stories in ${dir}`, {
+      hint: why(e),
+      cause: e,
+    });
+  }
+}
+
+function isWritableFolder(dir: string): boolean {
+  try {
+    if (!statSync(dir).isDirectory()) return false;
+    accessSync(dir, constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Is there a file at this path? Never throws: a folder that has gone holds no story. */
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+const isStoryDir = (dir: string, id: string) => isFile(join(dir, id, "story.json"));
+
+function countStories(dir: string): number {
+  try {
+    return readdirSync(dir).filter((id) => isStoryDir(dir, id)).length;
+  } catch {
+    return 0;
+  }
+}
+
+/** A folder moves by rename; to another disk it is copied, then removed. */
+function moveDir(from: string, to: string) {
+  try {
+    renameSync(from, to);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
+    try {
+      cpSync(from, to, { recursive: true, errorOnExist: true });
+    } catch (copyError) {
+      rmSync(to, { recursive: true, force: true }); // never leave half a story
+      throw copyError;
+    }
+    rmSync(from, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Moves every story of one folder to another. A story the other folder has
+ * already stays (`left`): nothing is overwritten.
+ */
+function moveStories(from: string, to: string): { moved: number; left: number } {
+  let moved = 0;
+  let left = 0;
+  let ids: string[];
+  try {
+    ids = readdirSync(from);
+  } catch {
+    return { moved, left }; // no folder yet, or one that has gone: nothing to take along
+  }
+  for (const id of ids) {
+    if (!isStoryDir(from, id)) continue;
+    if (existsSync(join(to, id))) {
+      left++;
+      continue;
+    }
+    try {
+      moveDir(join(from, id), join(to, id));
+    } catch (e) {
+      throw new EngineError(
+        "STORE_UNAVAILABLE",
+        `Moved ${moved} ${moved === 1 ? "story" : "stories"}, then stopped at ${id}`,
+        {
+          hint: `${why(e)} Choose the folder again to move the rest.`,
+          cause: e,
+          details: { moved },
+        },
+      );
+    }
+    moved++;
+  }
+  // the old folder's index only knew the stories that left
+  if (!left) rmSync(join(from, "index.json"), { force: true });
+  return { moved, left };
 }
 
 /** Cards built by another version of `libraryItem()` are built again. */
@@ -269,4 +515,8 @@ export interface Settings {
   models?: ModelSettings;
   /** Explain test code in stories (default off). */
   explainTests?: boolean;
+  /** Where stories are saved (absolute); unset: `<data dir>/stories`. */
+  storiesDir?: string;
+  /** The file name template of an export (`exportFileName`); unset: the default. */
+  exportName?: string;
 }

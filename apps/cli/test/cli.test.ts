@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -189,6 +189,70 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     const reset = himyc(["settings", "--reset"], { HIMYC_DATA_DIR: home });
     expect(reset.stdout).toMatch(/Sorting the changes +Opus 5\.5/);
     expect(reset.stdout).toContain("Explain the tests     off");
+  });
+
+  it("saves stories in the folder you choose, takes them along, and says what is wrong", () => {
+    const home = mkdtempSync(join(tmpdir(), "himyc-cli-folder-"));
+    const where = join(mkdtempSync(join(tmpdir(), "himyc-cli-library-")), "my stories");
+    const env = { HIMYC_CLAUDE_BIN: FAKE, HIMYC_DATA_DIR: home };
+    const told = himyc([repo.dir, "--yes", "--json"], env);
+    expect(told.status).toBe(0);
+    const id = ChangeStory.parse(JSON.parse(told.stdout)).id;
+
+    const shown = himyc(["settings"], env);
+    expect(shown.stdout).toContain(`Stories folder        ${join(home, "stories")}  (the default)`);
+    expect(shown.stdout).toMatch(/\n {22}1 story\n/);
+    expect(shown.stdout).toContain("Export file names     {repo}-{change}-story  (the default)");
+    expect(shown.stdout).toMatch(/for example shop-pr482-story\.html\n/);
+
+    // a folder and a name: the story goes along, and the library is read from there
+    const set = himyc(["settings", "--stories-dir", where, "--export-name", "{repo}-{title}"], env);
+    expect(set.status).toBe(0);
+    expect(set.stdout).toContain(`Moved 1 story to ${where}`);
+    expect(set.stdout).toContain(`Stories folder        ${where}\n`);
+    expect(set.stdout).toContain("Export file names     {repo}-{title}\n");
+    expect(set.stdout).toContain("for example shop-add-checkout-retries.html");
+    expect(readdirSync(where)).toContain(id);
+    expect(existsSync(join(home, "stories", id))).toBe(false);
+    expect(himyc(["ls"], env).stdout).toContain("complete");
+    // a story told now is saved there too (its stages come from the cache, so it is free)
+    expect(himyc([repo.dir, "--yes", "--json"], env).status).toBe(0);
+    expect(readdirSync(where).filter((n) => n !== "index.json")).toEqual([id]);
+
+    // --reset is for the models: the folder and the names stay
+    const reset = himyc(["settings", "--reset"], env);
+    expect(reset.stdout).toContain(`Stories folder        ${where}\n`);
+    expect(reset.stdout).toContain("Export file names     {repo}-{title}\n");
+
+    // back to the defaults; --no-move leaves the stories where they are
+    const back = himyc(
+      ["settings", "--stories-dir", "default", "--export-name", "default", "--no-move"],
+      env,
+    );
+    expect(back.status).toBe(0);
+    expect(back.stdout).not.toContain("Moved");
+    expect(back.stdout).toContain(`Stories folder        ${join(home, "stories")}  (the default)`);
+    expect(back.stdout).toMatch(/\n {22}0 stories\n/);
+    expect(back.stdout).toContain("Export file names     {repo}-{change}-story  (the default)");
+    expect(readdirSync(where)).toContain(id);
+    const again = himyc(["settings", "--stories-dir", where], env);
+    expect(again.stdout).toMatch(/\n {22}1 story\n/);
+
+    // what can't be used is refused in words, and nothing changes
+    const bad = (args: string[]) => himyc(["settings", ...args], env);
+    const relative = bad(["--stories-dir", "relative/folder"]);
+    expect(relative.status).toBe(1);
+    expect(relative.stderr).toContain("“relative/folder” is not a full path");
+    const name = bad(["--stories-dir", join(home, "elsewhere"), "--export-name", "{owner}"]);
+    expect(name.status).toBe(1);
+    expect(name.stderr).toContain("--export-name: “{owner}” is not a part of a name");
+    expect(existsSync(join(home, "elsewhere"))).toBe(false);
+    expect(bad(["--export-name", "plain"]).stderr).toContain("Use at least one part");
+    const noMove = bad(["--no-move"]);
+    expect(noMove.status).toBe(1);
+    expect(noMove.stderr).toContain("--no-move goes with --stories-dir");
+    expect(bad([]).stdout).toContain(`Stories folder        ${where}\n`);
+    expect(bad(["--help"]).stdout).toContain("--stories-dir <folder|default>");
   });
 
   it("explains a missing Claude Code", () => {

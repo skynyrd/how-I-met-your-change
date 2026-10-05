@@ -1,10 +1,18 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { FixtureRepo, SMART_FAKE_CLAUDE } from "@himyc/fixtures";
 import { ClaudeCodeRunner, FakeRunner } from "@himyc/models";
-import { type ApiError, ChangeStory, type DirListing, type JobEvent } from "@himyc/schema";
+import {
+  type ApiError,
+  ChangeStory,
+  DiffBundle,
+  type DirListing,
+  type JobEvent,
+  type LibraryItem,
+  type SettingsResponse,
+} from "@himyc/schema";
 import { Store } from "@himyc/store";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp, Engine, JobRunner, type RunningServer, startServer } from "../src";
@@ -731,5 +739,205 @@ describe.skipIf(process.platform === "win32")("repository browser", () => {
     expect(JSON.parse(readFileSync(join(data, "models.json"), "utf8"))).toMatchObject({
       opus: { model: "claude-opus-6-0" },
     });
+  });
+});
+
+describe("where stories are saved, and what exports are called (Settings)", () => {
+  const ID = "0123456789abcdef";
+  const raw = JSON.parse(
+    readFileSync(join(import.meta.dirname, "../../fixtures/data/retry-idempotency.json"), "utf8"),
+  );
+
+  function setup() {
+    const store = new Store(mkdtempSync(join(tmpdir(), "himyc-set-")));
+    store.saveStory(ChangeStory.parse({ ...raw.story, id: ID }), DiffBundle.parse(raw.bundle));
+    const engine = new Engine({ store, runner: new FakeRunner(() => ({ value: {} })) });
+    const a = createApp({ engine, jobs: new JobRunner(engine), token: TOKEN, port: () => PORT });
+    const call = (path: string, method = "GET", body?: unknown) =>
+      a.request(
+        req(
+          path,
+          { "content-type": "application/json" },
+          { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) },
+        ),
+      );
+    const put = (body: unknown) => call("/api/settings", "PUT", body);
+    return { store, call, put };
+  }
+
+  it("shows the folder in use, and the pattern exports are named by", async () => {
+    const { store, call } = setup();
+    const settings = (await (await call("/api/settings")).json()) as SettingsResponse;
+    expect(settings.storiesFolder).toEqual({
+      path: join(store.root, "stories"),
+      defaultPath: join(store.root, "stories"),
+      chosen: false,
+      usable: true,
+      stories: 1,
+    });
+    expect(settings.exportName).toBe("{repo}-{change}-story");
+    expect(settings.moved).toBeUndefined();
+  });
+
+  it("moves the stories to the folder that was chosen, and the library follows", async () => {
+    const { store, call, put } = setup();
+    const folder = join(mkdtempSync(join(tmpdir(), "himyc-library-")), "my stories");
+    const res = await put({ storiesDir: folder });
+    expect(res.status).toBe(200);
+    const next = (await res.json()) as SettingsResponse;
+    expect(next.storiesFolder).toMatchObject({
+      path: folder,
+      chosen: true,
+      usable: true,
+      stories: 1,
+    });
+    expect(next.moved).toEqual({ moved: 1, left: 0 });
+    expect(existsSync(join(folder, ID, "story.json"))).toBe(true);
+    expect(existsSync(join(store.defaultStoriesDir, ID))).toBe(false);
+
+    const list = (await (await call("/api/stories")).json()) as LibraryItem[];
+    expect(list.map((s) => s.id)).toEqual([ID]);
+    expect((await call(`/api/stories/${ID}`)).status).toBe(200);
+    expect((await call(`/api/stories/${ID}/export?format=json`)).status).toBe(200);
+
+    // other changes leave the folder alone, and a plain read doesn't claim a move
+    const same = (await (await put({ explainTests: true })).json()) as SettingsResponse;
+    expect(same.storiesFolder.path).toBe(folder);
+    expect(same.moved).toBeUndefined();
+
+    // back to the default, leaving the stories where they are: the library is empty again
+    const back = (await (
+      await put({ storiesDir: null, moveStories: false })
+    ).json()) as SettingsResponse;
+    expect(back.storiesFolder).toMatchObject({ chosen: false, stories: 0 });
+    expect(back.moved).toEqual({ moved: 0, left: 0 });
+    expect(await (await call("/api/stories")).json()).toEqual([]);
+    expect(existsSync(join(folder, ID, "story.json"))).toBe(true);
+  });
+
+  it("names an export as chosen, in the download's file name", async () => {
+    const { call, put } = setup();
+    const file = async (format: string) =>
+      (await call(`/api/stories/${ID}/export?format=${format}`)).headers.get("content-disposition");
+    expect(await file("json")).toBe('attachment; filename="shop-pr482-story.json"');
+
+    const res = await put({ exportName: "{repo}-{title}" });
+    expect(((await res.json()) as SettingsResponse).exportName).toBe("{repo}-{title}");
+    expect(await file("json")).toBe(
+      'attachment; filename="shop-make-payment-retries-idempotent.json"',
+    );
+    expect(await file("md")).toBe('attachment; filename="shop-make-payment-retries-idempotent.md"');
+
+    await put({ exportName: "{date}_{repo}-{change}" });
+    expect(await file("json")).toBe('attachment; filename="2026-09-23_shop-pr482.json"');
+
+    // null: the default again
+    const reset = (await (await put({ exportName: null })).json()) as SettingsResponse;
+    expect(reset.exportName).toBe("{repo}-{change}-story");
+    expect(await file("json")).toBe('attachment; filename="shop-pr482-story.json"');
+  });
+
+  it("refuses what it can't use, in words, and changes nothing", async () => {
+    const { store, call, put } = setup();
+    const refused = async (body: unknown) => {
+      const res = await put(body);
+      expect(res.status).toBe(400);
+      return (await res.json()) as ApiError;
+    };
+    expect(await refused({ storiesDir: "relative/folder" })).toMatchObject({
+      code: "INPUT_INVALID",
+      message: expect.stringContaining("not a full path"),
+    });
+    expect(await refused({ storiesDir: "" })).toMatchObject({ code: "INPUT_INVALID" });
+    expect(await refused({ storiesDir: join(store.storiesDir, "inside") })).toMatchObject({
+      code: "INPUT_INVALID",
+    });
+    expect(await refused({ exportName: "{owner}" })).toMatchObject({
+      code: "INPUT_INVALID",
+      message: expect.stringContaining("“{owner}” is not a part"),
+    });
+    expect(await refused({ exportName: "" })).toMatchObject({
+      message: expect.stringContaining("Write a name"),
+    });
+    expect(await refused({ exportName: "{repo}/{title}" })).toMatchObject({
+      code: "INPUT_INVALID",
+    });
+    expect(await refused({ storiesDir: 5 })).toMatchObject({ code: "INPUT_INVALID" });
+    // a name that can't be used stops the change before the stories move
+    const folder = join(mkdtempSync(join(tmpdir(), "himyc-library-")), "library");
+    await refused({ storiesDir: folder, exportName: "{nope}" });
+    expect(existsSync(folder)).toBe(false);
+    const settings = (await (await call("/api/settings")).json()) as SettingsResponse;
+    expect(settings.storiesFolder).toMatchObject({ chosen: false, stories: 1 });
+    expect(settings.exportName).toBe("{repo}-{change}-story");
+  });
+
+  it("says the folder can't be used when it has gone, in the doctor too", async () => {
+    const { call, put } = setup();
+    const base = mkdtempSync(join(tmpdir(), "himyc-disk-"));
+    await put({ storiesDir: join(base, "library") });
+    rmSync(base, { recursive: true, force: true });
+    const settings = (await (await call("/api/settings")).json()) as SettingsResponse;
+    expect(settings.storiesFolder).toMatchObject({ chosen: true, usable: false, stories: 0 });
+    const report = (await (await call("/api/doctor")).json()) as {
+      checks: { id: string; ok: boolean; detail: string; fix?: string }[];
+      storiesDir: string;
+    };
+    expect(report.storiesDir).toBe(join(base, "library"));
+    expect(report.checks.find((c) => c.id === "stories")).toMatchObject({
+      ok: false,
+      detail: expect.stringContaining("missing or can't be written to"),
+      fix: expect.stringContaining("choose another folder in Settings"),
+    });
+  });
+});
+
+describe.skipIf(process.platform === "win32")("a stories folder that has gone", () => {
+  it("stops a run before any model is called", async () => {
+    const repo = new FixtureRepo();
+    repo.commit("base", { "src/a.ts": "export const a = 1;\n" });
+    repo.commit("Make a configurable", { "src/a.ts": "export const a = Number(process.env.A);\n" });
+    const data = mkdtempSync(join(tmpdir(), "himyc-gone-"));
+    const log = join(data, "calls.log");
+    process.env.HIMYC_FAKE_LOG = log;
+    const engine = new Engine({
+      store: new Store(data),
+      runner: new ClaudeCodeRunner({ command: [SMART_FAKE_CLAUDE] }),
+    });
+    const server = await startServer({ engine });
+    try {
+      // the folder was on a disk that is gone: a file stands where it was
+      const base = mkdtempSync(join(tmpdir(), "himyc-disk-"));
+      engine.store.useStoriesDir(join(base, "library"));
+      rmSync(base, { recursive: true, force: true });
+      writeFileSync(base, "x");
+
+      const created = await fetch(`${server.origin}/api/stories`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${server.token}`, "content-type": "application/json" },
+        body: JSON.stringify({ input: repo.dir }),
+      });
+      const { jobId } = (await created.json()) as { jobId: string };
+      const events = await follow(server, jobId, async (e) => {
+        if (e.type === "consent")
+          await fetch(`${server.origin}/api/jobs/${jobId}/consent`, {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${server.token}`,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ accept: true }),
+          });
+      });
+      const end = events.at(-1);
+      expect(end).toMatchObject({ type: "error", error: { code: "STORE_UNAVAILABLE" } });
+      expect(end?.type === "error" && end.error.message).toContain("can't save stories");
+      // nothing was sent to a model: a story that can't be saved would cost the whole run
+      expect(existsSync(log)).toBe(false);
+    } finally {
+      delete process.env.HIMYC_FAKE_LOG;
+      await server.close();
+      repo.dispose();
+    }
   });
 });

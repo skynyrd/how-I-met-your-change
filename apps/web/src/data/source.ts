@@ -17,9 +17,9 @@ import {
   type LibraryItem,
   libraryItem,
   type ModelOption,
-  type ModelSettings,
   type QuestionRequest,
   type RepoSummary,
+  type SettingsChange,
   type SettingsResponse,
   type SourceRef,
 } from "@himyc/schema";
@@ -83,6 +83,13 @@ export function errorText(e: unknown): string {
   if (e instanceof ApiRequestError && e.status === 401 && e.error.code !== "NO_TOKEN")
     return STALE_LINK;
   return e instanceof Error ? e.message : String(e);
+}
+
+/** An error's words and, when the engine gave one, what to do about it. */
+export function errorWithHint(e: unknown): string {
+  const hint = e instanceof ApiRequestError ? e.error.hint : undefined;
+  const text = errorText(e);
+  return hint && !text.includes(hint) ? `${text} ${hint}` : text;
 }
 
 export class ApiRequestError extends Error {
@@ -205,13 +212,10 @@ export class ApiDataSource implements DataSource {
     return (await (await this.request("/api/settings")).json()) as SettingsResponse;
   }
 
-  async saveSettings(
-    change: ModelSettings | { models?: ModelSettings; explainTests?: boolean },
-  ): Promise<SettingsResponse> {
-    // a bare ModelSettings (the models form) or a partial change
-    const body = "models" in change || "explainTests" in change ? change : { models: change };
+  /** Changes some settings (what is left out stays); answers with all of them. */
+  async saveSettings(change: SettingsChange): Promise<SettingsResponse> {
     return (await (
-      await this.request("/api/settings", { method: "PUT", body: JSON.stringify(body) })
+      await this.request("/api/settings", { method: "PUT", body: JSON.stringify(change) })
     ).json()) as SettingsResponse;
   }
 

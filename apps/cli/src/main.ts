@@ -38,8 +38,8 @@ Usage
   himyc open                open your library of stories in the browser
   himyc doctor              check git, Claude Code and GitHub access
   himyc ls                  list stories you generated
-  himyc settings            the models every story and question uses, set once
-                            (himyc settings --help to change them)
+  himyc settings            the models, the folder stories are saved in and the
+                            export file names (himyc settings --help to change them)
   himyc usage [story]       what each model call of a story used, in tokens
                             (the latest story unless you give the start of an id)
   himyc export <story>      write a story as an offline page, Markdown or JSON
@@ -84,6 +84,9 @@ async function main(argv: string[]): Promise<number> {
       "questions-effort": { type: "string" },
       reset: { type: "boolean" },
       "explain-tests": { type: "string" },
+      "stories-dir": { type: "string" },
+      "no-move": { type: "boolean" },
+      "export-name": { type: "string" },
       "no-investigation": { type: "boolean" },
       yes: { type: "boolean", short: "y" },
       "allow-large": { type: "boolean" },
@@ -114,6 +117,11 @@ async function main(argv: string[]): Promise<number> {
   if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536))
     throw new EngineError("INPUT_INVALID", `Not a port number: ${values.port}`);
   if (positionals[0] === "ls") {
+    const folder = store.storiesFolder();
+    if (!folder.usable)
+      process.stderr.write(
+        `The stories folder ${folder.path} is missing or can't be written to: connect its disk, or choose another with \`himyc settings --stories-dir\`.\n`,
+      );
     process.stdout.write(renderList(store.listStories()));
     return 0;
   }
@@ -154,6 +162,9 @@ async function main(argv: string[]): Promise<number> {
       ...(values["explain-tests"] !== undefined
         ? { "explain-tests": values["explain-tests"] }
         : {}),
+      ...(values["stories-dir"] !== undefined ? { "stories-dir": values["stories-dir"] } : {}),
+      ...(values["export-name"] !== undefined ? { "export-name": values["export-name"] } : {}),
+      ...(values["no-move"] ? { "no-move": true } : {}),
       ...(values.reset ? { reset: true } : {}),
     });
   if (positionals[0] === "doctor") return doctor(engine);
@@ -387,6 +398,7 @@ async function doctor(engine: Engine): Promise<number> {
     console.log(`${c.ok ? "✓" : "✗"} ${c.label}: ${c.detail}${c.fix ? `\n    → ${c.fix}` : ""}`);
   if (r.claude.billingNote) console.log(`    ${r.claude.billingNote}`);
   console.log(`  data directory: ${r.dataDir}`);
+  if (r.storiesDir) console.log(`  stories folder: ${r.storiesDir}`);
   if (r.recentCalls.length) {
     console.log(`\nRecent Claude Code calls (logs in ${r.logDir}):`);
     for (const c of r.recentCalls) {

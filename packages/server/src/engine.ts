@@ -216,6 +216,8 @@ export class Engine {
     return {
       models: this.store.modelSettings(),
       explainTests: this.store.explainTests(),
+      storiesFolder: this.store.storiesFolder(),
+      exportName: this.store.exportName(),
       effective: {
         main: of(p.roles.writing ?? p.default, p.effort?.writing),
         light: of(p.roles.light ?? p.default, p.effort?.light),
@@ -401,6 +403,8 @@ export class Engine {
         "INPUT_INVALID",
         "Consent is required before sending code to a model provider",
       );
+    // before any model call: a story that can't be saved would cost the whole run
+    this.store.ensureStoriesDir();
     const router = this.router(this.profile(opts.models));
     const { story, bundle } = await analyzeChange(
       {

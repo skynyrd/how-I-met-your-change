@@ -1,7 +1,11 @@
 // `himyc settings`: the models every story and question uses, set once.
 import {
+  checkExportName,
+  DEFAULT_EXPORT_NAME,
   EffortLevel,
   EngineError,
+  EXPORT_NAME_SAMPLE,
+  exportFileName,
   isExcludedModel,
   ModelSetting,
   type ModelSettings,
@@ -9,7 +13,8 @@ import {
 import type { Engine } from "@himyc/server";
 
 export const SETTINGS_HELP = `Usage
-  himyc settings                 show the models every story and question uses
+  himyc settings                 show the models every story and question uses, the folder
+                                 stories are saved in and the export file names
   himyc settings [options]       change them (the browser's Settings page is the same)
 
 Options
@@ -21,7 +26,14 @@ Options
   --questions-effort <level>     its effort, or "default"
   --explain-tests <on|off>       explain test code in stories (default off: tests are
                                  set aside under Other changes, and never sent)
-  --reset                        back to the defaults (Opus everywhere, Claude Code's effort)
+  --stories-dir <folder|default> where stories are saved; the folder is made when it
+                                 isn't there, and the stories saved so far move to it
+  --no-move                      with --stories-dir: leave the saved stories where they are
+  --export-name <pattern|default>  the file name of an export, without its extension, made
+                                 of {repo} {change} {title} {date}; for example
+                                 "{repo}-{title}" → shop-add-checkout-retries.html
+  --reset                        the models back to the defaults (Opus everywhere, Claude
+                                 Code's effort); folders and file names stay as they are
 `;
 
 type Flags = Partial<
@@ -32,10 +44,12 @@ type Flags = Partial<
     | "sorting-effort"
     | "questions-model"
     | "questions-effort"
-    | "explain-tests",
+    | "explain-tests"
+    | "stories-dir"
+    | "export-name",
     string
   >
-> & { reset?: boolean };
+> & { reset?: boolean; "no-move"?: boolean };
 
 /** A model flag: "same"/"default" clears it; anything else must be a model name. */
 function model(value: string, flag: string): string | null {
@@ -92,7 +106,7 @@ export function changedSettings(saved: ModelSettings, f: Flags): ModelSettings {
 }
 
 export function renderSettings(engine: Engine): string {
-  const { models, effective, explainTests } = engine.settings();
+  const { models, effective, explainTests, storiesFolder, exportName } = engine.settings();
   const line = (
     name: string,
     e: { label: string; effort?: string },
@@ -108,21 +122,54 @@ export function renderSettings(engine: Engine): string {
     "",
     `Explain the tests     ${explainTests ? "on" : "off (tests are set aside under Other changes)"}`,
     "",
+    `Stories folder        ${storiesFolder.path}${storiesFolder.chosen ? "" : "  (the default)"}`,
+    `                      ${count(storiesFolder.stories, "story", "stories")}${storiesFolder.usable ? "" : " — this folder is missing or can't be written to"}`,
+    `Export file names     ${exportName}${exportName === DEFAULT_EXPORT_NAME ? "  (the default)" : ""}`,
+    `                      for example ${exportFileName(EXPORT_NAME_SAMPLE, "html", exportName)}`,
+    "",
     "Change them with himyc settings --help, or on the Settings page of the reader.",
     "",
   ].join("\n");
 }
 
+const count = (n: number, one: string, many: string) =>
+  `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+
 export function settingsCommand(engine: Engine, f: Flags): number {
-  const { "explain-tests": tests, ...modelFlags } = f;
-  if (tests !== undefined) {
-    if (tests !== "on" && tests !== "off")
-      throw new EngineError("INPUT_INVALID", `--explain-tests is on or off, not ${tests}`);
-    engine.store.saveExplainTests(tests === "on");
+  const {
+    "explain-tests": tests,
+    "stories-dir": storiesDir,
+    "export-name": exportName,
+    "no-move": noMove,
+    ...modelFlags
+  } = f;
+  if (tests !== undefined && tests !== "on" && tests !== "off")
+    throw new EngineError("INPUT_INVALID", `--explain-tests is on or off, not ${tests}`);
+  if (noMove && storiesDir === undefined)
+    throw new EngineError("INPUT_INVALID", "--no-move goes with --stories-dir");
+  // what can be refused is checked before anything is saved
+  if (exportName !== undefined && exportName !== "default") {
+    const problem = checkExportName(exportName);
+    if (problem) throw new EngineError("INPUT_INVALID", `--export-name: ${problem}`);
   }
+  if (tests !== undefined) engine.store.saveExplainTests(tests === "on");
   if (f.reset) engine.store.saveExplainTests(false);
   const changing = f.reset || Object.values(modelFlags).some((v) => v !== undefined);
   if (changing) engine.saveModelSettings(changedSettings(engine.settings().models, modelFlags));
+  if (exportName !== undefined)
+    engine.store.saveExportName(exportName === "default" ? null : exportName);
+  if (storiesDir !== undefined) {
+    const { moved, left } = engine.store.useStoriesDir(
+      storiesDir === "default" ? null : storiesDir,
+      { move: !noMove },
+    );
+    const where = engine.store.storiesDir;
+    if (moved) process.stdout.write(`Moved ${count(moved, "story", "stories")} to ${where}\n`);
+    if (left)
+      process.stdout.write(
+        `${count(left, "story", "stories")} already in ${where} stayed in the old folder, so nothing was overwritten\n`,
+      );
+  }
   process.stdout.write(renderSettings(engine));
   return 0;
 }

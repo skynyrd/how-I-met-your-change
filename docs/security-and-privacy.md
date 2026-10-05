@@ -66,19 +66,31 @@ in the browser.
 
 ## What is stored
 
-In your data directory (private permissions):
+In your data directory (private permissions) and in your stories folder,
+which is `stories` inside the data directory unless you chose another in
+Settings:
 
 | Path | Contents |
 |---|---|
-| `stories/<id>/story.json`, `bundle.json` | the story and the diff it was made from |
-| `stories/<id>/questions.json` | your questions and Claude's answers |
+| `<stories folder>/<id>/story.json`, `bundle.json` | the story and the diff it was made from |
+| `<stories folder>/<id>/questions.json` | your questions and Claude's answers |
+| `<stories folder>/index.json` | one card per story, for the library |
 | `stages/` | cached stage results (they contain story text and IDs) |
 | `repos/` | blobless clones of GitHub repositories |
 | `logs/` | one diagnostics log per Claude Code call — timings, event types, stderr; no code, no answers |
-| `settings.json` | consent per repository, recently used repositories |
+| `settings.json` | consent per repository, recently used repositories, the models, where stories are saved, the export file names |
 
 Delete a story's folder (or the whole data directory) to remove it, or use
 **Delete** on its card in the library.
+
+**A stories folder you choose is yours to protect.** himyc makes the folder
+private (owner only) when it makes it, and leaves one that was already there as
+it is. The stories hold the changed code, so a folder that syncs to a cloud
+service sends that code there, and a folder inside a repository you commit from
+can end up in a commit. himyc writes only story folders and `index.json` into
+it, and deletes only a story's own folder (one that holds a `story.json`, named
+by the story's id). The folder is set through the same token-protected local API
+as every other setting.
 
 ## Exported files
 

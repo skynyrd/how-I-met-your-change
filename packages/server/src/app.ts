@@ -12,13 +12,15 @@ import {
   type Answer,
   type AnswerEvent,
   CreateStoryRequest,
+  checkExportName,
   type DirListing,
+  EngineError,
   exportFileName,
   isEngineError,
   type JobEvent,
   type LibraryItem,
-  ModelSettings,
   QuestionRequest,
+  SettingsChange,
   type SourceRef,
   type StoryPending,
 } from "@himyc/schema";
@@ -74,23 +76,40 @@ export function createApp(opts: AppOptions) {
 
   app.get("/api/models", async (c) => c.json(await engine.models()));
 
-  // the models for every story and question, set once
+  // the models, the stories folder and the export names: set once, for every story
   app.get("/api/settings", (c) => c.json(engine.settings()));
   app.put("/api/settings", async (c) => {
-    const body = z
-      .object({ models: ModelSettings.optional(), explainTests: z.boolean().optional() })
-      .safeParse(await c.req.json().catch(() => null));
+    const body = SettingsChange.safeParse(await c.req.json().catch(() => null));
     if (!body.success)
-      return c.json(error("INPUT_INVALID", "Expected {models?, explainTests?}"), 400);
+      return c.json(
+        error(
+          "INPUT_INVALID",
+          "Expected {models?, explainTests?, storiesDir?, moveStories?, exportName?}",
+        ),
+        400,
+      );
+    const change = body.data;
     try {
-      if (body.data.models) engine.saveModelSettings(body.data.models);
-      if (body.data.explainTests !== undefined)
-        engine.store.saveExplainTests(body.data.explainTests);
+      // what can be checked without touching anything comes first, so a bad
+      // name never follows a stories move
+      if (typeof change.exportName === "string") {
+        const problem = checkExportName(change.exportName);
+        if (problem) throw new EngineError("INPUT_INVALID", problem);
+      }
+      if (change.models) engine.saveModelSettings(change.models);
+      if (change.explainTests !== undefined) engine.store.saveExplainTests(change.explainTests);
+      if (change.exportName !== undefined) engine.store.saveExportName(change.exportName);
+      const moved =
+        change.storiesDir !== undefined
+          ? engine.store.useStoriesDir(change.storiesDir, {
+              ...(change.moveStories !== undefined ? { move: change.moveStories } : {}),
+            })
+          : undefined;
+      return c.json({ ...engine.settings(), ...(moved ? { moved } : {}) });
     } catch (e) {
       if (!isEngineError(e)) throw e;
       return c.json(toApiError(e), 400);
     }
-    return c.json(engine.settings());
   });
 
   // repository browser (read-only)
@@ -184,7 +203,7 @@ export function createApp(opts: AppOptions) {
         ? []
         : engine.store.answers<Answer>(id).filter((a) => a.status === "done");
     const headers = {
-      "content-disposition": `attachment; filename="${exportFileName(saved.story, format)}"`,
+      "content-disposition": `attachment; filename="${exportFileName(saved.story, format, engine.store.exportName())}"`,
       "cache-control": "no-store",
     };
     if (format === "md")

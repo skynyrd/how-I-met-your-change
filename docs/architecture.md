@@ -12,7 +12,7 @@ source and run through `tsx` and Vitest.
 | `packages/inventory` | Unified diff → inventory: files, hunks, lines, units, signals; packing units into prompts |
 | `packages/models` | The model runtime: runner interface, Claude Code runner, router (roles → models, effort, concurrency), schema validation + repair, MCP tool server |
 | `packages/pipeline` | Inventory → story: stages, prompts, checks, progress, questions, RepoTools |
-| `packages/store` | The data directory: stories, answers, stage cache, settings |
+| `packages/store` | The data directory: stories (in a folder Settings can move), answers, stage cache, settings |
 | `packages/qa` | Reserved for contextual question answering (Epic 12); empty today — questions are answered by `answerQuestion()` in `packages/pipeline` |
 | `packages/export` | Writing a story to a file: Markdown for a pull request description, the `{story, bundle}` JSON, the offline page (an envelope placed into the prebuilt offline reader, with the house fonts inlined) |
 | `packages/server` | The local engine: `Engine` (prepare → preview → generate), jobs, questions, HTTP API, security, repository browser, static reader, export route |
@@ -76,6 +76,7 @@ All routes are on 127.0.0.1 and need the launch token
 | `GET /api/health`, `GET /api/doctor`, `GET /api/providers`, `GET /api/models` | Status (no model calls) |
 | `GET /api/browse?path=`, `GET /api/repo?path=`, `GET /api/repo/rev?path=&rev=`, `GET /api/repo/log?path=&ref=` | Repository browser (read-only); `rev` resolves a revision or range as you type |
 | `POST /api/stories` | Start a story `{input, source?, models?, investigation?}` → `{jobId}`; a local input that names no folder, repository or commit is answered with 400 at once |
+| `GET /api/settings`, `PUT /api/settings` | Models, explain-tests, the stories folder and the export file name pattern. `PUT {models?, explainTests?, storiesDir?, moveStories?, exportName?}` changes only what is sent (`storiesDir: null`, `exportName: null`: the defaults); a bad folder or pattern is a 400 with the reason, and a change of folder answers with `moved: {moved, left}` |
 | `GET /api/stories`, `GET /api/stories/:id`, `DELETE /api/stories/:id` | Library (`LibraryItem[]`, runs included); a story (202 while it's being generated) |
 | `GET /api/stories/:id/export?format=md\|json\|html&qa=0` | The story as a file (Markdown, `{story, bundle}`, or an offline page) |
 | `GET /api/jobs`, `GET /api/jobs/:id`, `GET /api/jobs/:id/events` | Runs; a job and its server-sent events (replayed to late subscribers) |

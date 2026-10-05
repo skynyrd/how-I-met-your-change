@@ -170,13 +170,13 @@ POST   /api/stories/:id/rerun          {fromStage, profileId?} → re-run later 
 ```
 $XDG_DATA_HOME/how-i-met-your-change/  (macOS: ~/Library/Application Support/…, Windows: %APPDATA%)
 ├─ repos/<host>/<owner>/<repo>.git     # blobless partial clones (Epic 04)
-├─ stories/<storyId>/
+├─ stories/<storyId>/                  # the default stories folder; `settings.json` `storiesDir` chooses another
 │   ├─ source.json                     # resolved source descriptor + metadata
 │   ├─ inventory.json                  # deterministic (Epic 05)
 │   ├─ stages/<stage>.<hash>.json      # per-stage outputs, keyed by input+prompt+model hash
 │   ├─ story.json                      # assembled ChangeStory
 │   └─ qa/<threadId>.json
-├─ settings.json                       # non-secret settings
+├─ settings.json                       # non-secret settings (models, storiesDir, exportName, consents…)
 └─ logs/                               # off by default; redacted (Epic 13)
 Secrets → OS keychain (via @napi-rs/keyring) or env vars; never in settings.json.
 ```

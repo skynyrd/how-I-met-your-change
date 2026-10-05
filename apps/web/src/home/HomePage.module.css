@@ -161,3 +161,8 @@
     align-items: stretch;
   }
 }
+
+/* the stories folder has gone: said above the (empty) library */
+.notice {
+  margin-top: var(--s-5);
+}

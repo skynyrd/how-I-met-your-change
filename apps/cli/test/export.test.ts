@@ -105,6 +105,21 @@ describe("himyc export (Epic 16)", () => {
     expect(back.stderr).toContain("  Also        Author names");
   });
 
+  it("names the file as Settings say, unless -o says otherwise", () => {
+    expect(himyc("settings", "--export-name", "{date}_{repo}-{title}").status).toBe(0);
+    try {
+      const r = himyc("export", "story.json", "--format", "md");
+      expect(r.status).toBe(0);
+      const name = "2026-09-23_shop-make-payment-retries-idempotent.md";
+      expect(r.stderr).toContain(`  File        ${name} (`);
+      expect(readFileSync(join(dir, name), "utf8")).toMatch(/^# /);
+      const named = himyc("export", "story.json", "--format", "json", "-o", "mine.json");
+      expect(named.stderr).toContain("Wrote mine.json");
+    } finally {
+      himyc("settings", "--export-name", "default");
+    }
+  });
+
   it("warns when the file name says another format", () => {
     const r = himyc("export", "story.json", "--format", "md", "-o", "notes.txt");
     expect(r.status).toBe(0);

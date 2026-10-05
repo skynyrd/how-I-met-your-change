@@ -107,14 +107,87 @@ aside under *Other changes* — never sent to the model, never annotated — and
 their diff stays one click away in the Diff view. Turn it on to have tests
 explained like the rest of the change.
 
+#### Where stories are saved
+
+Every story is a folder (the story, the diff it was told from and your saved
+questions) in your **stories folder**: `stories` inside your data directory
+until you choose another. Type a full path (`~` is your home folder) or press
+**Browse…** to walk your folders, then **Save folder**. The folder is made when
+it isn't there yet; one you made yourself is left as it is.
+
+- **The stories saved so far move with it.** Untick *Move the N stories saved
+  now* to leave them where they are; they are then no longer in your library
+  until you point the setting at their folder again. A story the new folder
+  already has stays in the old one: nothing is overwritten.
+- **Use the default folder** goes back to `stories` in the data directory and
+  takes the stories along (`himyc settings --stories-dir default --no-move`
+  leaves them).
+- A folder on another disk works (each story is copied, then removed from the
+  old folder). Only stories move: the stage cache, the repository clones, the
+  logs and `settings.json` stay in the data directory.
+- Stories hold code from your changes. A folder that syncs to a cloud service
+  syncs that code too, and a folder inside a repository you commit from can
+  end up in a commit. [Security and privacy](security-and-privacy.md) says more.
+- If the folder goes away (an unplugged disk), the library says "Your stories
+  folder can't be used now" instead of looking empty, Settings says "This folder
+  can't be used now", `himyc doctor` fails its *Stories folder* check, and a
+  story you start stops before any model is called, so no plan usage is lost.
+
+#### Export file names
+
+An exported file is named after the repository and the change
+(`shop-pr482-story.html`) until you choose another name. Pick one of these, or
+write a pattern of your own; the Settings page shows the file each one makes
+for an example pull request. The extension (`.html`, `.md` or `.json`) is
+always added.
+
+| Name | A pull request | A commit of a local repository |
+|---|---|---|
+| Repository, change, “story” (default) | `shop-pr482-story.html` | `bovi-5975565-story.html` |
+| Repository, change | `shop-pr482.html` | `bovi-5975565.html` |
+| Repository, title | `shop-add-checkout-retries.html` | `bovi-fix-the-retry-loop.html` |
+| Repository, change, title | `shop-pr482-add-checkout-retries.html` | `bovi-5975565-fix-the-retry-loop.html` |
+| Title | `add-checkout-retries.html` | `fix-the-retry-loop.html` |
+| Date, repository, title | `2026-10-04-shop-add-checkout-retries.html` | `2026-10-03-bovi-fix-the-retry-loop.html` |
+
+A pattern of your own is made of these parts, written in curly braces, with
+letters, digits, spaces and `-` `_` `.` between them (for example
+`{date}_{repo}-{title}`):
+
+| Part | Is | Example |
+|---|---|---|
+| `{repo}` | the repository, or the folder of a local repository | `shop`, `bovi` |
+| `{change}` | `pr482` for a pull request; the short sha of a commit; both ends of a range | `pr482`, `5975565`, `main-feature` |
+| `{title}` | the title of the change (a pull request's title, a commit's first line) in lower case, words joined by `-`, cut at 60 characters | `add-checkout-retries` |
+| `{date}` | the day the change was made (merged, opened or committed) | `2026-10-04` |
+
+Parts are lower case with no accents or symbols, so the names are safe on every
+system. A part with nothing to say (a change with no date) leaves out its
+separator too, and a name that comes out empty falls back to the default. Names
+stay under 100 characters. Leave the extension out of the pattern. Two stories
+get the same name when the pattern doesn't tell them apart (`{repo}` alone): the
+browser then numbers the second download, and `himyc export` overwrites the
+file.
+
+The name applies everywhere a file is named for you: the Export dialog (which
+shows it before anything is written), the download the engine offers, and
+`himyc export` without `-o`.
+
 ```sh
 himyc settings                                   # show them
 himyc settings --model opus --effort xhigh       # analysis and writing
 himyc settings --sorting-model sonnet            # a cheaper model for sorting
 himyc settings --questions-model same            # back to "same as analysis"
 himyc settings --explain-tests on                # explain test files too
-himyc settings --reset                           # the defaults
+himyc settings --reset                           # the models back to the defaults
+himyc settings --stories-dir ~/Documents/change-stories   # save stories there; the saved ones move
+himyc settings --stories-dir default --no-move   # the default folder again, leaving the stories
+himyc settings --export-name "{repo}-{title}"    # shop-add-checkout-retries.html
+himyc settings --export-name default             # back to {repo}-{change}-story
 ```
+
+`--reset` is for the models: your stories folder and export file names stay as
+they are.
 
 ### Options
 
@@ -129,8 +202,8 @@ himyc settings --reset                           # the defaults
 | `--port <n>` | Serve the reader on this port |
 | `--json`, `--out <file>` | Print the story JSON / also write `{story, bundle}` to a file |
 
-Other commands: `himyc settings` shows or changes the models (see
-[Settings](#settings)), `himyc ls` lists your stories (id, date, repository, change,
+Other commands: `himyc settings` shows or changes the models, the stories
+folder and the export file names (see [Settings](#settings)), `himyc ls` lists your stories (id, date, repository, change,
 models, status, headline), `himyc open` opens the library, `himyc doctor`
 checks your setup and shows the most recent Claude Code calls, `himyc usage`
 shows the tokens each model call of a story used (the latest story, or give
@@ -365,9 +438,10 @@ a few seconds.
 | **Markdown** (`.md`) | The story as a pull request description: the headline, "In short" (the seven answers), the problem and the solution, each step with its code folded under "The code: N changes in M files" and its notes under the code they explain (fenced `diff` blocks), diagrams as Mermaid, other changes as a table, saved questions and the models that wrote it. The dialog measures it first ("58,416 characters · fits a pull request description"). To stay under GitHub's 65,536 characters a big change is told with less code, step by step: shorter snippets, then only the lines the notes point at, then the notes as `path:line — note` without code, then the first notes of each step ("…and 40 more notes"). Its last lines say whether it fits; when even that is too long they say how long it is. Needs the local engine (stories `himyc` told; the built-in examples can't). |
 | **Story data** (`.json`) | `{story, bundle}`, the same as `himyc <input> --out` — for tools, or to open again with himyc. Saved questions are not included; it does carry what the other formats leave out: the repository's path on this computer, the authors' emails and cost estimates. |
 
-Files are named after the repository and the commit, e.g.
-`bovi-5975565-story.html` — also when the story was told for `HEAD` or a
-branch.
+Files are named as you chose in [Settings](#export-file-names). Out of the box
+that is the repository and the commit, e.g. `bovi-5975565-story.html` — also
+when the story was told for `HEAD` or a branch. The dialog shows the name
+under **File** before anything is written.
 
 ### The offline page
 
@@ -393,7 +467,8 @@ himyc export 2faa -o story.md --yes               # don't ask before writing
 
 `himyc export` prints the same summary as the dialog (for Markdown with its
 length) and asks before writing when the terminal is interactive; `--yes`
-skips the question. It warns when the `-o` name ends in another format's
+skips the question. Without `-o` the file is named as Settings say (see
+[Export file names](#export-file-names)) and written in the current folder. It warns when the `-o` name ends in another format's
 extension. Its offline pages embed the fonts (Inter and JetBrains Mono) but show
 code without syntax highlighting and lay diagrams out more simply; the reader's
 Export menu includes both.
@@ -418,3 +493,7 @@ Your data directory (shown by `himyc doctor`):
 
 Set `HIMYC_DATA_DIR` to use another folder. See
 [security and privacy](security-and-privacy.md) for what's in it.
+
+The stories live in `stories` inside it, unless you chose another folder under
+[Where stories are saved](#where-stories-are-saved) (`himyc doctor` and
+`himyc settings` print the folder in use).

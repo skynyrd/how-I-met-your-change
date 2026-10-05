@@ -184,6 +184,14 @@ collaboration.
       font-face parsing with the reader through `@himyc/schema`)
 - [x] The engine's `GET /api/stories/:id/export?format=html` passes
       `houseFontCss(webRoot)` too
+- [x] File names are a setting (owner, 2026-10-05)
+      _`settings.json` `exportName`: a template of `{repo}` `{change}` `{title}` `{date}`; the default `{repo}-{change}-story` is the old name (`shop-pr482-story.html`); presets such as `{repo}-{title}` (`shop-add-checkout-retries.html`) or a pattern of the person's own, checked as typed on the Settings page and by `PUT /api/settings`; used by the Export dialog (which shows the name before anything is written), `GET /api/stories/:id/export`'s `Content-Disposition` and `himyc export` without `-o`; titles are lower-case ASCII cut at 60 characters, names at 100_
+- [ ] An exports folder (optional): save exported files in a chosen folder instead of the
+      browser's downloads. `himyc export` would use it as the default place (easy); the
+      browser would post the file it built to the engine, which names it itself with
+      `exportFileName` and writes it (the engine must never take a file name from the page)
+- [ ] `himyc export` asks before it overwrites a file of the same name (names that don't tell
+      stories apart, such as `{repo}`, now make that easier)
 - [ ] Markdown: link refs to GitHub blob lines for GitHub sources (optional)
 - [ ] Export options: leave out Other-Changes diffs above a size threshold;
       "include full files" (needs file contents in the bundle)

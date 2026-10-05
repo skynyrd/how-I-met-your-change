@@ -18,6 +18,7 @@ export type ErrorCode =
   | "PROVIDER_FAILED"
   | "MODEL_OUTPUT_INVALID"
   | "MODEL_CONTEXT_EXCEEDED"
+  | "STORE_UNAVAILABLE"
   | "CANCELLED";
 
 export class EngineError extends Error {

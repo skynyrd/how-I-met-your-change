@@ -128,6 +128,12 @@ Out of scope: the core features owned by Epics 04–12.
 - [ ] Privacy: consents list with revoke, debug-prompt logging toggle
       (with a warning), links to `docs/privacy.md`
 - [ ] Data: cache size, clear story/repo/all
+- [x] Data: where stories are saved
+      _2026-10-05 (owner): a Folder field with **Browse…** (the engine's folder listing in a Modal), "Move the N stories saved now", "Use the default folder"; `himyc settings --stories-dir <folder|default> [--no-move]`; `PUT /api/settings {storiesDir, moveStories}` → `{…, moved: {moved, left}}`; Doctor's "Stories folder" check and a notice on the library page ("Your stories folder can't be used now", so a missing disk never looks like an empty library); `Engine.generate` stops with `STORE_UNAVAILABLE` before any model call when the folder is gone. See `.plan/decisions.md`_
+- [ ] Stories folder: warn when the chosen folder is inside a git repository or a known sync
+      folder (the stories hold code); today the card and `docs/security-and-privacy.md` say it
+- [x] Export: file names (a pattern of `{repo}` `{change}` `{title}` `{date}`)
+      _2026-10-05 (owner): six presets and "your own pattern" with a live check and an example (`checkExportName`, `exportFileName` in `@himyc/schema`); applies to the Export dialog, the engine's download and `himyc export`; `himyc settings --export-name <pattern|default>`_
 - [ ] Appearance: theme (system/day/night), reduced-motion override, code
       font size
 

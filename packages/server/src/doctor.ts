@@ -43,6 +43,16 @@ export async function doctor(engine: Engine): Promise<DoctorReport> {
       ? `token from ${gh.source}`
       : "no token — public repositories only, with a low rate limit",
   });
+  // only a chosen folder can go wrong: the default one is made when it is needed
+  const folder = engine.store.storiesFolder();
+  if (!folder.usable)
+    checks.push({
+      id: "stories",
+      label: "Stories folder",
+      ok: false,
+      detail: `${folder.path} is missing or can't be written to`,
+      fix: "Connect its disk, or choose another folder in Settings.",
+    });
   return {
     checks,
     claude: {
@@ -52,6 +62,7 @@ export async function doctor(engine: Engine): Promise<DoctorReport> {
       ...(claude.billingNote ? { billingNote: claude.billingNote } : {}),
     },
     dataDir: engine.store.root,
+    storiesDir: folder.path,
     logDir: engine.logDir,
     recentCalls: recentCalls(engine.logDir),
   };

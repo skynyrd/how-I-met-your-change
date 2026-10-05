@@ -146,13 +146,29 @@ export function readExportData(
 
 // ── names and what's inside ─────────────────────────────────────────
 
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^[-.]+|[-.]+$/g, "")
-    .slice(0, 80);
+/**
+ * At most `max` characters, ending at a whole word: "add-checkout-retries",
+ * not "add-checkout-ret".
+ */
+function cut(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const head = s.slice(0, max);
+  const whole = s[max] === "-" ? head : head.replace(/-[^-]*$/, "");
+  return (whole || head).replace(/^[-.]+|[-.]+$/g, "");
+}
+
+/** Lower case, letters and digits, "-" between words: "Résumé: add (v2)" → "resume-add-v2". */
+const slug = (s: string, max = 80) =>
+  cut(
+    s
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, "-")
+      .replace(/-{2,}/g, "-")
+      .replace(/^[-.]+|[-.]+$/g, ""),
+    max,
+  );
 
 const SHA = /^[0-9a-f]{40}$/i;
 const shortRev = (rev: string) => (SHA.test(rev) ? rev.slice(0, 7) : rev);
@@ -189,24 +205,137 @@ export function changeRevs(
   }
 }
 
-/** "bovi-5975565", "shop-pr482": the repository and the change, for file names. */
-export function exportBaseName(
-  source: SourceRef,
-  meta?: { baseSha?: string; headSha?: string },
-): string {
-  const folder = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? "repo";
-  const repo = "repoPath" in source ? folder(source.repoPath) : source.repo;
-  if (source.kind === "github-pr") return slug(`${repo}-pr${source.number}`);
-  const { base, head } = changeRevs(source, meta);
-  return slug(base ? `${repo}-${base}-${head}` : `${repo}-${head}`);
+// ── file names ──────────────────────────────────────────────────────
+
+/** What a story needs to be named: its source and (when at hand) its change. */
+export interface ExportNamed {
+  source: SourceRef;
+  meta?: {
+    title?: string | undefined;
+    baseSha?: string | undefined;
+    headSha?: string | undefined;
+    createdAt?: string | undefined;
+    mergedAt?: string | undefined;
+    commits?: { date?: string | undefined }[] | undefined;
+  };
 }
 
-/** "bovi-5975565-story.html" */
+/** The parts of a file name template, written `{repo}`, `{title}`… */
+export const EXPORT_NAME_PARTS = ["repo", "change", "title", "date"] as const;
+export type ExportNamePart = (typeof EXPORT_NAME_PARTS)[number];
+
+/** What each part stands for, with its value for {@link EXPORT_NAME_SAMPLE}. */
+export const EXPORT_NAME_PART_INFO: Record<ExportNamePart, { detail: string; example: string }> = {
+  repo: { detail: "the repository, or the folder of a local one", example: "shop" },
+  change: { detail: "the pull request, or the commit or range", example: "pr482" },
+  title: { detail: "the title of the change", example: "add-checkout-retries" },
+  date: { detail: "the day the change was made", example: "2026-10-04" },
+};
+
+/** Today's names: "shop-pr482-story.html". */
+export const DEFAULT_EXPORT_NAME = "{repo}-{change}-story";
+
+/** The names the Settings page offers; any template is allowed ("Custom"). */
+export const EXPORT_NAME_PRESETS: readonly { template: string; label: string }[] = [
+  { template: DEFAULT_EXPORT_NAME, label: "Repository, change, “story”" },
+  { template: "{repo}-{change}", label: "Repository, change" },
+  { template: "{repo}-{title}", label: "Repository, title" },
+  { template: "{repo}-{change}-{title}", label: "Repository, change, title" },
+  { template: "{title}", label: "Title" },
+  { template: "{date}-{repo}-{title}", label: "Date, repository, title" },
+];
+
+/** A made-up pull request: it shows what a template makes (Settings). */
+export const EXPORT_NAME_SAMPLE: ExportNamed = {
+  source: { kind: "github-pr", host: "github.com", owner: "acme", repo: "shop", number: 482 },
+  meta: { title: "Add checkout retries", mergedAt: "2026-10-04T09:30:00Z" },
+};
+
+const NAME_PART = /\{([^{}]*)\}/g;
+/** Between the parts: letters, digits, spaces and - _ . only. */
+const NAME_LITERAL = /[^A-Za-z0-9._ -]/;
+const NAME_MAX = 100;
+const PART_LIST = EXPORT_NAME_PARTS.map((p) => `{${p}}`).join(", ");
+
+/**
+ * Why a file name template can't be used, in words for the person who wrote
+ * it; null when it is fine. The extension is never part of it.
+ */
+export function checkExportName(template: string): string | null {
+  const t = template.trim();
+  if (!t) return "Write a name, for example {repo}-{title}.";
+  if (t.length > NAME_MAX) return `That name is too long: ${NAME_MAX} characters at most.`;
+  const parts = [...t.matchAll(NAME_PART)].map((m) => m[1] ?? "");
+  const unknown = parts.find((p) => !(EXPORT_NAME_PARTS as readonly string[]).includes(p));
+  if (unknown !== undefined)
+    return `“{${unknown}}” is not a part of a name. The parts are ${PART_LIST}.`;
+  const odd = NAME_LITERAL.exec(t.replace(NAME_PART, ""));
+  if (odd)
+    return `Between the parts a name can hold letters, digits, spaces and - _ . but not “${odd[0]}”.`;
+  if (!parts.length)
+    return `Use at least one part (${PART_LIST}), or every story gets the same name.`;
+  if (/\.(html?|md|json)$/i.test(t))
+    return "Leave out the extension: himyc adds .html, .md or .json.";
+  return null;
+}
+
+const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? "repo";
+
+/** The day a change was made (merged, opened or committed), as 2026-10-04; "" when unknown. */
+function changeDay(meta: ExportNamed["meta"]): string {
+  const at = meta?.mergedAt ?? meta?.createdAt ?? meta?.commits?.at(-1)?.date;
+  return at && /^\d{4}-\d{2}-\d{2}/.test(at) ? at.slice(0, 10) : "";
+}
+
+/** What a template can use for one story. A part with nothing to say is "". */
+export function exportNameParts(story: ExportNamed): Record<ExportNamePart, string> {
+  const { source, meta } = story;
+  const repo = "repoPath" in source ? folderName(source.repoPath) : source.repo;
+  const { base, head } = changeRevs(source, meta);
+  return {
+    repo: slug(repo),
+    change: slug(
+      source.kind === "github-pr" ? `pr${source.number}` : base ? `${base}-${head}` : head,
+      50,
+    ),
+    title: slug(meta?.title ?? "", 60),
+    date: changeDay(meta),
+  };
+}
+
+/** Names Windows keeps for devices, with or without an extension. */
+const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
+function fillName(parts: Record<ExportNamePart, string>, template: string): string {
+  const text = template
+    .replace(NAME_PART, (_, part: string) => parts[part as ExportNamePart] ?? "")
+    // a part with nothing to say leaves its separators behind
+    .replace(/[^A-Za-z0-9._ -]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/ {2,}/g, " ")
+    .replace(/^[-._ ]+|[-._ ]+$/g, "");
+  const name = cut(text, NAME_MAX);
+  return DEVICE_NAME.test(name) ? `${name}-story` : name;
+}
+
+/**
+ * The file name of an export: the template (Settings) filled in for this
+ * story, then the extension. A template that can't be used (see
+ * {@link checkExportName}) names the file as {@link DEFAULT_EXPORT_NAME} does.
+ * "shop-pr482-story.html", "shop-add-checkout-retries.md".
+ */
 export function exportFileName(
-  story: { source: SourceRef; meta?: { baseSha?: string; headSha?: string } },
+  story: ExportNamed,
   ext: "html" | "md" | "json",
+  template: string = DEFAULT_EXPORT_NAME,
 ): string {
-  return `${exportBaseName(story.source, story.meta) || "change"}-story.${ext}`;
+  const parts = exportNameParts(story);
+  const wanted = template.trim();
+  const base =
+    (checkExportName(wanted) ? "" : fillName(parts, wanted)) ||
+    fillName(parts, DEFAULT_EXPORT_NAME) ||
+    "change";
+  return `${base}.${ext}`;
 }
 
 /**

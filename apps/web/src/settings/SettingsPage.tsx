@@ -7,7 +7,9 @@ import { ModelSettingsForm } from "../new/ModelPicker";
 import { TopBar } from "../shell/TopBar";
 import { usePageTitle } from "../ui/hooks";
 import { PageHeader } from "../ui/PageHeader";
+import { ExportNameCard } from "./ExportNameCard";
 import styles from "./SettingsPage.module.css";
+import { StoriesFolderCard } from "./StoriesFolderCard";
 
 const SAVED = "Saved. The next story uses these models.";
 
@@ -33,15 +35,22 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
     setStatus("Saving…");
     setError(null);
     try {
-      const saved = await api.saveSettings(next);
+      const saved = await api.saveSettings({ models: next });
       if (id !== saving.current) return;
-      setSettings(saved);
+      setSettings((cur) => (cur ? { ...cur, ...saved } : saved));
       setStatus(SAVED);
     } catch (e) {
       if (id !== saving.current) return;
       setStatus("");
       setError(errorText(e));
     }
+  };
+
+  /** A change the cards made: show it, and say so. */
+  const saved = ({ moved: _moved, ...next }: SettingsResponse, message: string) => {
+    setSettings((cur) => (cur ? { ...cur, ...next } : { ...next }));
+    setError(null);
+    setStatus(message);
   };
 
   return (
@@ -70,9 +79,9 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
                 <p
                   className={styles.status}
                   role="status"
-                  data-saved={status === SAVED || undefined}
+                  data-saved={status.startsWith("Saved") || undefined}
                 >
-                  {status === SAVED ? (
+                  {status.startsWith("Saved") ? (
                     <IconCircleCheck size={16} stroke={1.8} aria-hidden className={styles.ok} />
                   ) : null}
                   {status}
@@ -98,7 +107,8 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
                     setSettings({ ...settings, explainTests });
                     setError(null);
                     try {
-                      setSettings(await api.saveSettings({ explainTests }));
+                      const next = await api.saveSettings({ explainTests });
+                      setSettings((cur) => (cur ? { ...cur, ...next } : next));
                       setStatus("Saved. The next story uses this.");
                     } catch (err) {
                       setError(errorText(err));
@@ -106,6 +116,22 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
                   }}
                 />
               </Card>
+              {settings.storiesFolder ? (
+                <StoriesFolderCard
+                  api={api}
+                  folder={settings.storiesFolder}
+                  onSaved={saved}
+                  onError={setError}
+                />
+              ) : null}
+              {settings.exportName ? (
+                <ExportNameCard
+                  api={api}
+                  exportName={settings.exportName}
+                  onSaved={saved}
+                  onError={setError}
+                />
+              ) : null}
               <div className={styles.hint}>
                 <IconTerminal2 size={18} stroke={1.8} aria-hidden className={styles.hintIcon} />
                 <Text size="sm" c="dimmed">

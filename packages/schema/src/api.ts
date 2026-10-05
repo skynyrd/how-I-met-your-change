@@ -79,18 +79,54 @@ export const EffectiveModel = z.object({
 });
 export type EffectiveModel = z.infer<typeof EffectiveModel>;
 
+/** Where stories are saved: the folder in use, and whether it can be used now. */
+export const StoriesFolder = z.object({
+  /** The folder in use. */
+  path: z.string(),
+  /** The folder used when none is chosen. */
+  defaultPath: z.string(),
+  /** A folder was chosen (false: the default one). */
+  chosen: z.boolean(),
+  /** A chosen folder exists and can be written to (the default one is made when needed). */
+  usable: z.boolean(),
+  /** Stories in it. */
+  stories: z.number().int().nonnegative(),
+});
+export type StoriesFolder = z.infer<typeof StoriesFolder>;
+
 /** GET/PUT /api/settings: what is saved, and what that means for the next story. */
 export const SettingsResponse = z.object({
   models: ModelSettings,
   /** Explain test code in stories (default off: tests are set aside under Other changes). */
   explainTests: z.boolean(),
+  /** Where stories are saved (Settings, `himyc settings --stories-dir`). */
+  storiesFolder: StoriesFolder,
+  /** The template of an export's file name, e.g. "{repo}-{change}-story" (see `exportFileName`). */
+  exportName: z.string(),
   effective: z.object({
     main: EffectiveModel,
     light: EffectiveModel,
     questions: EffectiveModel,
   }),
+  /** Only in the answer to a change of folder: what became of the stories saved before. */
+  moved: z
+    .object({ moved: z.number().int().nonnegative(), left: z.number().int().nonnegative() })
+    .optional(),
 });
 export type SettingsResponse = z.infer<typeof SettingsResponse>;
+
+/** PUT /api/settings: any of these; what is left out stays as it is. */
+export const SettingsChange = z.object({
+  models: ModelSettings.optional(),
+  explainTests: z.boolean().optional(),
+  /** A folder for the stories (`~` is the home folder), or null for the default one. */
+  storiesDir: z.string().max(1024).nullable().optional(),
+  /** With `storiesDir`: take the stories saved so far along (default true). */
+  moveStories: z.boolean().optional(),
+  /** The template of an export's file name, or null for the default. */
+  exportName: z.string().max(200).nullable().optional(),
+});
+export type SettingsChange = z.infer<typeof SettingsChange>;
 
 /** Model families this product never uses (owner decision, 2026-10-05). */
 export const EXCLUDED_MODEL_FAMILIES = ["haiku"] as const;
@@ -488,6 +524,8 @@ export const DoctorReport = z.object({
     billingNote: z.string().optional(),
   }),
   dataDir: z.string(),
+  /** Where stories are saved (the data directory's own `stories` unless Settings choose one). */
+  storiesDir: z.string().optional(),
   logDir: z.string(),
   recentCalls: z.array(RecentCall),
 });

@@ -12,7 +12,7 @@ Everything runs on your machine. The only thing that talks to a model is
  │ 2. Inventory   parse the diff into files, hunks, lines and change units — IDs  │
  │ 3. Consent     show what would be sent; nothing leaves until you accept        │
  │ 4. Pipeline    a few Claude Code calls turn the inventory into a story          │
- │ 5. Store       story + diff bundle saved in your data directory                │
+ │ 5. Store       story + diff bundle saved in your stories folder                │
  └───────────────┬───────────────────────────────────────────────────────────────┘
                  │ HTTP + server-sent events (per-launch token)
                  ▼
