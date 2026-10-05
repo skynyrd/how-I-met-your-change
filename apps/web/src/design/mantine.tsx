@@ -2,6 +2,7 @@
 // whole app, light and dark following the theme choice (ui/hooks.ts useTheme).
 import {
   ActionIcon,
+  Anchor,
   Badge,
   Button,
   Card,
@@ -61,6 +62,8 @@ export const mantineTheme = createTheme({
     Card: Card.extend({ defaultProps: { withBorder: true, radius: "md", padding: "lg" } }),
     Paper: Paper.extend({ defaultProps: { radius: "md" } }),
     Badge: Badge.extend({ defaultProps: { variant: "light", radius: "sm", tt: "none" } }),
+    // links sit in sentences: underlined, not told apart by color alone (axe: link-in-text-block)
+    Anchor: Anchor.extend({ defaultProps: { underline: "always" } }),
     Button: Button.extend({ defaultProps: { radius: "md" } }),
     ActionIcon: ActionIcon.extend({ defaultProps: { variant: "subtle", color: "gray" } }),
     Tooltip: Tooltip.extend({ defaultProps: { withArrow: true, openDelay: 250 } }),
@@ -78,10 +81,13 @@ const luminance = (c: number[]) =>
     .reduce((sum, v, i) => sum + v * ([0.2126, 0.7152, 0.0722][i] ?? 0), 0);
 const toHex = (c: number[]) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 
-/** The shade 8 of a color, darkened until it reads at 4.6:1 on Mantine's light wash (10 % of shade 6 on white). */
+/**
+ * Text for Mantine's light variant in the light scheme: shade 9, darkened until
+ * it reads at 4.6:1 on the variant's background (shade 1, shade 2 on hover).
+ */
 export function readableOnWash(shades: readonly string[]): string {
-  const wash = rgb(shades[6] ?? "#000000").map((v) => Math.round(255 * 0.9 + v * 0.1));
-  const base = rgb(shades[8] ?? "#000000");
+  const wash = rgb(shades[2] ?? "#ffffff");
+  const base = rgb(shades[9] ?? "#000000");
   for (let k = 1; k > 0; k -= 0.05) {
     const text = base.map((v) => Math.round(v * k));
     if ((luminance(wash) + 0.05) / (luminance(text) + 0.05) >= 4.6) return toHex(text);
@@ -93,7 +99,7 @@ export function readableOnWash(shades: readonly string[]): string {
 const resolver: CSSVariablesResolver = (theme) => ({
   variables: {},
   light: {
-    // light badges, alerts and subtle buttons: text keeps 4.5:1 on its wash
+    // light badges and alerts: text keeps 4.5:1 on their tinted background
     ...Object.fromEntries(
       Object.entries(theme.colors)
         .filter(([c]) => c !== "dark")
