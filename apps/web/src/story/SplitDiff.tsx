@@ -1,3 +1,10 @@
+import { ActionIcon, Button, CloseButton, Tooltip } from "@mantine/core";
+import {
+  IconArrowUpRight,
+  IconChevronDown,
+  IconChevronUp,
+  IconMessageQuestion,
+} from "@tabler/icons-react";
 import {
   type CSSProperties,
   Fragment,
@@ -86,6 +93,7 @@ function Placeholder({ block, group, layout, estimate, observe }: SplitDiffProps
       data-block={block.key}
       data-context={block.context || undefined}
       data-cont={group.first ? undefined : ""}
+      data-more={group.more ? "" : undefined}
       data-placeholder=""
       data-view={layout.view}
       aria-label={`${block.path}${block.context ? " (unchanged)" : ""}`}
@@ -98,7 +106,10 @@ function Placeholder({ block, group, layout, estimate, observe }: SplitDiffProps
           </span>
         </figcaption>
       </div>
-      <div className={styles.placeholder} style={{ height: Math.max(0, estimate - HEAD_PX) }} />
+      <div
+        className={styles.placeholder}
+        style={{ height: Math.max(0, estimate - headPx(group.first, false)) }}
+      />
     </figure>
   );
 }
@@ -119,6 +130,7 @@ function Block(props: SplitDiffProps) {
       data-view={unified ? "unified" : "split"}
       data-one-side={layout.oneSide ?? undefined}
       data-cont={group.first ? undefined : ""}
+      data-more={group.more ? "" : undefined}
       data-force={force || undefined}
       aria-label={`${block.path}${block.context ? " (unchanged)" : ""}`}
       aria-describedby={summaryId}
@@ -163,8 +175,14 @@ function Block(props: SplitDiffProps) {
   );
 }
 
-/** About the height of a file header (px), for estimates. */
-export const HEAD_PX = 30;
+/** About the height of a file header (px), for estimates: a file's first hunk, a later one. */
+export const HEAD_PX = 35;
+const CONT_HEAD_PX = 29;
+/** The "Before | After" row under a split block's header. */
+const SIDES_PX = 23;
+/** A block's header with its column labels (px), for estimates. */
+export const headPx = (first: boolean, split: boolean) =>
+  (first ? HEAD_PX : CONT_HEAD_PX) + (split ? SIDES_PX : 0);
 
 /** The file header. Memoized: a new estimate of the block's size does not redraw it. */
 const Head = memo(function Head({
@@ -183,7 +201,14 @@ const Head = memo(function Head({
   unified: boolean;
 }) {
   const dir = block.path.includes("/") ? block.path.slice(0, block.path.lastIndexOf("/") + 1) : "";
-  const removed = useMemo(() => dedent(block.lines.map((l) => l.text)).removed, [block]);
+  const { removed, added, deleted } = useMemo(
+    () => ({
+      removed: dedent(block.lines.map((l) => l.text)).removed,
+      added: block.lines.filter((l) => l.kind === "add").length,
+      deleted: block.lines.filter((l) => l.kind === "del").length,
+    }),
+    [block],
+  );
   const reason =
     why === "long lines" ? "unified · long lines" : why === "narrow" ? "unified · narrow" : why;
   return (
@@ -191,7 +216,8 @@ const Head = memo(function Head({
       <figcaption className={styles.caption}>
         {first ? (
           <span className={styles.path} title={block.path}>
-            <span className={styles.dir}>{breakAfterSlashes(dir)}</span>
+            {/* the folders give way first, from the left: the file's name always shows */}
+            {dir ? <span className={styles.dir}>{`‎${dir}‎`}</span> : null}
             <span className={styles.name}>{block.path.slice(dir.length)}</span>
           </span>
         ) : (
@@ -202,51 +228,53 @@ const Head = memo(function Head({
             ⋯ {gap} unchanged line{gap === 1 ? "" : "s"}
           </span>
         ) : null}
-        <span className={styles.hunk}>{block.header}</span>
-        {removed > 0 ? (
-          <span
-            className={styles.dedent}
-            title={`The ${removed} columns of indentation every line here shares are hidden`}
-          >
-            <span aria-hidden>indent −{removed}</span>
-            <span className="visually-hidden">
-              {removed} columns of indentation every line shares are hidden
+        <span className={styles.hunk} title={block.header}>
+          {block.header}
+        </span>
+        <span className={styles.facts}>
+          {block.context ? (
+            <span className={styles.fact}>unchanged</span>
+          ) : (
+            <span className={styles.counts}>
+              <span className={styles.plus}>+{added}</span>
+              <span className={styles.minus}>−{deleted}</span>
             </span>
-          </span>
-        ) : null}
-        {reason ? <span className={styles.layoutNote}>{reason}</span> : null}
-        {unified ? null : (
-          <span className={styles.sides} aria-hidden>
-            <span>Before</span>
-            <span>After</span>
-          </span>
-        )}
+          )}
+          {first && removed > 0 ? (
+            <span
+              className={styles.fact}
+              title={`The ${removed} columns of indentation every line here shares are hidden`}
+            >
+              <span aria-hidden>indent −{removed}</span>
+              <span className="visually-hidden">
+                {removed} columns of indentation every line shares are hidden
+              </span>
+            </span>
+          ) : null}
+          {first && reason ? <span className={styles.fact}>{reason}</span> : null}
+        </span>
         {first && onOpenDiff && !block.context ? (
-          <button
-            type="button"
-            className={styles.diffLink}
-            onClick={() => onOpenDiff(block.fileId)}
-            aria-label={`Open ${block.path} in the Diff view`}
-          >
-            diff <span aria-hidden>↗</span>
-          </button>
+          <Tooltip label="Open in Diff" position="left">
+            <ActionIcon
+              size="sm"
+              className={styles.diffLink}
+              onClick={() => onOpenDiff(block.fileId)}
+              aria-label={`Open ${block.path} in the Diff view`}
+            >
+              <IconArrowUpRight size={15} stroke={1.8} />
+            </ActionIcon>
+          </Tooltip>
         ) : null}
       </figcaption>
+      {unified ? null : (
+        <div className={styles.sides} aria-hidden>
+          <span>Before</span>
+          <span>After</span>
+        </div>
+      )}
     </div>
   );
 });
-
-/** A folder path that may wrap after its slashes (on a phone), never inside a folder's name first. */
-function breakAfterSlashes(dir: string): ReactNode[] {
-  return dir
-    .split("/")
-    .filter(Boolean)
-    .map((part, i) => (
-      <Fragment key={i}>
-        {part}/<wbr />
-      </Fragment>
-    ));
-}
 
 /** The lines and the open note. Memoized: a new estimate of the block's size does not redraw it. */
 const Body = memo(function Body({
@@ -453,42 +481,56 @@ function Callout({
         >
           {note.n}
         </span>
-        <span className={styles.calloutCount}>of {total}</span>
+        <span className={styles.calloutCount}>
+          Note {note.n} of {total}
+        </span>
         {summary ? <span className={styles.calloutKind}>Summary of this change</span> : null}
         <span className={styles.calloutNav} ref={nav}>
-          <button
-            type="button"
+          <Button
+            variant="subtle"
+            color="gray"
+            size="compact-xs"
+            className={styles.calloutButton}
             data-nav="prev"
             onClick={() => walk("prev")}
             disabled={note.n <= 1}
             aria-label="Previous note"
+            leftSection={<IconChevronUp size={14} stroke={2} />}
           >
-            <span aria-hidden>↑</span> Previous
-          </button>
-          <button
-            type="button"
+            Previous
+          </Button>
+          <Button
+            variant="subtle"
+            color="gray"
+            size="compact-xs"
+            className={styles.calloutButton}
             data-nav="next"
             onClick={() => walk("next")}
             disabled={note.n >= total}
             aria-label="Next note"
+            rightSection={<IconChevronDown size={14} stroke={2} />}
           >
-            Next <span aria-hidden>↓</span>
-          </button>
-          <button
-            type="button"
+            Next
+          </Button>
+          <CloseButton
+            size="sm"
             className={styles.calloutClose}
             onClick={() => onClose(note.n)}
             aria-label="Close note"
-          >
-            <span aria-hidden>×</span>
-          </button>
+          />
         </span>
       </div>
       <RichText text={note.text} className={styles.calloutText} />
       {ask?.onAsk && !ask.open ? (
-        <button type="button" className={styles.calloutAsk} onClick={() => ask.onAsk?.(note)}>
+        <Button
+          variant="light"
+          size="compact-xs"
+          className={styles.calloutAsk}
+          leftSection={<IconMessageQuestion size={14} stroke={1.8} />}
+          onClick={() => ask.onAsk?.(note)}
+        >
           Ask about this note →
-        </button>
+        </Button>
       ) : null}
       {ask ? ask.render(note) : null}
     </div>

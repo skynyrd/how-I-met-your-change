@@ -1,4 +1,16 @@
 import { type ChangeStory, libraryRepo, richTextToPlain } from "@himyc/schema";
+import { Badge, Button, Kbd } from "@mantine/core";
+import {
+  IconAlertTriangle,
+  IconCalendar,
+  IconFiles,
+  IconFolder,
+  IconGitCommit,
+  IconGitCompare,
+  IconGitPullRequest,
+  IconStack2,
+  IconUser,
+} from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { StoryModel } from "../data/model";
@@ -8,24 +20,38 @@ import { useMedia } from "../ui/hooks";
 import { StoryContext } from "./context";
 import { fmtDate, Provenance } from "./parts";
 import { usePref } from "./prefs";
+import { OUTLINE, WIDE } from "./reader/media";
 import { parsePlace, storedPlace, storePlace, writePlace } from "./reader/place";
 import { StepBody } from "./reader/StepBody";
 import { motionAllowed, noteInView, scrolledAway, scrollerOf } from "./reader/scroll";
 import { plainSentence } from "./reader/text";
 import styles from "./StoryStepper.module.css";
-import { buildSteps } from "./walkthrough";
-
-/** Two panes that scroll on their own; below this the page is one column. */
-export const WIDE = "(min-width: 1100px) and (min-height: 560px)";
+import { buildSteps, type Step } from "./walkthrough";
 
 const parseSwitch = (raw: string) => (raw === "on" || raw === "off" ? raw : null);
 
 /**
- * The story as a horizontal stepper (owner's direction, 2026-10-04): one step
- * at a time. On wide screens a step fills the window as two panes that scroll
- * independently — the explanation and the code — with a divider between
- * them. Code steps show the change as git-diff blocks with a walkthrough of
- * numbered notes; next/previous walk the notes first, then the steps.
+ * The accent button in the app's contrast-checked accent (design/themes.ts):
+ * its label keeps 4.5:1 in both schemes.
+ */
+const ACCENT_BUTTON = () => ({
+  root: {
+    "--button-bg": "var(--mark-ui)",
+    "--button-hover": "color-mix(in srgb, var(--mark-ui) 86%, var(--ink))",
+    "--button-color": "var(--on-mark-ui)",
+    "--button-hover-color": "var(--on-mark-ui)",
+  },
+});
+
+/**
+ * The story reader (UI v2, DESIGN.md "Story reader"): a compact header, the
+ * outline of the story's steps, and one step at a time. On wide screens the
+ * outline is a sidebar and a step fills the rest of the window as two panes
+ * that scroll independently — the explanation (with the pager at its foot)
+ * and the code — with a divider between them. Narrower, the outline is a row
+ * of steps that scrolls sideways and the page is one column. Code steps show
+ * the change as diff blocks with a walkthrough of numbered notes;
+ * next/previous walk the notes first, then the steps.
  *
  * The reader's place (step and note) is kept in the address (`#c-C1/7`) and
  * in this tab's session, so a reload, the Diff page and Back return to it.
@@ -58,9 +84,11 @@ export function StoryStepper({
   const [keys, setKeys] = usePref("himyc-keys", parseSwitch);
   const keysOn = keys !== "off";
   const step = steps[index]!;
-  const stepperRef = useRef<HTMLOListElement>(null);
-  const focusTitle = useRef(false);
+  const stripRef = useRef<HTMLOListElement>(null);
+  /** Where the keyboard focus goes once a new step is drawn. */
+  const focusAfter = useRef<"title" | "prev" | "next" | null>(null);
   const wide = useMedia(WIDE);
+  const sidebar = useMedia(OUTLINE);
 
   /** Opens a note (and brings it into view), or closes the open one. */
   const setNote = useCallback((n: number | null) => {
@@ -96,10 +124,13 @@ export function StoryStepper({
               ? Math.min(Math.max(1, n), total)
               : null
         : null;
-      // the keyboard focus was in the step that goes away: it moves to the new title
+      // the keyboard focus was in the step that goes away: it moves to the new
+      // title, or stays on the pager's button when the pager walked
       const active = document.activeElement;
-      if (!active || active === document.body || active.closest("main[data-step]"))
-        focusTitle.current = true;
+      const pagerButton = active?.closest<HTMLElement>("#walkthrough [data-dir]");
+      if (pagerButton) focusAfter.current = pagerButton.dataset.dir === "prev" ? "prev" : "next";
+      else if (!active || active === document.body || active.closest("main[data-step]"))
+        focusAfter.current = "title";
       setIndex(next);
       setNoteState(open);
       setLast(open ?? 0);
@@ -211,26 +242,37 @@ export function StoryStepper({
     };
   }, [stepIds, steps, go, setNote]);
 
-  // a new step: the keyboard focus goes to its title when it was in the old one
+  // a new step: the keyboard focus goes to its title when it was in the old one,
+  // or back to the pager's button that moved it
   // biome-ignore lint/correctness/useExhaustiveDependencies: when the step changes
   useEffect(() => {
-    if (!focusTitle.current) return;
-    focusTitle.current = false;
-    document.querySelector<HTMLElement>("main[data-step] h2")?.focus({ preventScroll: true });
+    const to = focusAfter.current;
+    focusAfter.current = null;
+    if (!to) return;
+    if (to === "title") {
+      document.querySelector<HTMLElement>("main[data-step] h2")?.focus({ preventScroll: true });
+      return;
+    }
+    const buttons = [
+      ...document.querySelectorAll<HTMLButtonElement>("#walkthrough button[data-dir]"),
+    ];
+    const target =
+      buttons.find((b) => b.dataset.dir === to && !b.disabled) ?? buttons.find((b) => !b.disabled);
+    target?.focus({ preventScroll: true });
   }, [index]);
 
-  // keep the current step visible in the stepper, and fade the edges that hide steps
+  // the row of steps (narrow windows): keep the current one visible, and fade the edges that hide steps
   const [edges, setEdges] = useState({ left: false, right: false });
   const updateEdges = useCallback(() => {
-    const list = stepperRef.current;
-    if (!list) return;
+    const list = stripRef.current;
+    if (!list) return setEdges((e) => (e.left || e.right ? { left: false, right: false } : e));
     const left = list.scrollLeft > 2;
     const right = list.scrollLeft + list.clientWidth < list.scrollWidth - 2;
     setEdges((e) => (e.left === left && e.right === right ? e : { left, right }));
   }, []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step or the outline's form changes
   useEffect(() => {
-    const list = stepperRef.current;
+    const list = stripRef.current;
     const el = list?.querySelector('[aria-current="step"]')?.closest("li");
     if (el && list && list.scrollWidth > list.clientWidth) {
       const [r, lr] = [el.getBoundingClientRect(), list.getBoundingClientRect()];
@@ -240,14 +282,15 @@ export function StoryStepper({
       });
     }
     updateEdges();
-  }, [index]);
+  }, [index, sidebar]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the row of steps comes and goes with the sidebar
   useEffect(() => {
-    const list = stepperRef.current;
+    const list = stripRef.current;
     if (!list) return;
     const ro = new ResizeObserver(updateEdges);
     ro.observe(list);
     return () => ro.disconnect();
-  }, [updateEdges]);
+  }, [updateEdges, sidebar]);
 
   // references in the text: hovering marks their lines, clicking goes to them
   const [preview, setPreview] = useState<string | null>(null);
@@ -318,14 +361,24 @@ export function StoryStepper({
       <Provenance model={model} />
       <p className={styles.keys}>
         {keysOn ? (
-          <>
-            <kbd>←</kbd> <kbd>→</kbd> notes and steps · <kbd>[</kbd> <kbd>]</kbd> steps ·{" "}
-            <kbd>d</kbd> diff · <kbd>Esc</kbd> closes a note ·{" "}
-          </>
+          <span className={styles.keyList}>
+            <span>
+              <Kbd size="xs">←</Kbd> <Kbd size="xs">→</Kbd> notes and steps
+            </span>
+            <span>
+              <Kbd size="xs">[</Kbd> <Kbd size="xs">]</Kbd> steps
+            </span>
+            <span>
+              <Kbd size="xs">d</Kbd> diff
+            </span>
+            <span>
+              <Kbd size="xs">Esc</Kbd> closes a note
+            </span>
+          </span>
         ) : null}
         <button
           type="button"
-          className="control"
+          className={styles.keysToggle}
           aria-pressed={keysOn}
           onClick={() => setKeys(keysOn ? "off" : null)}
         >
@@ -346,83 +399,86 @@ export function StoryStepper({
         : index < steps.length - 1
           ? `Next: ${steps[index + 1]!.label} →`
           : "The end";
+  const pager = (
+    <nav
+      className={styles.pager}
+      aria-label="Walkthrough"
+      id="walkthrough"
+      data-stuck={wide ? undefined : "bottom"}
+    >
+      <Button
+        variant="default"
+        size="sm"
+        data-dir="prev"
+        className={styles.prev}
+        onClick={back}
+        disabled={index === 0 && (note ?? last) <= 1}
+      >
+        ← Previous
+      </Button>
+      <span className={styles.position}>
+        Step {index + 1} of {steps.length}
+        {total && (note ?? last) ? ` · note ${note ?? last} of ${total}` : ""}
+      </span>
+      <Button
+        size="sm"
+        vars={ACCENT_BUTTON}
+        data-dir="next"
+        className={styles.next}
+        classNames={{ inner: styles.nextInner, label: styles.nextLabel }}
+        onClick={forward}
+        disabled={index === steps.length - 1 && (note ?? last) >= total}
+      >
+        <span className={styles.nextText}>{nextLabel}</span>
+      </Button>
+    </nav>
+  );
 
   return (
     <StoryContext.Provider value={ctx}>
-      <div className={styles.reader}>
+      <div className={styles.reader} data-outline={sidebar ? "side" : "row"}>
         <button
           type="button"
           className={styles.skip}
           onClick={() => {
-            const pager = document.getElementById("walkthrough");
-            [...(pager?.querySelectorAll("button") ?? [])].find((b) => !b.disabled)?.focus();
+            const el = document.getElementById("walkthrough");
+            [...(el?.querySelectorAll("button") ?? [])].find((b) => !b.disabled)?.focus();
           }}
         >
           Skip to the walkthrough controls
         </button>
         <Header model={model} storyId={storyId} wide={wide} />
-        <nav
-          className={styles.stepperWrap}
-          aria-label="Steps"
-          data-stuck="top"
-          data-fade-left={edges.left || undefined}
-          data-fade-right={edges.right || undefined}
-        >
-          <ol className={styles.stepper} ref={stepperRef} onScroll={updateEdges}>
-            {steps.map((s, i) => (
-              <li
-                key={s.id}
-                data-state={i < index ? "done" : i === index ? "current" : "next"}
-                data-kind={s.kind}
-              >
-                <button
-                  type="button"
-                  onClick={() => go(i)}
-                  aria-current={i === index ? "step" : undefined}
-                  title={s.title}
-                >
-                  <span className={styles.stepNum}>{s.numeral || "—"}</span>
-                  <span className={styles.stepLabel}>{s.label}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-
-        <main className={styles.step} data-step={step.id} data-kind={step.kind} key={step.id}>
-          <StepBody
-            storyId={storyId}
-            step={step}
-            note={note}
-            last={last}
-            setNote={setNote}
-            closeNote={closeNote}
-            focusToken={focusToken}
-            model={model}
-            basePath={basePath}
-            wide={wide}
-            highlight={highlight}
-            colophon={wide ? colophon : null}
+        <div className={styles.workspace}>
+          <Outline
+            steps={steps}
+            index={index}
+            go={go}
+            sidebar={sidebar}
+            otherFiles={model.stats.otherFiles}
+            stripRef={stripRef}
+            onScroll={updateEdges}
+            edges={edges}
           />
-        </main>
-
-        <nav className={styles.pager} aria-label="Walkthrough" id="walkthrough" data-stuck="bottom">
-          <button type="button" onClick={back} disabled={index === 0 && (note ?? last) <= 1}>
-            ← Previous
-          </button>
-          <span className={styles.position}>
-            Step {index + 1} of {steps.length}
-            {total && (note ?? last) ? ` · note ${note ?? last} of ${total}` : ""}
-          </span>
-          <button
-            type="button"
-            onClick={forward}
-            disabled={index === steps.length - 1 && (note ?? last) >= total}
-            className={styles.next}
-          >
-            {nextLabel}
-          </button>
-        </nav>
+          <main className={styles.step} data-step={step.id} data-kind={step.kind} key={step.id}>
+            <StepBody
+              storyId={storyId}
+              step={step}
+              position={{ index, total: steps.length }}
+              note={note}
+              last={last}
+              setNote={setNote}
+              closeNote={closeNote}
+              focusToken={focusToken}
+              model={model}
+              basePath={basePath}
+              wide={wide}
+              highlight={highlight}
+              colophon={wide ? colophon : null}
+              pager={wide ? pager : null}
+            />
+          </main>
+        </div>
+        {wide ? null : pager}
         <p className="visually-hidden" role="status" aria-live="polite">
           {announcement}
         </p>
@@ -433,9 +489,109 @@ export function StoryStepper({
 }
 
 /**
- * The story's title block: dateline and Export on one row, the headline
- * under it (one line in the two-pane layout; it opens in full on click or
- * focus). Not a banner landmark: the top bar is the page's one banner.
+ * The story's steps. Wide: a sidebar listing every step with its number,
+ * its whole title and its notes, the current one highlighted. Narrower: a
+ * row of compact steps that scrolls sideways (its hidden ends fade).
+ */
+function Outline({
+  steps,
+  index,
+  go,
+  sidebar,
+  otherFiles,
+  stripRef,
+  onScroll,
+  edges,
+}: {
+  steps: Step[];
+  index: number;
+  go: (i: number) => void;
+  sidebar: boolean;
+  otherFiles: number;
+  stripRef: React.RefObject<HTMLOListElement | null>;
+  onScroll: () => void;
+  edges: { left: boolean; right: boolean };
+}) {
+  const state = (i: number) => (i < index ? "done" : i === index ? "current" : "next");
+  if (sidebar)
+    return (
+      <nav className={styles.outline} aria-label="Steps">
+        <p className={styles.outlineTitle} aria-hidden>
+          Outline
+        </p>
+        <ol className={styles.outlineList}>
+          {steps.map((s, i) => {
+            const meta =
+              s.kind === "other"
+                ? otherFiles
+                  ? `${otherFiles} file${otherFiles === 1 ? "" : "s"}`
+                  : ""
+                : s.notes.length
+                  ? `${s.notes.length} note${s.notes.length === 1 ? "" : "s"}`
+                  : "";
+            return (
+              <li key={s.id} data-state={state(i)} data-kind={s.kind}>
+                <button
+                  type="button"
+                  onClick={() => go(i)}
+                  aria-current={i === index ? "step" : undefined}
+                >
+                  <StepMark step={s} />
+                  <span className={styles.outlineText}>
+                    <span className={styles.outlineLabel}>{outlineTitle(s)}</span>
+                    {meta ? <span className={styles.outlineMeta}>{meta}</span> : null}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+    );
+  return (
+    <nav
+      className={styles.strip}
+      aria-label="Steps"
+      data-stuck="top"
+      data-fade-left={edges.left || undefined}
+      data-fade-right={edges.right || undefined}
+    >
+      <ol className={styles.stripList} ref={stripRef} onScroll={onScroll}>
+        {steps.map((s, i) => (
+          <li key={s.id} data-state={state(i)} data-kind={s.kind}>
+            <button
+              type="button"
+              onClick={() => go(i)}
+              aria-current={i === index ? "step" : undefined}
+              title={s.title}
+            >
+              <StepMark step={s} />
+              <span className={styles.stripLabel}>{s.label}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/** A step's number in the outline ("Other changes", the appendix, has an icon). */
+function StepMark({ step }: { step: Step }) {
+  return (
+    <span className={styles.stepNum} aria-hidden={step.numeral ? undefined : true}>
+      {step.numeral ? Number(step.numeral) : <IconStack2 size={13} stroke={2} />}
+    </span>
+  );
+}
+
+/** The outline names concept steps by their whole title, the others by their role. */
+const outlineTitle = (s: Step) => (s.kind === "concept" ? s.title : s.label);
+
+/**
+ * The story's title block: the change's facts as badges and meta text, and
+ * Export, on one row; the headline under it (one line in the two-pane
+ * layout; it opens in full on click or focus). Not a banner landmark: the top
+ * bar is the page's one banner.
  */
 function Header({
   model,
@@ -451,26 +607,49 @@ function Header({
   const repo = libraryRepo(s.source);
   const [full, setFull] = useState(false);
   const date = s.meta.mergedAt ?? s.meta.createdAt;
+  const src = s.source;
+  const pr = src.kind === "github-pr";
+  const commit = !pr && src.kind.includes("commit");
   const kind =
-    s.source.kind === "github-pr"
-      ? `pull request #${s.source.number}`
-      : s.source.kind.includes("commit")
-        ? "commit"
-        : "range";
+    src.kind === "github-pr" ? `Pull request #${src.number}` : commit ? "Commit" : "Range";
+  const KindIcon = pr ? IconGitPullRequest : commit ? IconGitCommit : IconGitCompare;
   return (
     <section className={styles.header} id="start" aria-label="About this change">
       <div className={styles.headTop}>
-        <p className={styles.dateline}>
-          <span className={styles.repo} title={repo.full}>
+        <p className={styles.meta}>
+          <Badge
+            component="span"
+            variant="default"
+            className={styles.repo}
+            classNames={{ label: styles.badgeLabel }}
+            title={repo.full}
+            leftSection={<IconFolder size={12} stroke={2} />}
+          >
             {repo.name}
-          </span>
-          <span>{kind}</span>
-          {date ? <span>{fmtDate(date)}</span> : null}
-          {s.meta.authors.length ? (
-            <span>{s.meta.authors.map((a) => a.name).join(", ")}</span>
+          </Badge>
+          <Badge
+            component="span"
+            variant="default"
+            className={styles.kind}
+            leftSection={<KindIcon size={12} stroke={2} />}
+          >
+            {kind}
+          </Badge>
+          {date ? (
+            <span className={styles.metaText}>
+              <IconCalendar size={14} stroke={1.8} aria-hidden />
+              {fmtDate(date)}
+            </span>
           ) : null}
-          <span>
-            {st.files} file{st.files === 1 ? "" : "s"} · {st.storyFiles} in the story
+          {s.meta.authors.length ? (
+            <span className={styles.metaText}>
+              <IconUser size={14} stroke={1.8} aria-hidden />
+              {s.meta.authors.map((a) => a.name).join(", ")}
+            </span>
+          ) : null}
+          <span className={styles.metaText}>
+            <IconFiles size={14} stroke={1.8} aria-hidden />
+            {st.files} file{st.files === 1 ? "" : "s"}, {st.storyFiles} in the story
           </span>
         </p>
         <div className={styles.headActions} data-head-actions>
@@ -498,24 +677,32 @@ function StoryNotice({ story: s }: { story: ChangeStory }) {
   if (!partial && s.warnings.length === 0) return null;
   const brief = s.warnings.length <= 1 && (s.warnings[0]?.message.length ?? 0) <= 140;
   return (
-    <div className={styles.notice} role="note" aria-label="About this story">
-      {partial ? (
-        <strong className={styles.noticeLead}>Parts of this story could not be written.</strong>
-      ) : null}
-      {brief ? (
-        s.warnings.map((w) => <span key={w.code + w.message}> {w.message}</span>)
-      ) : (
-        <details className={styles.noticeMore}>
-          <summary>
-            {s.warnings.length} note{s.warnings.length === 1 ? "" : "s"} about this story
-          </summary>
-          <ul>
-            {s.warnings.map((w, i) => (
-              <li key={i}>{w.message}</li>
-            ))}
-          </ul>
-        </details>
-      )}
+    <div
+      className={styles.notice}
+      data-partial={partial || undefined}
+      role="note"
+      aria-label="About this story"
+    >
+      <IconAlertTriangle size={16} stroke={1.8} className={styles.noticeIcon} aria-hidden />
+      <div className={styles.noticeBody}>
+        {partial ? (
+          <strong className={styles.noticeLead}>Parts of this story could not be written.</strong>
+        ) : null}
+        {brief ? (
+          s.warnings.map((w) => <span key={w.code + w.message}> {w.message}</span>)
+        ) : (
+          <details className={styles.noticeMore}>
+            <summary>
+              {s.warnings.length} note{s.warnings.length === 1 ? "" : "s"} about this story
+            </summary>
+            <ul>
+              {s.warnings.map((w, i) => (
+                <li key={i}>{w.message}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
     </div>
   );
 }

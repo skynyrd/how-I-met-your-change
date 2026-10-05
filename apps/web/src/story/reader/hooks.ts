@@ -14,6 +14,8 @@ import { type Columns, columnsFor, NARROW_QUERY } from "./layout";
 /** The code font's advance before it is measured (most monospace faces: 0.6em). */
 const CH_GUESS = 0.6;
 const CODE_PX = 13 * 0.94;
+/** A diff card's left and right border (px). */
+const CARD_BORDER_PX = 2;
 
 /** A phone-sized window: diff blocks draw indentation at half width and slimmer line numbers. */
 const isNarrow = () => typeof matchMedia === "function" && matchMedia(NARROW_QUERY).matches;
@@ -42,7 +44,14 @@ export function useColumns(
     const box = p.getBoundingClientRect();
     if (!box.width || !a.clientWidth) return;
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const cols = columnsFor(a.clientWidth, box.width / 10, rem, markRem, isNarrow());
+    // a diff card is the area less its border (SplitDiff.module.css)
+    const cols = columnsFor(
+      a.clientWidth - CARD_BORDER_PX,
+      box.width / 10,
+      rem,
+      markRem,
+      isNarrow(),
+    );
     const lineH = Math.round(box.height * 100) / 100;
     setState((s) =>
       s.cols.split === cols.split &&

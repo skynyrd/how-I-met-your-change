@@ -1,23 +1,32 @@
 /*
- * The story page uses the whole window. From 1100 px wide (and tall enough)
- * it is an application-like layout: header, stepper, the step as two panes
- * that scroll on their own, and the pager — no page scroll. Narrower, it is
- * one scrolling column with the stepper and pager sticky.
- * Keep the media query in sync with WIDE in StoryStepper.tsx.
+ * The story reader (DESIGN.md "Story reader"). From 1100 px wide (and tall
+ * enough) it is an application layout without page scroll: the header, then
+ * the outline beside the step, the step as two panes that scroll on their
+ * own (the explanation with the pager at its foot, and the code). From
+ * 1400 px the outline is a sidebar; narrower it is a row of steps (below
+ * that a sidebar would leave a split diff too few columns). Below 1100 px
+ * the page is one column with the row of steps and the pager stuck.
+ * Keep the media queries in sync with reader/media.ts.
  */
 .reader {
-  --gutter: var(--s-6);
+  --gutter: var(--s-5);
+  --outline-w: 15rem;
+  --code-bg: var(--paper-2);
   /* a step slides in from the side: it never widens the page meanwhile */
   overflow-x: clip;
 }
 
+:global([data-mantine-color-scheme="dark"]) .reader {
+  --code-bg: color-mix(in srgb, var(--paper) 72%, #000);
+}
+
 /*
  * One column: what a focused element scrolls to stays clear of the bars
- * stuck over the page (the top bar and the stepper above, the pager below).
+ * stuck over the page (the top bar and the steps above, the pager below).
  */
 :root:has(.reader) {
-  scroll-padding-top: calc(var(--topbar-h) + 2.6rem + var(--s-3));
-  scroll-padding-bottom: calc(2.4rem + var(--s-3));
+  scroll-padding-top: calc(var(--topbar-h) + 3rem + var(--s-3));
+  scroll-padding-bottom: calc(3.25rem + var(--s-3));
 }
 
 @media (max-height: 500px) {
@@ -34,21 +43,16 @@
   }
 }
 
-@media (min-width: 1800px) {
-  .reader {
-    --gutter: var(--s-7);
-  }
-}
-
 /* "Skip to the walkthrough controls": out of sight until focused */
 .skip {
   position: absolute;
   left: var(--gutter);
   top: calc(var(--topbar-h) + var(--s-1));
   z-index: 20;
-  padding: var(--s-1) var(--s-2);
+  padding: var(--s-1) var(--s-3);
+  border-radius: var(--mantine-radius-md);
   background: var(--paper);
-  font-family: var(--font-sans);
+  box-shadow: var(--mantine-shadow-md);
   font-size: var(--text-sm);
   color: var(--ink);
   transform: translateY(-200%);
@@ -62,64 +66,76 @@
 
 /* ── header ─────────────────────────────────────────────── */
 .header {
-  padding: var(--s-3) var(--gutter) var(--s-3);
+  flex: none;
+  padding: 0.625rem var(--gutter);
+  border-bottom: var(--rule-w) solid var(--rule);
+  background: var(--paper);
 }
 
-/* the dateline and Export share a row; Export wraps under it rather than crush it */
+/* the facts and Export share a row; Export wraps under them rather than crush them */
 .head-top {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--s-1) var(--s-5);
+  gap: var(--s-2) var(--s-4);
 }
 
-.dateline {
-  --sep: var(--s-3);
+.meta {
   display: flex;
   flex: 1 1 18rem;
   flex-wrap: wrap;
-  gap: 0 var(--sep);
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
   min-width: 0;
-  /* clips the separator of a part that starts a row (see below) */
-  overflow: hidden;
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
+  font-size: var(--text-sm);
+  line-height: 1.375rem;
   color: var(--ink-2);
 }
 
-/*
- * The dot between two parts sits in the gap before a part; a part that
- * starts a row has its dot outside the dateline, clipped. So a wrapped
- * dateline neither ends nor starts a row with a dot.
- */
-.dateline span + span::before {
-  content: "·";
-  display: inline-block;
-  width: var(--sep);
-  margin-left: calc(-1 * var(--sep));
-  letter-spacing: 0;
-  text-align: center;
-  color: var(--ink-3);
-}
-
-.dateline span {
+.meta > span {
   white-space: nowrap;
 }
 
-/* a long repository name ends in "…"; its full name or path is its title */
-.repo {
-  min-width: 0;
+/* the plain facts after the badges, with a dot between them */
+/* a fact after the badges: its icon says what it is (no separators to strand on a wrapped row) */
+.meta-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: var(--s-1);
+}
+
+.meta-text svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.repo,
+.kind {
+  flex: none;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  height: 1.375rem;
+  padding-inline: 0.45rem 0.55rem;
+  border-color: var(--rule);
+  background: var(--paper-2);
   color: var(--ink);
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
-/* Export keeps to the right, also when it wraps under the dateline (its menu opens leftwards) */
+.kind {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+/* a long repository name ends in "…"; its full name or path is its title */
+.badge-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Export keeps to the right, also when it wraps under the facts (its menu opens leftwards) */
 .head-actions {
   display: flex;
   flex: 0 1 auto;
@@ -131,22 +147,19 @@
 
 .headline {
   margin-top: var(--s-1);
-  max-width: 72ch;
-  font-size: clamp(1.3rem, 1.05rem + 0.85vw, 1.95rem);
-  font-weight: 500;
-  line-height: 1.18;
-  letter-spacing: -0.01em;
+  max-width: 72rem;
+  font-size: clamp(1.125rem, 1rem + 0.45vw, 1.375rem);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
   text-wrap: balance;
+  color: var(--ink);
 }
 
 /* in the two-pane layout the panes get the height: one line, opened in full on click or focus */
 @media (min-width: 1100px) and (min-height: 560px) {
-  .header {
-    padding: 0.4rem var(--gutter);
-  }
   .headline {
     max-width: none;
-    font-size: clamp(1.2rem, 0.8rem + 0.7vw, 1.6rem);
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 1;
@@ -163,37 +176,51 @@
   }
 }
 
+/* a partial story, or the warnings about it: an attention panel */
 .notice {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--s-2);
+  gap: var(--s-2);
+  align-items: flex-start;
   margin-top: var(--s-2);
-  padding-left: var(--s-3);
-  border-left: 2px solid var(--mark);
-  font-family: var(--font-sans);
+  max-width: 64rem;
+  padding: var(--s-2) var(--s-3);
+  border: var(--rule-w) solid color-mix(in srgb, var(--mantine-color-yellow-6) 45%, var(--rule));
+  border-radius: var(--mantine-radius-md);
+  background: color-mix(in srgb, var(--mantine-color-yellow-5) 12%, var(--paper));
   font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.notice-icon {
+  flex: none;
+  margin-top: 1px;
   color: var(--ink-2);
+}
+
+.notice-body {
+  min-width: 0;
 }
 
 .notice-lead {
   font-weight: 600;
-  color: var(--ink);
+}
+
+.notice-more {
+  display: inline;
 }
 
 .notice-more summary {
+  display: inline;
   cursor: pointer;
-  color: var(--ink-2);
-  text-decoration: underline dotted;
-  text-underline-offset: 0.25em;
-}
-
-.notice-more summary:hover {
   color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 0.2em;
 }
 
 .notice-more[open] {
-  flex-basis: 100%;
+  display: block;
 }
 
 .notice-more ul {
@@ -203,45 +230,183 @@
   padding: 0 0 0 var(--s-4);
   font-size: var(--text-xs);
   line-height: 1.6;
+  color: var(--ink-2);
 }
 
-/* ── the stepper ────────────────────────────────────────── */
-.stepper-wrap {
-  position: sticky;
-  top: var(--topbar-h);
+/* ── workspace: the outline beside the step ─────────────── */
+@media (min-width: 1100px) and (min-height: 560px) {
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 1400px) and (min-height: 560px) {
+  .workspace {
+    display: grid;
+    grid-template-columns: var(--outline-w) minmax(0, 1fr);
+  }
+}
+
+/* the outline as a sidebar: every step, its whole title, its notes */
+.outline {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s-4) var(--s-3) var(--s-6);
+  border-right: var(--rule-w) solid var(--rule);
+  background: var(--paper-2);
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+
+.outline-title {
+  margin: 0 var(--s-2) var(--s-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-kicker);
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.outline-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* the appendix stands a little apart */
+.outline-list li[data-kind="other"] {
+  margin-top: var(--s-3);
+}
+
+.outline-list button {
+  display: grid;
+  grid-template-columns: 1.375rem minmax(0, 1fr);
+  gap: var(--s-2);
+  align-items: start;
+  width: 100%;
+  padding: 0.45rem var(--s-2);
+  border-radius: var(--mantine-radius-md);
+  text-align: left;
+  font-size: 0.84375rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+
+.outline-list button:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+
+.outline-list button:focus-visible {
+  outline-offset: -2px;
+}
+
+.outline-list button[aria-current="step"] {
+  background: var(--mark-wash);
+  color: var(--ink);
+}
+
+.outline-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.outline-label {
+  overflow-wrap: anywhere;
+}
+
+.outline-list button[aria-current="step"] .outline-label {
+  font-weight: 600;
+}
+
+.outline-meta {
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* a step's number: hollow, filled in the accent for the current step */
+.step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: var(--rule-w) solid var(--rule);
+  border-radius: 50%;
+  background: var(--paper);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+li[data-state="done"] .step-num {
+  border-color: color-mix(in srgb, var(--ink-3) 55%, var(--rule));
+  color: var(--ink);
+}
+
+.outline-list [aria-current="step"] .step-num,
+.strip-list [aria-current="step"] .step-num {
+  border-color: var(--mark-ui);
+  background: var(--mark-ui);
+  color: var(--on-mark-ui);
+}
+
+/* the outline as a row of steps (narrower windows): it scrolls sideways */
+.strip {
+  position: relative;
+  flex: none;
   z-index: 5;
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
-  backdrop-filter: blur(6px);
-  border-top: var(--rule-w) solid var(--rule);
   border-bottom: var(--rule-w) solid var(--rule);
+  background: var(--paper-2);
 }
 
-/* a short window (a phone on its side, 200% zoom): the stepper scrolls away */
+/* one column: the row stays under the top bar */
+@media not all and (min-width: 1100px) and (min-height: 560px) {
+  .strip {
+    position: sticky;
+    top: var(--topbar-h);
+  }
+}
+
+/* a short window (a phone on its side, 200% zoom): the row scrolls away */
 @media (max-height: 500px) {
-  .stepper-wrap {
+  .strip {
     position: static;
   }
 }
 
-.stepper {
+.strip-list {
   display: flex;
+  gap: var(--s-1);
   margin: 0;
-  padding: 0 var(--gutter);
+  padding: 0.375rem var(--gutter);
   list-style: none;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 /* steps hidden past an edge: the edge fades */
-.stepper-wrap[data-fade-left] .stepper {
+.strip[data-fade-left] .strip-list {
   mask-image: linear-gradient(to right, transparent, #000 2.5rem);
 }
 
-.stepper-wrap[data-fade-right] .stepper {
+.strip[data-fade-right] .strip-list {
   mask-image: linear-gradient(to left, transparent, #000 2.5rem);
 }
 
-.stepper-wrap[data-fade-left][data-fade-right] .stepper {
+.strip[data-fade-left][data-fade-right] .strip-list {
   mask-image: linear-gradient(
     to right,
     transparent,
@@ -251,109 +416,53 @@
   );
 }
 
-.stepper li {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 8.5rem;
+.strip-list li {
+  flex: none;
 }
 
-/* the current step gets the room to say its whole name */
-.stepper li[data-state="current"] {
-  flex-grow: 2;
-  min-width: min(16rem, 70vw);
-}
-
-/* the line that connects the steps */
-.stepper li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 3px;
-  background: var(--rule);
-  transition: background-color var(--dur-2) var(--ease-out);
-}
-
-.stepper li[data-state="done"]::before {
-  background: var(--ink-3);
-}
-
-.stepper li[data-state="current"]::before {
-  background: var(--mark);
-}
-
-.stepper li[data-state="next"]:hover::before {
-  background: color-mix(in srgb, var(--ink-3) 60%, var(--rule));
-}
-
-/* the button reaches a little left of its step, so a focus ring clears the number */
-.stepper button {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+.strip-list button {
+  display: inline-flex;
+  align-items: center;
   gap: var(--s-2);
-  align-items: baseline;
-  width: calc(100% + var(--s-2));
-  margin-left: calc(-1 * var(--s-2));
-  padding: 0.45rem var(--s-4) 0.35rem var(--s-2);
-  text-align: left;
-  font-family: var(--font-sans);
+  max-width: 14rem;
+  height: 1.75rem;
+  padding: 0 var(--s-3) 0 0.3rem;
+  border: var(--rule-w) solid transparent;
+  border-radius: var(--mantine-radius-md);
   font-size: var(--text-sm);
-  line-height: 1.25;
+  white-space: nowrap;
   color: var(--ink-2);
 }
 
-.stepper button:focus-visible {
+.strip-list button:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+
+.strip-list button:focus-visible {
   outline-offset: -2px;
 }
 
-.stepper :where(li[data-state="current"]) button {
+.strip-list button[aria-current="step"] {
+  max-width: min(24rem, 80vw);
+  border-color: color-mix(in srgb, var(--mark) 35%, var(--rule));
+  background: var(--paper);
   color: var(--ink);
-  font-weight: 500;
-}
-
-.stepper button:hover {
-  color: var(--ink);
-}
-
-.step-num {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-xs);
-  color: var(--ink-3);
-}
-
-.stepper li[data-state="current"] .step-num {
-  color: var(--mark-ink);
   font-weight: 600;
 }
 
-.step-label {
+.strip-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stepper li[data-state="current"] .step-label {
-  overflow: visible;
-  text-overflow: clip;
-}
-
-/* wide: labels may take two lines (the current one says it all) */
-@media (min-width: 1100px) {
-  .step-label {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
-  }
-  .stepper li[data-state="current"] .step-label {
-    -webkit-line-clamp: unset;
-  }
 }
 
 /* ── one step ───────────────────────────────────────────── */
+/* positioned: its panes measure from it, during its sliding entrance too */
 .step {
+  position: relative;
   min-height: 60vh;
+  min-width: 0;
   animation: step-in var(--dur-3) var(--ease-out);
 }
 
@@ -373,7 +482,7 @@
 .panes {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-6);
+  gap: var(--s-5);
   padding: var(--s-5) var(--gutter) var(--s-6);
 }
 
@@ -386,6 +495,11 @@
 .code-pane,
 .single {
   position: relative;
+  min-width: 0;
+}
+
+.text-col,
+.single-col {
   min-width: 0;
 }
 
@@ -403,6 +517,11 @@
   margin-inline: auto;
 }
 
+.measure-wide {
+  max-width: 64rem;
+  margin-inline: auto;
+}
+
 /* the wide layout: two panes, each its own scroller */
 @media (min-width: 1100px) and (min-height: 560px) {
   .step {
@@ -416,8 +535,20 @@
     padding: 0;
     gap: 0;
     grid-template-columns:
-      clamp(17rem, var(--explain-w, clamp(20rem, 28vw, 34rem)), 62%)
+      clamp(17rem, var(--explain-w, clamp(20rem, 28vw, 30rem)), 62%)
       0.75rem minmax(0, 1fr);
+  }
+  /* the explanation's column: its text scrolls, the pager stays at its foot */
+  .text-col,
+  .single-col {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .text-pane,
+  .single {
+    flex: 1 1 auto;
   }
   .text-pane,
   .code-pane,
@@ -430,14 +561,15 @@
     scrollbar-color: var(--rule) transparent;
   }
   .text-pane {
-    padding: var(--s-5) var(--s-4) var(--s-6) var(--gutter);
+    padding: var(--s-5) var(--s-5) var(--s-6) var(--gutter);
     scroll-padding-block: var(--s-5);
   }
   .code-pane {
-    --pane-head: 1.75rem;
+    --pane-head: 2.5rem;
     padding: 0 var(--gutter) var(--s-6) var(--s-4);
+    background: var(--code-bg);
     /* a focused line or button clears the pane head and a file header */
-    scroll-padding-top: calc(var(--pane-head) + 2.25rem);
+    scroll-padding-top: calc(var(--pane-head) + 4rem);
     scroll-padding-bottom: var(--s-4);
   }
   .code-pane[data-headless] {
@@ -448,6 +580,14 @@
     top: 0;
     z-index: 3;
     height: var(--pane-head);
+  }
+  .text-foot,
+  .single-foot {
+    flex: none;
+    padding: var(--s-3) var(--s-5) var(--s-3) var(--gutter);
+    border-top: var(--rule-w) solid var(--rule);
+    background: var(--paper);
+    container-type: inline-size;
   }
 }
 
@@ -460,6 +600,8 @@
 /* the divider between the panes: drag, or arrow keys when focused */
 .divider {
   position: relative;
+  z-index: 1;
+  margin-inline: -0.375rem;
   cursor: col-resize;
   touch-action: none;
 }
@@ -478,23 +620,27 @@
     background-color var(--dur-1) var(--ease-out);
 }
 
+/* a grip in the middle, shown on hover and focus */
 .divider::after {
   content: "";
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 5px;
-  height: 2.25rem;
+  width: 6px;
+  height: 2.5rem;
   transform: translate(-50%, -50%);
-  border-left: 1px solid var(--ink-3);
-  border-right: 1px solid var(--ink-3);
+  border: var(--rule-w) solid var(--rule);
+  border-radius: 3px;
   background: var(--paper);
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out);
 }
 
 .divider:hover::before,
 .divider:focus-visible::before,
 .divider[data-dragging]::before {
-  width: 3px;
+  width: 2px;
   background: var(--mark);
 }
 
@@ -502,6 +648,7 @@
 .divider:focus-visible::after,
 .divider[data-dragging]::after {
   border-color: var(--mark);
+  background: var(--mark);
 }
 
 .divider:focus-visible {
@@ -513,13 +660,13 @@
   z-index: 6;
 }
 
+/* the code pane's toolbar: the files, the counts, the layout */
 .pane-head {
   display: flex;
   align-items: center;
-  gap: var(--s-4);
-  padding: 0.15rem 0;
-  background: var(--paper);
-  font-family: var(--font-sans);
+  gap: var(--s-3);
+  padding: 0;
+  background: var(--code-bg);
   font-size: var(--text-xs);
   color: var(--ink-2);
 }
@@ -537,13 +684,60 @@
   white-space: nowrap;
 }
 
+/* one column: the toolbar wraps, the counts under the controls */
+@media not all and (min-width: 1100px) and (min-height: 560px) {
+  .pane-head {
+    flex-wrap: wrap;
+    row-gap: var(--s-1);
+    margin-bottom: var(--s-2);
+  }
+  .view-switch {
+    margin-left: auto;
+  }
+  .pane-count {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+
+/* Auto · Split · Unified: a segmented control */
 .view-switch {
   display: inline-flex;
   flex: none;
-  gap: var(--s-3);
+  gap: 2px;
   margin: 0;
-  padding: 0;
-  border: 0;
+  padding: 2px;
+  border: var(--rule-w) solid var(--rule);
+  border-radius: var(--mantine-radius-md);
+  background: var(--paper-2);
+}
+
+.view-switch button {
+  height: 1.5rem;
+  padding: 0 var(--s-3);
+  border-radius: calc(var(--mantine-radius-md) - 2px);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--ink-2);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+
+.view-switch button:hover {
+  color: var(--ink);
+}
+
+.view-switch button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.view-switch button:focus-visible {
+  outline-offset: 0;
 }
 
 .visual {
@@ -566,22 +760,43 @@
 }
 
 /* ── the explanation ────────────────────────────────────── */
+.step-head {
+  margin-bottom: var(--s-4);
+}
+
 .kicker {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.step-of {
+  font-weight: 600;
   color: var(--mark-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.kicker-text {
+  color: var(--ink-2);
+}
+
+.kicker-text::before {
+  content: "·";
+  margin-right: var(--s-2);
+  color: var(--ink-3);
 }
 
 .title {
-  margin-top: var(--s-2);
-  font-size: clamp(1.45rem, 1.2rem + 0.5vw, var(--text-xl));
-  font-weight: 500;
-  line-height: var(--leading-tight);
-  letter-spacing: -0.005em;
+  margin-top: var(--s-1);
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
   text-wrap: balance;
+  color: var(--ink);
 }
 
 /*
@@ -593,119 +808,170 @@
 }
 
 .lede {
-  margin-top: var(--s-3);
-  font-family: var(--font-sans);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  margin-bottom: var(--s-4);
   font-size: var(--text-sm);
   color: var(--ink-2);
 }
 
-.lede [data-evidence="undocumented"] {
-  color: var(--mark-ink);
+.evidence {
+  height: 1.375rem;
+  border-color: var(--rule);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.evidence[data-evidence="undocumented"] {
+  border-color: color-mix(in srgb, var(--mantine-color-yellow-6) 55%, var(--rule));
+  background: color-mix(in srgb, var(--mantine-color-yellow-5) 14%, var(--paper));
+  color: var(--ink);
 }
 
 .thesis {
-  margin-top: var(--s-3);
-  font-size: 1.22rem;
-  line-height: 1.45;
-  font-style: italic;
-  color: var(--ink-2);
+  font-size: 1rem;
+  line-height: 1.6;
+  font-weight: 500;
+  color: var(--ink);
 }
 
 .prose {
   margin-top: var(--s-3);
-  font-size: 1.05rem;
-  hyphens: auto;
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  color: var(--ink);
+}
+
+.aside {
+  margin-top: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--mantine-radius-md);
+  background: var(--paper-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-2);
 }
 
 .label {
   margin-top: var(--s-5);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.label + .prose {
+  margin-top: var(--s-1);
 }
 
 .learned {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
   margin-top: var(--s-5);
-  padding-top: var(--s-3);
-  border-top: var(--rule-w) solid var(--rule);
-  font-style: italic;
+  padding: var(--s-3);
+  border-radius: var(--mantine-radius-md);
+  background: var(--paper-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.learned-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--mark-ink);
+}
+
+.learned-label {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 600;
   color: var(--ink-2);
 }
 
 /* ── pager ──────────────────────────────────────────────── */
 .pager {
-  position: sticky;
-  bottom: 0;
-  z-index: 4;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--s-4);
-  padding: 0.2rem var(--gutter);
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
-  backdrop-filter: blur(6px);
-  border-top: var(--rule-w) solid var(--rule);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
+  gap: var(--s-3);
 }
 
-@media (min-width: 1100px) and (min-height: 560px) {
+/* one column: stuck to the bottom of the window */
+@media not all and (min-width: 1100px) and (min-height: 560px) {
   .pager {
-    position: static;
-    flex: none;
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    padding: var(--s-2) var(--gutter);
+    border-top: var(--rule-w) solid var(--rule);
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 -4px 16px -12px rgb(0 0 0 / 0.25);
   }
 }
 
-.pager button {
-  min-height: 24px;
-  padding: 2px 0;
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.3em;
+.prev {
+  flex: none;
 }
 
-.pager button:hover:not(:disabled) {
-  color: var(--ink);
-  text-decoration-color: var(--ink-3);
+.next {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
-.pager button:disabled {
-  color: var(--ink-3);
-  text-decoration: none;
-  cursor: default;
+.next-inner {
+  min-width: 0;
+  max-width: 100%;
 }
 
-.pager .next {
-  color: var(--mark-ink);
-  font-weight: 500;
-  text-decoration-color: var(--mark);
+.next-label {
+  min-width: 0;
+  overflow: hidden;
 }
 
-.pager .next:hover:not(:disabled) {
-  color: var(--mark-ink);
-  text-decoration-color: var(--mark-ink);
+.next-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .position {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
   font-size: var(--text-xs);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+}
+
+/* a narrow explanation: the buttons get the room ("Step 3 of 9" is above the title) */
+@container (max-width: 30rem) {
+  .position {
+    display: none;
+  }
 }
 
 /* ── colophon: in the explanation pane (wide), else at the end ─ */
 .colophon {
   display: grid;
   gap: var(--s-2);
-  padding: var(--s-4) var(--gutter, var(--s-6)) var(--s-7);
+  padding: var(--s-4) var(--gutter, var(--s-5)) var(--s-7);
 }
 
 .text-pane .colophon,
 .single .colophon {
   margin-top: var(--s-7);
-  padding: var(--s-3) 0 0;
+  padding: var(--s-4) 0 0;
   border-top: var(--rule-w) solid var(--rule);
 }
 
@@ -715,23 +981,41 @@
   margin-inline: auto;
 }
 
-/* on Other changes it keeps the page's left edge, like the list above it */
-.ask-other + .colophon {
-  max-width: 52rem;
+.measure-wide + .colophon {
+  max-width: 64rem;
+  margin-inline: auto;
 }
 
 .keys {
-  font-family: var(--font-sans);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
   font-size: var(--text-xs);
   color: var(--ink-2);
 }
 
-.keys kbd {
-  font-family: var(--font-sans);
-  font-size: 0.95em;
-  padding: 0 0.3em;
-  border: var(--rule-w) solid var(--rule);
-  border-radius: 2px;
+.key-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+}
+
+.key-list > span {
+  white-space: nowrap;
+}
+
+.keys-toggle {
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.25em;
+}
+
+.keys-toggle:hover {
+  color: var(--ink);
+  text-decoration-color: var(--ink-3);
 }
 
 .ask-other {
@@ -746,16 +1030,23 @@
   .reader {
     --gutter: var(--s-4);
   }
-  /* a phone: the title block stays short, the dateline in two lines where it can */
+  /* a phone: the title block stays short */
   .header {
-    padding: var(--s-2) var(--gutter);
+    padding: var(--s-2) var(--gutter) 0.625rem;
   }
-  .dateline {
-    --sep: var(--s-2);
-    flex-basis: 12rem;
-    letter-spacing: 0.06em;
+  .meta {
+    flex-basis: 15rem;
+    row-gap: 0.125rem;
+    font-size: var(--text-xs);
   }
-  /* Export shares the dateline's last row; a longer label (an offline copy's) wraps under it */
+  .meta-text {
+    margin-left: 0;
+    margin-right: var(--s-1);
+  }
+  .repo,
+  .kind {
+    height: 1.25rem;
+  }
   .head-top {
     column-gap: var(--s-3);
   }
@@ -763,8 +1054,11 @@
     align-self: flex-end;
   }
   .headline {
-    font-size: 1.2rem;
-    line-height: 1.15;
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .panes {
+    padding-top: var(--s-4);
   }
   .colophon {
     padding-left: var(--s-4);
@@ -779,15 +1073,16 @@
   }
 }
 
-/* forced colors: the stepper's progress bars stay visible */
+/* forced colors: the current step stays visible */
 @media (forced-colors: active) {
-  .stepper li::before {
-    background: GrayText;
+  .outline-list button[aria-current="step"],
+  .strip-list button[aria-current="step"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
-  .stepper li[data-state="done"]::before {
-    background: CanvasText;
-  }
-  .stepper li[data-state="current"]::before {
+  [aria-current="step"] .step-num {
+    forced-color-adjust: none;
     background: Highlight;
+    color: HighlightText;
   }
 }

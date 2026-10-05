@@ -11,7 +11,12 @@ export interface GroupPlace {
   first: boolean;
   /** Unchanged lines between this hunk and the previous one of the file, when known. */
   gap: number | null;
+  /** The next block is another hunk of the same file (the two read as one card). */
+  more?: true;
 }
+
+const sameRun = (a: DiffBlock | undefined, b: DiffBlock | undefined) =>
+  !!a && !!b && a.path === b.path && a.context === b.context;
 
 const lastNo = (b: DiffBlock, side: "old" | "new") => {
   for (let i = b.lines.length - 1; i >= 0; i--) {
@@ -33,8 +38,9 @@ export function groupBlocks(blocks: readonly DiffBlock[]): Map<string, GroupPlac
   const out = new Map<string, GroupPlace>();
   blocks.forEach((b, i) => {
     const prev = blocks[i - 1];
-    if (!prev || prev.path !== b.path || prev.context !== b.context) {
-      out.set(b.key, { first: true, gap: null });
+    const more = sameRun(b, blocks[i + 1]) || undefined;
+    if (!prev || !sameRun(prev, b)) {
+      out.set(b.key, { first: true, gap: null, ...(more ? { more } : {}) });
       return;
     }
     let gap: number | null = null;
@@ -46,7 +52,7 @@ export function groupBlocks(blocks: readonly DiffBlock[]): Map<string, GroupPlac
         break;
       }
     }
-    out.set(b.key, { first: false, gap });
+    out.set(b.key, { first: false, gap, ...(more ? { more } : {}) });
   });
   return out;
 }

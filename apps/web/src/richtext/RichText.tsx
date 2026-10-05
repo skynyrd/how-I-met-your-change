@@ -1,4 +1,6 @@
 import { type Inline, parseInline, parseRichText } from "@himyc/schema";
+import { Tooltip } from "@mantine/core";
+import { IconBulb, IconEye, IconQuestionMark } from "@tabler/icons-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { useStory } from "../story/context";
 import { codeBreakParts } from "./codeBreaks";
@@ -174,12 +176,17 @@ function ConceptToken({ conceptId }: { conceptId: string }) {
         goToConcept(conceptId);
       }}
     >
-      <span className={styles.conceptNum}>{ch.numeral}</span> {ch.title}
+      <span className={styles.conceptNum}>{Number(ch.numeral) || ch.numeral}</span> {ch.title}
     </a>
   );
 }
 
-const MARKS = { observed: "●", inferred: "○", uncertain: "◌" } as const;
+/** How sure a claim is, as a small icon: seen in the sources, worked out, or not sure. */
+const MARKS = {
+  observed: { Icon: IconEye, tip: "Observed in the sources" },
+  inferred: { Icon: IconBulb, tip: "Inferred from the code" },
+  uncertain: { Icon: IconQuestionMark, tip: "Uncertain" },
+} as const;
 
 function ClaimMarker({
   claimId,
@@ -194,18 +201,20 @@ function ClaimMarker({
   const claim = model.claims.get(claimId);
   if (!claim) return null;
   const level = claim.evidence.level;
+  const { Icon, tip } = MARKS[level];
   return (
-    <button
-      type="button"
-      className={styles.claim}
-      data-level={level}
-      aria-expanded={open}
-      aria-label={`Evidence: ${level}`}
-      title={`${level[0]!.toUpperCase()}${level.slice(1)} — show evidence`}
-      onClick={onToggle}
-    >
-      {MARKS[level]}
-    </button>
+    <Tooltip label={`${tip} — ${open ? "hide" : "show"} the evidence`} openDelay={150}>
+      <button
+        type="button"
+        className={styles.claim}
+        data-level={level}
+        aria-expanded={open}
+        aria-label={`Evidence: ${level}`}
+        onClick={onToggle}
+      >
+        <Icon size={11} stroke={2.2} aria-hidden />
+      </button>
+    </Tooltip>
   );
 }
 

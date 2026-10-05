@@ -1,7 +1,11 @@
+/* The evidence for a claim: an inset panel under its paragraph. */
 .note {
-  margin: 0.75em 0 1.1em;
-  padding: 0.15em 0 0.2em 1em;
-  border-left: 1px solid var(--mark);
+  margin: 0.75em 0 1em;
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  border: var(--rule-w) solid var(--rule);
+  border-left: 3px solid var(--mark);
+  border-radius: var(--mantine-radius-md);
+  background: var(--paper-2);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   line-height: 1.55;
@@ -10,67 +14,87 @@
 }
 
 .note[data-level="uncertain"] {
-  border-left-style: dotted;
+  border-left-style: dashed;
 }
 
 .head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  margin-bottom: var(--s-1);
 }
 
 .level {
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0 0.45rem;
+  border: var(--rule-w) solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper);
   font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  color: var(--mark-ink);
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .close {
-  color: var(--ink-3);
-  font-size: 1.1em;
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-size: 1.1rem;
   line-height: 1;
-  padding: 0 0.2em;
 }
 
 .close:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink);
 }
 
 .source + .source {
-  margin-top: 0.6em;
+  margin-top: var(--s-2);
 }
 
 .quote {
-  margin: 0.35em 0 0.2em;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 1.08em;
+  margin: 0.25em 0 0.2em;
+  padding-left: var(--s-2);
+  border-left: 2px solid var(--rule);
+  font-size: var(--text-sm);
   color: var(--ink);
 }
 
 .cite {
   font-size: var(--text-xs);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .cite-ref {
   font-size: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 0.25em;
+  color: var(--mark-ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--mark) 45%, transparent);
+  text-underline-offset: 0.2em;
 }
 
 .cite-ref:hover {
-  color: var(--mark-ink);
+  text-decoration-color: var(--mark);
 }
 
 .reasoning {
-  margin-top: 0.4em;
+  margin-top: var(--s-2);
 }
 
 @keyframes note-in {
   from {
     opacity: 0;
     transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note {
+    animation: none;
   }
 }

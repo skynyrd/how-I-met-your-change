@@ -195,7 +195,8 @@ describe("a big step at a glance", () => {
       block("A.H3", "A.kt", SHORT, { start: 80 }),
     ];
     const g = groupBlocks(blocks);
-    expect(g.get("A.H1")).toEqual({ first: true, gap: null });
+    // A.H1 is followed by another hunk of its file: the two read as one card
+    expect(g.get("A.H1")).toEqual({ first: true, gap: null, more: true });
     // A.H1 ends at new line 11, A.H2 starts at 30: 18 lines between
     expect(g.get("A.H2")).toEqual({ first: false, gap: 18 });
     expect(g.get("B.H1")?.first).toBe(true);

@@ -39,7 +39,12 @@ test("→ walks the notes of a step, then moves to the next step", async ({ page
   await expect(currentStep(page)).toContainText("Big picture");
 });
 
+// The outline sidebar (UI v2) takes 240 px: these 60–70-column lines read
+// side by side from a wider window than 1440 px.
+const ROOMY = { width: 1920, height: 1000 };
+
 test("each code step shows the change as before/after diff blocks", async ({ page }) => {
+  await page.setViewportSize(ROOMY);
   await page.goto(`${STORY}#c-C3`);
   const block = page.getByRole("figure", { name: "src/payments/service.ts" });
   await expect(block).toBeVisible();
@@ -311,11 +316,12 @@ test("the open note is a row under its line, pushing the code down", async ({ pa
 });
 
 test("auto, split or unified: the reader's choice is remembered", async ({ page }) => {
+  await page.setViewportSize(ROOMY);
   await page.goto(`${STORY}#c-C3`);
   const block = page.getByRole("figure", { name: "src/payments/service.ts" });
   const layout = page.getByRole("group", { name: "Diff layout" });
   const button = (name: string) => layout.getByRole("button", { name, exact: true });
-  // Auto by default: these lines fit side by side at 1440
+  // Auto by default: these lines fit side by side at 1920 beside the outline
   await expect(button("Auto")).toHaveAttribute("aria-pressed", "true");
   await expect(block).toHaveAttribute("data-view", "split");
   await button("Unified").click();

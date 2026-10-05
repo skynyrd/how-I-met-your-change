@@ -6,6 +6,8 @@ import { bigStory, codeWrapFaults, kotlinStory, openMock, SYNTH_STEP } from "./s
 // gets, big steps, keyboard and screen-reader use.
 
 const STORY = "/fixture/retry-idempotency";
+/** A window wide enough for split blocks beside the outline sidebar (UI v2: it takes 240 px). */
+const ROOMY = { width: 1920, height: 1000 };
 const tooltip = (page: Page) => page.getByRole("note", { name: /^Note \d+ of \d+$/ });
 const pager = (page: Page) => page.getByRole("navigation", { name: "Walkthrough" });
 const codePane = (page: Page) => page.getByRole("region", { name: "The change", exact: true });
@@ -138,11 +140,15 @@ test.describe("split or unified, per file", () => {
       await expect(fresh).toHaveAttribute("data-view", "unified");
       await expect(fresh).toHaveAttribute("data-one-side", "new");
       await expect(fresh).toContainText("new file");
-      if (width === 1440)
+      // the short Dart lines read side by side where there is room (beside the
+      // outline sidebar, a wider window than 1440)
+      if (width === 1440) {
+        await page.setViewportSize(ROOMY);
         await expect(page.getByRole("figure", { name: /lunch_order_flow\.dart$/ })).toHaveAttribute(
           "data-view",
           "split",
         );
+      }
     });
 
   for (const [view, width] of [
@@ -166,6 +172,7 @@ test.describe("split or unified, per file", () => {
     });
 
   test("in a split block no line takes more than two rows", async ({ page }) => {
+    await page.setViewportSize(ROOMY);
     for (const url of [`${STORY}#c-C3`, `${STORY}#c-C2`, `${STORY}#c-C4`]) {
       await page.goto(url);
       await expect(page.locator("figure[data-view]").first()).toBeVisible();
@@ -184,6 +191,7 @@ test.describe("split or unified, per file", () => {
   });
 
   test("the reference story stays split; a new file is one column", async ({ page }) => {
+    await page.setViewportSize(ROOMY);
     await page.goto(`${STORY}#c-C3`);
     await expect(page.getByRole("figure", { name: "src/payments/service.ts" })).toHaveAttribute(
       "data-view",
@@ -210,21 +218,19 @@ test.describe("room for the code", () => {
       await page.addInitScript((t) => localStorage.setItem("himyc-theme", t), theme);
       await openMock(page, kotlinStory(), `#${SYNTH_STEP}`);
       await expect(tooltip(page)).toBeVisible();
+      // UI v2: the steps are a sidebar beside the code and the pager sits under the
+      // explanation, so the chrome is what stands above the first row of code
+      // (top bar, story header, pane toolbar, file header) and below the code pane
       const m = await page.evaluate(() => {
-        const h = (el: Element | null | undefined) => el?.getBoundingClientRect().height ?? 0;
         const head = document.querySelector("figure [data-block-head]")!;
-        const pagerEl = document.querySelector("nav[aria-label=Walkthrough]")!;
+        const pane = document.querySelector<HTMLElement>("[data-pane=code]")!;
         const code = document.querySelector<HTMLElement>("figure [data-line] > span:last-child")!;
+        const r = pane.getBoundingClientRect();
+        const bottom = r.top + pane.clientHeight;
         return {
-          chrome:
-            h(document.querySelector("header")) +
-            h(document.querySelector("#start")) +
-            h(document.querySelector("nav[aria-label=Steps]")) +
-            h(document.querySelector("[data-pane-head]")) +
-            h(head) +
-            h(pagerEl),
+          chrome: head.getBoundingClientRect().bottom + (innerHeight - bottom),
           rows:
-            (pagerEl.getBoundingClientRect().top - head.getBoundingClientRect().bottom) /
+            (bottom - head.getBoundingClientRect().bottom) /
             Number.parseFloat(getComputedStyle(code).lineHeight),
         };
       });

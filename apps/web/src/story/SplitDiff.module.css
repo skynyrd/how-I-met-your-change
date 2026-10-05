@@ -1,11 +1,20 @@
-/* One diff block (Epic 11): split or unified, notes as callout rows. */
+/*
+ * One diff block (Epic 11), a card: the file header, then the code split or
+ * unified, notes as numbered markers and the open note as a callout card
+ * under its line. Hunks of one file in a row read as one card.
+ */
 .block {
   --no-w: calc(var(--digits, 3ch) + 0.85rem);
   /* the +/− sign on the left, a note's marker on the right (wider for 3-digit notes) */
   --mark-w: var(--mark-w-step, 2rem);
-  margin: 0 0 var(--s-5);
-  border-top: 2px solid var(--ink);
+  --radius: var(--mantine-radius-md);
+  margin: 0 0 var(--s-4);
+  border: var(--rule-w) solid var(--rule);
+  border-radius: var(--radius);
   background: var(--paper);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  /* clips to the rounded corners without making the card a scroller (headers stick in the pane) */
+  overflow: clip;
   /* a step can hold hundreds of blocks: off-screen ones are not laid out */
   content-visibility: auto;
   contain-intrinsic-size: auto var(--est-h, 600px);
@@ -20,22 +29,27 @@
   margin-bottom: 0;
 }
 
-.block[data-context] {
-  border-top-color: var(--ink-3);
+/* a file's next hunk follows: the two read as one card */
+.block[data-more] {
+  margin-bottom: 0;
+  border-bottom-width: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
-/* a later hunk of the same file: no rule, a slim header, close to the one above */
 .block[data-cont] {
-  margin-top: calc(-1 * var(--s-5) + var(--s-2));
-  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
 .placeholder {
-  border-bottom: var(--rule-w) solid var(--rule);
+  background: var(--paper);
 }
 
+/* ── the file header ─────────────────────────────────────── */
 .head {
-  background: var(--paper);
+  background: var(--paper-2);
+  border-bottom: var(--rule-w) solid var(--rule);
 }
 
 /* in the two-pane layout the file header stays in view while its code scrolls */
@@ -49,67 +63,52 @@
 
 .caption {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--s-3);
-  padding: 0.25rem 0 0.15rem;
-  font-family: var(--font-sans);
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  min-height: 2.125rem;
+  padding: 0.25rem var(--s-2) 0.25rem var(--s-3);
   font-size: var(--text-xs);
   line-height: 1.4;
-  border-bottom: var(--rule-w) solid var(--rule);
+  color: var(--ink-2);
 }
 
+/* a later hunk of the same file: a slim separator row */
 .head[data-cont] .caption {
-  padding: 0.15rem 0;
+  min-height: 1.75rem;
+  padding-block: 0.125rem;
 }
 
+/* the path: folders dimmed and cut from the left, the file's name whole */
 .path {
+  display: flex;
+  flex: 0 3 auto;
   min-width: 0;
   font-family: var(--font-mono);
   font-size: 0.78rem;
   font-variant-ligatures: none;
+  white-space: nowrap;
+}
+
+.dir {
+  min-width: 3ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  color: var(--ink-2);
+}
+
+.name {
+  flex: none;
+  max-width: 100%;
+  font-weight: 600;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
-.dir {
-  color: var(--ink-2);
-}
-
-/* the file's name moves to the next line whole; only a name longer than the line breaks inside */
-.name {
-  display: inline-block;
-  max-width: 100%;
-}
-
-/* in the pane, the header is one row: the folders give way first, then the hunk header */
-@media (min-width: 1100px) and (min-height: 560px) {
-  [data-pane="code"] .caption {
-    flex-wrap: nowrap;
-  }
-  [data-pane="code"] .path {
-    display: flex;
-    flex: 0 1 auto;
-    overflow-wrap: normal;
-    white-space: nowrap;
-  }
-  [data-pane="code"] .dir {
-    min-width: 2ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  /* (Chromium breaks at a <wbr> even in nowrap text) */
-  [data-pane="code"] .dir wbr {
-    display: none;
-  }
-  [data-pane="code"] .hunk {
-    flex: 1 1 14rem;
-    min-width: 3rem;
-  }
-}
-
 /* a continued file: its name, quieter */
 .cont-path {
+  flex: none;
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-variant-ligatures: none;
@@ -118,14 +117,17 @@
 }
 
 .gap {
+  flex: none;
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
   white-space: nowrap;
 }
 
+/* the hunk's range (and the code it is in): small, cut short when room is tight */
 .hunk {
-  flex: 1 1 8rem;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 9.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -134,58 +136,89 @@
   color: var(--ink-2);
 }
 
-.dedent,
-.layout-note {
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
-  white-space: nowrap;
+.facts {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-3);
+  margin-left: auto;
 }
 
-.dedent {
+.counts {
+  display: inline-flex;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.plus {
+  color: var(--diff-add-ink);
+}
+
+.minus {
+  color: var(--diff-del-ink);
+}
+
+.fact {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.fact[title] {
   cursor: help;
 }
 
-.layout-note {
-  font-style: italic;
-}
-
 .diff-link {
-  font-size: var(--text-xs);
+  flex: none;
   color: var(--ink-2);
-  text-decoration: underline dotted;
-  text-underline-offset: 0.3em;
-  white-space: nowrap;
 }
 
-.diff-link:hover {
-  color: var(--mark-ink);
-}
-
-/* "before | after" at the right end of the header row (split blocks) */
+/* "Before | After" over the two columns of a split block */
 .sides {
-  display: inline-flex;
-  gap: var(--s-2);
-  font-family: var(--font-sans);
-  font-size: 0.66rem;
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-top: var(--rule-w) solid var(--rule);
+  background: var(--paper);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.375rem;
   color: var(--ink-2);
-  white-space: nowrap;
+}
+
+.sides span {
+  padding-left: calc(var(--no-w) + var(--mark-w));
 }
 
 .sides span + span {
-  padding-left: var(--s-2);
   border-left: var(--rule-w) solid var(--rule);
 }
 
+/* a narrow pane (or a phone): the path takes its own row */
+@container (max-width: 34rem) {
+  .caption {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .path {
+    flex-basis: 100%;
+  }
+  .hunk {
+    flex-basis: 6rem;
+  }
+}
+
+/* ── the code ────────────────────────────────────────────── */
 /* on paper, not paper-2: syntax colors keep ≥ 4.5:1 on the add/del tints */
 .grid {
   width: 100%;
+  padding-block: 2px;
   font-family: var(--font-mono);
   font-size: calc(var(--text-code) * 0.94);
   line-height: 1.6;
   font-variant-ligatures: none;
-  border-bottom: var(--rule-w) solid var(--rule);
 }
 
 .row {
@@ -225,7 +258,7 @@
   background: repeating-linear-gradient(
     135deg,
     transparent 0 6px,
-    color-mix(in srgb, var(--rule) 45%, transparent) 6px 7px
+    color-mix(in srgb, var(--rule) 40%, transparent) 6px 7px
   );
 }
 
@@ -296,7 +329,7 @@
 
 /* a line a reference in the text points at */
 [data-hl] {
-  box-shadow: inset 2px 0 0 var(--ink-2);
+  box-shadow: inset 3px 0 0 var(--ink-2);
 }
 
 /*
@@ -323,30 +356,29 @@
   margin-left: auto;
   /* the pressed ring (3px) stays inside the marker column, clear of the code */
   margin-right: 4px;
-  width: 1.1rem;
-  height: 1.1rem;
-  margin-top: 0.12rem;
-  border-radius: 50%;
+  min-width: 1.125rem;
+  height: 1.0625rem;
+  margin-top: 0.1rem;
+  padding: 0 0.2rem;
+  border-radius: 5px;
   font-family: var(--font-sans);
-  font-size: 0.64rem;
-  font-weight: 600;
+  font-size: 0.65rem;
+  font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   text-indent: 0;
   color: var(--on-mark-ui, var(--on-mark));
   background: var(--mark-ui, var(--mark));
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.12);
   transition: transform var(--dur-1) var(--ease-out);
 }
 
-/* three digits (a step with 100+ notes): a rounded bar that fits them */
+/* three digits (a step with 100+ notes): a little narrower type */
 .dot[data-digits="3"],
 .dot[data-digits="4"],
 .callout-num[data-digits="3"],
 .callout-num[data-digits="4"] {
-  width: auto;
-  min-width: 1.1rem;
-  padding: 0 0.18rem;
-  border-radius: 0.55rem;
+  padding: 0 0.15rem;
   font-size: 0.58rem;
   letter-spacing: -0.02em;
 }
@@ -359,7 +391,7 @@
 }
 
 .dot:hover {
-  transform: scale(1.12);
+  transform: scale(1.1);
 }
 
 /* pressed: a ring close around the marker, inside the marker column */
@@ -378,8 +410,7 @@
 
 /*
  * focused: the page's focus color as a square around the marker — pressed is
- * a round ring close to it, so the two never read alike (in themes whose
- * focus color is the accent, only the shape tells them apart)
+ * a ring close to it, so the two never read alike
  */
 .dot:focus-visible {
   outline: none;
@@ -390,57 +421,60 @@
   position: absolute;
   inset: -4px;
   border: 2px solid var(--focus);
-  border-radius: 2px;
+  border-radius: 3px;
   pointer-events: none;
 }
 
-/* ── the open note: a row under its line that pushes the code down ── */
+/* ── the open note: a callout card under its line that pushes the code down ── */
 .callout-row {
+  --tick-x: calc(var(--no-w) + var(--mark-w) - 4px - 0.5625rem);
   position: relative;
+  padding: var(--s-2) var(--s-3) var(--s-3) calc(var(--no-w) + 0.25rem);
+  white-space: normal;
 }
 
-/* split: the note spans both sides; a tick under its marker says which side it belongs to */
-.callout-row[data-span="before"]::before,
-.callout-row[data-span="after"]::before {
+.callout-row[data-span="after"] {
+  --tick-x: calc(50% + var(--no-w) + var(--mark-w) - 4px - 0.5625rem);
+}
+
+/* unified with both line numbers: the marker sits a column further right */
+.block[data-view="unified"]:not([data-one-side]) .callout-row {
+  --tick-x: calc(2 * var(--no-w) + var(--mark-w) - 4px - 0.5625rem);
+}
+
+/* a caret from the card up to the marker it opened from */
+.callout-row::before {
   content: "";
   position: absolute;
   z-index: 1;
-  top: -1px;
+  top: calc(var(--s-2) - 6px);
+  left: calc(var(--tick-x) - 6px);
   width: 0;
   height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-top: 5px solid var(--mark-ui, var(--mark));
-  left: calc(var(--no-w) + var(--mark-w) - 0.55rem - 9px);
-}
-
-.callout-row[data-span="after"]::before {
-  left: calc(50% + var(--no-w) + var(--mark-w) - 0.55rem - 9px);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 6px solid var(--mark-ui, var(--mark));
 }
 
 .callout {
   min-width: 0;
+  max-width: 52rem;
   overflow-wrap: anywhere;
-  margin-bottom: var(--s-1);
-  padding: var(--s-2) var(--s-4) var(--s-3) calc(var(--no-w) + var(--mark-w) - 3px);
-  border-left: 3px solid var(--mark);
-  border-bottom: var(--rule-w) solid var(--rule);
-  background: var(--paper-2);
-  font-family: var(--font-serif);
-  font-size: 1rem;
-  line-height: 1.5;
-  white-space: normal;
+  padding: var(--s-2) var(--s-3) var(--s-3) var(--s-4);
+  border: var(--rule-w) solid color-mix(in srgb, var(--mark) 30%, var(--rule));
+  border-top: 2px solid var(--mark-ui, var(--mark));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--mark) 4%, var(--paper));
+  box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.18);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.6;
   color: var(--ink);
   animation: callout-in var(--dur-2) var(--ease-out);
 }
 
 .callout[data-source="summary"] {
-  color: var(--ink-2);
-}
-
-/* unified: the note's number sits under the line's marker, its text under the code */
-.block[data-view="unified"]:not([data-one-side]) .callout {
-  padding-left: calc(2 * var(--no-w) + var(--mark-w) - 3px);
+  border-top-style: dashed;
 }
 
 @keyframes callout-in {
@@ -454,25 +488,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--s-2);
-  max-width: 68ch;
+  gap: var(--s-1) var(--s-2);
   margin-bottom: var(--s-1);
-  margin-left: calc(-1 * var(--mark-w));
-  font-family: var(--font-sans);
   font-size: var(--text-xs);
   color: var(--ink-2);
 }
 
 .callout-num {
-  /* in the marker column, like the line's own marker */
-  margin-left: calc(var(--mark-w) - 1.1rem - 4px);
   display: inline-grid;
   place-items: center;
-  min-width: 1.1rem;
-  height: 1.1rem;
-  border-radius: 50%;
-  font-size: 0.64rem;
-  font-weight: 600;
+  min-width: 1.25rem;
+  height: 1.125rem;
+  padding: 0 0.25rem;
+  border-radius: 5px;
+  font-size: 0.6875rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--on-mark-ui, var(--on-mark));
   background: var(--mark-ui, var(--mark));
@@ -485,47 +515,45 @@
 }
 
 .callout-count {
+  font-weight: 600;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
 .callout-kind {
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
-  font-size: 0.68rem;
+  padding: 0 0.4rem;
+  border: var(--rule-w) solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--ink-2);
 }
 
 .callout-nav {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-3);
+  gap: 2px;
   margin-left: auto;
 }
 
-.callout-nav button {
-  min-height: 24px;
+.callout-button {
   color: var(--ink-2);
+  font-weight: 500;
 }
 
-.callout-nav button:hover:not(:disabled) {
+.callout-button:hover:not(:disabled) {
   color: var(--ink);
 }
 
-.callout-nav button:disabled {
-  color: var(--ink-3);
-  cursor: default;
-  opacity: 0.6;
-}
-
 .callout-close {
-  display: inline-grid;
-  place-items: center;
-  min-width: 24px;
-  font-size: 1.1rem;
-  line-height: 1;
+  margin-left: var(--s-1);
+  color: var(--ink-2);
 }
 
 .callout-text {
-  max-width: 68ch;
+  max-width: 72ch;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -536,12 +564,12 @@
 
 .callout-ask {
   margin-top: var(--s-2);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
+  background: var(--mark-wash);
   color: var(--mark-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--mark);
-  text-underline-offset: 0.3em;
+}
+
+.callout-ask:hover {
+  background: var(--mark-wash-strong);
 }
 
 /*
@@ -559,6 +587,15 @@
   .no {
     padding-right: 0.3rem;
   }
+
+  .callout-row {
+    padding-left: var(--s-2);
+    padding-right: var(--s-2);
+  }
+
+  .callout {
+    padding-left: var(--s-3);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -570,7 +607,7 @@
   }
 }
 
-/* Windows high contrast and other forced colors: markers stay circles, signs stay visible */
+/* Windows high contrast and other forced colors: markers stay visible, signs stay visible */
 @media (forced-colors: active) {
   .dot,
   .callout-num {
@@ -598,12 +635,12 @@
     color: CanvasText;
   }
   .callout {
-    border-left-color: Highlight;
+    border-color: Highlight;
   }
   [data-active-line] {
     outline: 2px solid Highlight;
   }
-  .callout-row[data-span]::before {
-    border-top-color: Highlight;
+  .callout-row::before {
+    border-bottom-color: Highlight;
   }
 }

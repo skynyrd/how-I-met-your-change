@@ -1,4 +1,6 @@
 import { richTextToPlain } from "@himyc/schema";
+import { Badge } from "@mantine/core";
+import { IconBulb } from "@tabler/icons-react";
 import {
   type CSSProperties,
   Fragment,
@@ -19,13 +21,14 @@ import { AskBox } from "../AskBox";
 import { Divider } from "../Divider";
 import { EVIDENCE, OtherChanges, PERSPECTIVE, SevenAnswers } from "../parts";
 import { usePref } from "../prefs";
-import { HEAD_PX, type NoteAsk, SplitDiff } from "../SplitDiff";
+import { headPx, type NoteAsk, SplitDiff } from "../SplitDiff";
 import styles from "../StoryStepper.module.css";
 import type { Note, Step } from "../walkthrough";
 import { FilesMenu } from "./FilesMenu";
 import { type FileEntry, fileOverview, groupBlocks } from "./groups";
 import { useAnswers, useColumns, useLazyBlocks } from "./hooks";
 import { type BlockLayout, decideLayouts, parseViewPref, type ViewPref } from "./layout";
+import { OUTLINE, OUTLINE_REM } from "./media";
 import { NoteList } from "./NoteList";
 import { reveal } from "./scroll";
 
@@ -49,6 +52,7 @@ const VIEWS: { id: ViewPref; label: string }[] = [
 export function StepBody({
   storyId,
   step,
+  position,
   note,
   last,
   setNote,
@@ -59,9 +63,12 @@ export function StepBody({
   wide,
   highlight,
   colophon,
+  pager,
 }: {
   storyId: string | null;
   step: Step;
+  /** The step's place in the story (0-based) and the number of steps. */
+  position: { index: number; total: number };
   note: number | null;
   /** The note last opened in this step (0: none). */
   last: number;
@@ -73,6 +80,8 @@ export function StepBody({
   wide: boolean;
   highlight: { lineIds: Set<string>; reveal: number };
   colophon: ReactNode;
+  /** The walkthrough's pager, at the foot of the explanation (two-pane layout only). */
+  pager: ReactNode;
 }) {
   const navigate = useNavigate();
   const s = model.story;
@@ -228,13 +237,24 @@ export function StepBody({
     />
   );
 
-  if (step.kind === "other")
-    return (
-      <Pane className={styles.single} kind="text" label="Other changes" scrolls={wide}>
-        <OtherChanges model={model} />
-        <div className={styles.askOther}>{ask}</div>
+  /** A pane alone in the step (no code, no figures): the pager at its foot when the pane scrolls. */
+  const alone = (label: string, body: ReactNode) => (
+    <div className={styles.singleCol}>
+      <Pane className={styles.single} kind="text" label={label} scrolls={wide}>
+        {body}
         {colophon}
       </Pane>
+      {pager ? <div className={styles.singleFoot}>{pager}</div> : null}
+    </div>
+  );
+
+  if (step.kind === "other")
+    return alone(
+      "Other changes",
+      <div className={styles.measureWide}>
+        <OtherChanges model={model} />
+        <div className={styles.askOther}>{ask}</div>
+      </div>,
     );
 
   // a paragraph that only repeats the thesis (a step that could not be written) is said once
@@ -244,19 +264,31 @@ export function StepBody({
   );
   const text = (
     <>
-      {step.kicker ? <p className={styles.kicker}>{step.kicker}</p> : null}
-      <h2 className={styles.title} tabIndex={-1}>
-        {step.title}
-      </h2>
+      <header className={styles.stepHead}>
+        <p className={styles.kicker}>
+          <span className={styles.stepOf}>
+            Step {position.index + 1} of {position.total}
+          </span>
+          {step.kicker ? <span className={styles.kickerText}>{step.kicker}</span> : null}
+        </p>
+        <h2 className={styles.title} tabIndex={-1}>
+          {step.title}
+        </h2>
+      </header>
       {step.kind === "problem" && s.problem ? (
         <>
           <p className={styles.lede}>
-            {PERSPECTIVE[s.problem.perspective]} ·{" "}
-            <span data-evidence={s.problem.evidenceSummary}>
+            <span>{PERSPECTIVE[s.problem.perspective]}</span>
+            <Badge
+              component="span"
+              variant="default"
+              className={styles.evidence}
+              data-evidence={s.problem.evidenceSummary}
+            >
               {EVIDENCE[s.problem.evidenceSummary]}
-            </span>
+            </Badge>
           </p>
-          <p className={styles.label}>Who it affected</p>
+          <h3 className={styles.label}>Who it affected</h3>
           <RichText text={s.problem.affected} className={styles.prose} />
         </>
       ) : null}
@@ -266,18 +298,22 @@ export function StepBody({
       ) : null}
       {prose.map((b, i) =>
         "text" in b && typeof b.text === "string" ? (
-          <RichText key={i} text={b.text} className={styles.prose} />
+          <RichText
+            key={i}
+            text={b.text}
+            className={b.type === "aside" ? styles.aside : styles.prose}
+          />
         ) : null,
       )}
       {step.kind === "solution" && s.solution ? (
         <>
-          <p className={styles.label}>Why it works</p>
+          <h3 className={styles.label}>Why it works</h3>
           <RichText text={s.solution.whyItWorks} className={styles.prose} />
         </>
       ) : null}
       {c?.why ? (
         <>
-          <p className={styles.label}>Why this way</p>
+          <h3 className={styles.label}>Why this way</h3>
           <RichText text={c.why} className={styles.prose} />
         </>
       ) : null}
@@ -293,9 +329,13 @@ export function StepBody({
         />
       ) : null}
       {c?.bridge.learned ? (
-        <p className={styles.learned}>
-          <RichText text={c.bridge.learned} as="span" />
-        </p>
+        <div className={styles.learned}>
+          <IconBulb size={16} stroke={1.8} className={styles.learnedIcon} aria-hidden />
+          <p>
+            <span className={styles.learnedLabel}>Takeaway</span>
+            <RichText text={c.bridge.learned} as="span" />
+          </p>
+        </div>
       ) : null}
     </>
   );
@@ -304,14 +344,12 @@ export function StepBody({
   const changed = step.blocks.filter((b) => !b.context);
 
   if (!hasVisual)
-    return (
-      <Pane className={styles.single} kind="text" label="Explanation" scrolls={wide}>
-        <div className={styles.measure}>
-          {text}
-          {ask}
-        </div>
-        {colophon}
-      </Pane>
+    return alone(
+      "Explanation",
+      <div className={styles.measure}>
+        {text}
+        {ask}
+      </div>,
     );
 
   const chooseFile = (f: FileEntry) => {
@@ -340,17 +378,14 @@ export function StepBody({
           split ? ({ "--explain-w": `${(split * 100).toFixed(2)}%` } as CSSProperties) : undefined
         }
       >
-        <Pane
-          className={styles.textPane}
-          id={`explain-${step.id}`}
-          kind="text"
-          label="Explanation"
-          scrolls={wide}
-        >
-          {text}
-          {wide ? ask : null}
-          {colophon}
-        </Pane>
+        <div className={styles.textCol} id={`explain-${step.id}`}>
+          <Pane className={styles.textPane} kind="text" label="Explanation" scrolls={wide}>
+            {text}
+            {wide ? ask : null}
+            {colophon}
+          </Pane>
+          {pager ? <div className={styles.textFoot}>{pager}</div> : null}
+        </div>
         {wide ? (
           <Divider
             panes={panesRef}
@@ -394,7 +429,6 @@ export function StepBody({
                     <button
                       key={v.id}
                       type="button"
-                      className="control"
                       aria-pressed={viewPref === v.id}
                       onClick={() => setViewPref(v.id)}
                       title={
@@ -518,7 +552,7 @@ function Pane({
 
 /** A block's height before it is drawn: its header and its rows of code. */
 function estimate(layout: BlockLayout, first: boolean, lineH: number): number {
-  return (first ? HEAD_PX : HEAD_PX - 6) + layout.rows * lineH + 3;
+  return headPx(first, layout.view === "split") + layout.rows * lineH + 2;
 }
 
 /**
@@ -529,11 +563,16 @@ function estimate(layout: BlockLayout, first: boolean, lineH: number): number {
 function codePaneGuess(wide: boolean, split: number | null): number {
   if (typeof innerWidth !== "number") return 1000;
   const rem = 16;
-  if (!wide) return innerWidth - (innerWidth <= 600 ? 2 : 4) * rem;
+  // the code pane's padding and a diff card's border
+  if (!wide) return innerWidth - (innerWidth <= 600 ? 2 : 3) * rem - 2;
+  const panes =
+    typeof matchMedia === "function" && matchMedia(OUTLINE).matches
+      ? innerWidth - OUTLINE_REM * rem
+      : innerWidth;
   const text = split
-    ? Math.min(Math.max(17 * rem, split * innerWidth), 0.62 * innerWidth)
-    : Math.min(Math.max(20 * rem, 0.28 * innerWidth), 34 * rem);
-  return innerWidth - text - 0.75 * rem - (innerWidth >= 1800 ? 4 : 3) * rem;
+    ? Math.min(Math.max(17 * rem, split * panes), 0.62 * panes)
+    : Math.min(Math.max(20 * rem, 0.28 * innerWidth), 30 * rem);
+  return panes - text - 0.75 * rem - (innerWidth >= 1800 ? 2.5 : 2) * rem - 2;
 }
 
 const count = (n: number, what: string) => (n ? `${n} ${what}${n === 1 ? "" : "s"}` : "");
