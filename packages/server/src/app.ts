@@ -17,6 +17,7 @@ import {
   isEngineError,
   type JobEvent,
   type LibraryItem,
+  ModelSettings,
   QuestionRequest,
   type SourceRef,
   type StoryPending,
@@ -72,6 +73,22 @@ export function createApp(opts: AppOptions) {
   app.get("/api/doctor", async (c) => c.json(await doctor(engine)));
 
   app.get("/api/models", async (c) => c.json(await engine.models()));
+
+  // the models for every story and question, set once
+  app.get("/api/settings", (c) => c.json(engine.settings()));
+  app.put("/api/settings", async (c) => {
+    const body = z
+      .object({ models: ModelSettings })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(error("INPUT_INVALID", "Expected {models}"), 400);
+    try {
+      engine.saveModelSettings(body.data.models);
+    } catch (e) {
+      if (!isEngineError(e)) throw e;
+      return c.json(toApiError(e), 400);
+    }
+    return c.json(engine.settings());
+  });
 
   // repository browser (read-only)
   app.get("/api/browse", async (c) =>

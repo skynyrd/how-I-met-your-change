@@ -19,6 +19,7 @@ import {
   type ErrorCode,
   failureFacts,
   isEngineError,
+  isExcludedModel,
   ModelChoice,
   modelLabel,
 } from "@himyc/schema";
@@ -27,6 +28,7 @@ import { INPUT_EXAMPLES, parseInput } from "@himyc/sources";
 import { Store } from "@himyc/store";
 import { EXPORT_HELP, exportCommand } from "./export";
 import { renderList, renderPreview, renderSummary, StageNarrator } from "./output";
+import { SETTINGS_HELP, settingsCommand } from "./settings";
 import { usageCommand } from "./usage";
 
 const HELP = `How I Met Your Change — understand a commit or pull request as a story.
@@ -36,6 +38,8 @@ Usage
   himyc open                open your library of stories in the browser
   himyc doctor              check git, Claude Code and GitHub access
   himyc ls                  list stories you generated
+  himyc settings            the models every story and question uses, set once
+                            (himyc settings --help to change them)
   himyc usage [story]       what each model call of a story used, in tokens
                             (the latest story unless you give the start of an id)
   himyc export <story>      write a story as an offline page, Markdown or JSON
@@ -47,10 +51,9 @@ Input
 Options
   --json                  print the story JSON to stdout (no browser)
   --out <file>            also write {story, bundle} JSON to a file
-  --model <alias|name>    model for analysis and writing (opus, sonnet, claude-opus-5-5…)
-  --effort <level>        effort for analysis and writing: low, medium, high, xhigh, max
-  --light-model <name>    model for sorting the changes (default: haiku)
-  --light-effort <level>  effort for sorting the changes
+  --model <alias|name>    this run only: model for analysis and writing (sorting
+                          follows it unless your settings say otherwise)
+  --effort <level>        this run only: effort (low, medium, high, xhigh, max)
   --no-investigation      don't let the model read the repository beyond the diff
   --yes                   don't ask before sending code to the model provider
   --allow-large           continue even when the change is very large
@@ -74,8 +77,12 @@ async function main(argv: string[]): Promise<number> {
       out: { type: "string" },
       model: { type: "string" },
       effort: { type: "string" },
-      "light-model": { type: "string" },
-      "light-effort": { type: "string" },
+      // himyc settings
+      "sorting-model": { type: "string" },
+      "sorting-effort": { type: "string" },
+      "questions-model": { type: "string" },
+      "questions-effort": { type: "string" },
+      reset: { type: "boolean" },
       "no-investigation": { type: "boolean" },
       yes: { type: "boolean", short: "y" },
       "allow-large": { type: "boolean" },
@@ -91,6 +98,10 @@ async function main(argv: string[]): Promise<number> {
   });
   if (positionals[0] === "export" && values.help) {
     process.stdout.write(EXPORT_HELP);
+    return 0;
+  }
+  if (positionals[0] === "settings" && values.help) {
+    process.stdout.write(SETTINGS_HELP);
     return 0;
   }
   if (values.help || positionals.length === 0) {
@@ -123,6 +134,24 @@ async function main(argv: string[]): Promise<number> {
       },
     );
   const engine = new Engine({ store });
+  if (positionals[0] === "settings")
+    return settingsCommand(engine, {
+      ...(values.model !== undefined ? { model: values.model } : {}),
+      ...(values.effort !== undefined ? { effort: values.effort } : {}),
+      ...(values["sorting-model"] !== undefined
+        ? { "sorting-model": values["sorting-model"] }
+        : {}),
+      ...(values["sorting-effort"] !== undefined
+        ? { "sorting-effort": values["sorting-effort"] }
+        : {}),
+      ...(values["questions-model"] !== undefined
+        ? { "questions-model": values["questions-model"] }
+        : {}),
+      ...(values["questions-effort"] !== undefined
+        ? { "questions-effort": values["questions-effort"] }
+        : {}),
+      ...(values.reset ? { reset: true } : {}),
+    });
   if (positionals[0] === "doctor") return doctor(engine);
   if (positionals[0] === "open") {
     const server = await serveReader(engine, { port, dev: !!values.dev });
@@ -132,13 +161,17 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
 
+  // --model/--effort change this run only; everything else comes from the settings
   const models = ModelChoice.safeParse({
     main: { model: values.model, effort: values.effort },
-    light: { model: values["light-model"], effort: values["light-effort"] },
   });
   if (!models.success)
     throw new EngineError("INPUT_INVALID", "Unknown model or effort", {
       hint: "Effort is one of low, medium, high, xhigh, max; models look like opus or claude-opus-5-5.",
+    });
+  if (values.model && isExcludedModel(values.model))
+    throw new EngineError("INPUT_INVALID", `${values.model} is not used by this app`, {
+      hint: "Choose Opus, Sonnet or Fable.",
     });
 
   const input = positionals.join(" ");

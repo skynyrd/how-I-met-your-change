@@ -9,6 +9,7 @@ import {
   modelLabel,
   richTextToPlain,
   type StageRecord,
+  sentToText,
 } from "@himyc/schema";
 import { usageLine } from "./usage";
 
@@ -244,12 +245,7 @@ export function writtenBy(stages: StageRecord[]): string {
 /** The egress preview shown before consent (Epic 13 D13.1). */
 export function renderPreview(p: EgressPreview, opts: { allowLarge?: boolean } = {}): string {
   const plural = (n: number, w: string) => `${n.toLocaleString("en")} ${w}${n === 1 ? "" : "s"}`;
-  const models = (p.models ?? []).map(
-    (m) =>
-      `${m.label}${m.effort ? ` at ${m.effort} effort` : ""} for ${
-        m.role === "sorting" ? "sorting the changes" : "the analysis and writing"
-      }`,
-  );
+  const models = sentToText(p.models ?? []);
   const big = p.changedLines !== undefined && !!p.lineLimit && p.changedLines > p.lineLimit;
   return [
     "",

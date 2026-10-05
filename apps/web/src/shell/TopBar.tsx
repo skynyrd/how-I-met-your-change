@@ -31,6 +31,14 @@ export function TopBar({ source, basePath }: { source?: string; basePath?: strin
           </span>
         ) : null}
         <ClaudeStatus />
+        {api.connected ? (
+          <NavLink
+            to="/settings"
+            className={({ isActive }) => `${styles.settings}${isActive ? ` ${styles.active}` : ""}`}
+          >
+            Settings
+          </NavLink>
+        ) : null}
         <ThemeMenu />
       </nav>
     </header>

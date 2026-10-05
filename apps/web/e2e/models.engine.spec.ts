@@ -25,7 +25,49 @@ function makeRepo(): string {
   return dir;
 }
 
-test("models are named with their version: picker, progress, doctor", async ({ page }) => {
+test("one set of models in Settings, named with their version, never Haiku", async ({ page }) => {
+  await page.goto(`/settings#token=${ENGINE_TOKEN}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Models");
+  const main = page.getByLabel("Analysis and writing: model");
+  await expect(main.locator("option").first()).toHaveText("Default · Opus 5.5");
+  await expect(main.locator('option[value="opus"]')).toHaveText("Opus 5.5 · always the latest");
+  // a pinned version shows its exact id, so it never looks like an alias
+  await expect(main.locator('option[value="claude-sonnet-5-5"]')).toHaveText(
+    "Sonnet 5.5 — claude-sonnet-5-5",
+  );
+  expect(await main.locator("optgroup").nth(0).locator("option").allTextContents()).toEqual([
+    "Opus 5.5 · always the latest",
+    "Sonnet 5.5 · always the latest",
+    "Fable 5.1 · always the latest",
+  ]);
+  for (const group of ["Analysis and writing", "Sorting the changes", "Answering questions"])
+    await expect(page.getByLabel(`${group}: model`)).not.toContainText("Haiku");
+  // sorting and questions follow the analysis model unless chosen
+  await expect(page.getByLabel("Sorting the changes: model").locator("option").first()).toHaveText(
+    "Same as analysis · Opus 5.5",
+  );
+  // a change is saved at once (answered here without touching the shared engine's settings)
+  let saved: unknown;
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    saved = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        models: { light: { model: "sonnet" } },
+        effective: {
+          main: { model: "opus", label: "Opus 5.5" },
+          light: { model: "sonnet", label: "Sonnet 5.5" },
+          questions: { model: "opus", label: "Opus 5.5" },
+        },
+      },
+    });
+  });
+  await page.getByLabel("Sorting the changes: model").selectOption("sonnet");
+  await expect(page.getByRole("status")).toHaveText("Saved. The next story uses these models.");
+  expect(saved).toEqual({ models: { light: { model: "sonnet" } } });
+});
+
+test("a story says the models from Settings, and the run shows them", async ({ page }) => {
   const repo = makeRepo();
   await page.goto(`/new#token=${ENGINE_TOKEN}`);
   await page.getByRole("textbox", { name: "Folder" }).fill(repo);
@@ -34,36 +76,16 @@ test("models are named with their version: picker, progress, doctor", async ({ p
     .getByRole("list", { name: "Commits" })
     .getByRole("button", { name: /Read two values/ })
     .click();
-
-  // the picker names the default and every alias by the version it resolves to
-  const main = page.getByLabel("Analysis and writing: model");
-  await expect(main.locator("option").first()).toHaveText("Default · Opus 5.5");
-  await expect(main.locator('option[value="opus"]')).toHaveText("Opus 5.5 · always the latest");
-  // a pinned version shows its exact id, so it never looks like an alias
-  await expect(main.locator('option[value="claude-sonnet-5-5"]')).toHaveText(
-    "Sonnet 5.5 — claude-sonnet-5-5",
-  );
-  // both groups in one order: Opus, Sonnet, Haiku, Fable
-  expect(await main.locator("optgroup").nth(0).locator("option").allTextContents()).toEqual([
-    "Opus 5.5 · always the latest",
-    "Sonnet 5.5 · always the latest",
-    "Haiku 4.5 · always the latest",
-    "Fable 5.1 · always the latest",
-  ]);
-  expect(
-    await main
-      .locator("optgroup")
-      .nth(1)
-      .locator("option")
-      .evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value)),
-  ).toEqual([
-    "claude-opus-5-5",
-    "claude-sonnet-5-5",
-    "claude-haiku-4-5-20251001",
-    "claude-fable-5-1",
-  ]);
-  await expect(page.getByLabel("Sorting the changes: model").locator("option").first()).toHaveText(
-    "Default · Haiku 4.5",
+  // no per-story picker: the line says what Settings chose, with a link there
+  await expect(page.getByLabel("Analysis and writing: model")).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("region", { name: /Tell the story/ })
+      .getByText("Opus 5.5 · default effort for the analysis, writing and sorting"),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Change in Settings" })).toHaveAttribute(
+    "href",
+    "/settings",
   );
 
   await page.getByRole("button", { name: "Tell the story →" }).first().click();
@@ -75,13 +97,14 @@ test("models are named with their version: picker, progress, doctor", async ({ p
   const models = page.getByRole("complementary", { name: "Models" });
   await expect(models).toContainText("Chosen for this story");
   await expect(models).toContainText(/Analysis and writing\s*Opus 5\.5/);
-  await expect(models).toContainText(/Sorting the changes\s*Haiku 4\.5/);
+  await expect(models).toContainText(/Sorting the changes\s*Opus 5\.5/);
+  await expect(models).not.toContainText("Haiku");
   await expect(models.getByText(/^Sorting the changes, batch 1$/)).toBeVisible();
   await expect(models).toContainText(/Calls so far · \d+/, { timeout: 15_000 });
   // while it runs, each stage says which model answers it
   const progress = page.getByRole("list", { name: "Progress" });
-  await expect(progress).toContainText(/(with|done by) Haiku 4\.5/);
   await expect(progress).toContainText(/(with|done by) Opus 5\.5/);
+  await expect(progress).not.toContainText("Haiku");
 
   await expect(page).toHaveURL(/\/s\/[0-9a-f]{16}$/, { timeout: 30_000 });
   const id = page.url().split("/s/")[1]!;
@@ -104,5 +127,4 @@ test("models are named with their version: picker, progress, doctor", async ({ p
   await page.goto("/doctor");
   const calls = page.getByRole("table");
   await expect(calls).toContainText("Opus 5.5");
-  await expect(calls).toContainText("Haiku 4.5");
 });

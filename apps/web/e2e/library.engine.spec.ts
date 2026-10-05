@@ -265,7 +265,7 @@ test("a run stopped for its size is a card with its repository, change and model
   await expect(card.getByTitle(repo, { exact: true })).toHaveText(new RegExp(basename(repo)));
   await expect(card).toContainText(/commit [0-9a-f]{7}/);
   await expect(card).toContainText("Opus 5.5");
-  await expect(card).toContainText("Haiku 4.5");
+  await expect(card).not.toContainText("Haiku");
   await card.getByRole("button", { name: "Dismiss" }).click();
   await expect(card).toHaveCount(0);
   expect((await request.get(`/api/jobs/${jobId}`, { headers: auth })).status()).toBe(404);

@@ -17,8 +17,10 @@ import {
   type LibraryItem,
   libraryItem,
   type ModelOption,
+  type ModelSettings,
   type QuestionRequest,
   type RepoSummary,
+  type SettingsResponse,
   type SourceRef,
 } from "@himyc/schema";
 
@@ -196,6 +198,17 @@ export class ApiDataSource implements DataSource {
 
   async models(): Promise<ModelOption[]> {
     return (await (await this.request("/api/models")).json()) as ModelOption[];
+  }
+
+  /** The models every story and question uses (the Settings page). */
+  async settings(): Promise<SettingsResponse> {
+    return (await (await this.request("/api/settings")).json()) as SettingsResponse;
+  }
+
+  async saveSettings(models: ModelSettings): Promise<SettingsResponse> {
+    return (await (
+      await this.request("/api/settings", { method: "PUT", body: JSON.stringify({ models }) })
+    ).json()) as SettingsResponse;
   }
 
   async browse(path?: string): Promise<DirListing> {

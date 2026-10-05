@@ -196,7 +196,7 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
         });
         expect(e.preview.models).toEqual([
           { label: "Opus 5.5", role: "analysis and writing" },
-          { label: "Haiku 4.5", role: "sorting" },
+          { label: "Opus 5.5", role: "sorting" },
         ]);
         expect(e.preview.changedLines).toBeGreaterThan(0);
         // the size above which a run stops and asks, for the preview to warn before Send
@@ -227,7 +227,9 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
     expect(triage.some((e) => e.fraction === 1)).toBe(true);
     expect(progress.some((e) => e.activity === "thinking")).toBe(true);
     // …and says which model is answering, as Claude Code reports it
-    expect(triage.some((e) => e.model === "claude-haiku-4-5-20251001")).toBe(true);
+    // sorting follows the analysis model: no Haiku anywhere
+    expect(triage.some((e) => e.model === "claude-opus-5-5")).toBe(true);
+    expect(events.some((e) => JSON.stringify(e).includes("haiku"))).toBe(false);
     expect(progress.some((e) => e.stage === "present" && e.model === "claude-opus-5-5")).toBe(true);
 
     const done = events.at(-1) as Extract<JobEvent, { type: "done" }>;
@@ -255,7 +257,7 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
       note: "always the latest",
       resolvesTo: "claude-opus-5-5",
     });
-    expect(models.find((m) => m.id === "claude-haiku-4-5-20251001")?.label).toBe("Haiku 4.5");
+    expect(models.some((m) => m.id.includes("haiku"))).toBe(false);
 
     const library = (await (await call("/api/stories")).json()) as { id: string }[];
     expect(library.map((s) => s.id)).toContain(done.storyId);
@@ -498,7 +500,7 @@ describe.skipIf(process.platform === "win32")("telling a big change again (retry
     };
     expect(info.retryable).toBe(true);
     expect(info.change.label).toMatch(new RegExp(`^${basename(repo.dir)}@[0-9a-f]{7}$`));
-    expect(info.models.map((m) => m.label)).toEqual(["Opus 5.5", "Haiku 4.5"]);
+    expect(info.models.map((m) => m.label)).toEqual(["Opus 5.5", "Opus 5.5"]);
 
     // the failed run can be dismissed from the library
     expect((await call(`/api/jobs/${jobId}`, { method: "DELETE" })).status).toBe(204);
@@ -644,14 +646,47 @@ describe.skipIf(process.platform === "win32")("repository browser", () => {
       store: new Store(mkdtempSync(join(tmpdir(), "himyc-prof-"))),
       runner: new ClaudeCodeRunner({ command: [SMART_FAKE_CLAUDE] }),
     });
+    // with nothing saved, one model everywhere, never Haiku
+    expect(engine.profile().roles).toEqual({
+      analysis: "opus",
+      writing: "opus",
+      light: "opus",
+      questions: "opus",
+    });
+    expect(engine.profile().effort).toBeUndefined();
+    // a run's choice: sorting and questions follow it, model and effort
     const p = engine.profile({ main: { model: "claude-opus-5-5", effort: "xhigh" } });
-    expect(p.roles).toMatchObject({
+    expect(p.roles).toEqual({
       analysis: "claude-opus-5-5",
       writing: "claude-opus-5-5",
-      light: "haiku",
+      light: "claude-opus-5-5",
+      questions: "claude-opus-5-5",
     });
-    expect(p.effort).toEqual({ analysis: "xhigh", writing: "xhigh", questions: "xhigh" });
-    expect(engine.profile().effort).toBeUndefined();
+    expect(p.effort).toEqual({
+      analysis: "xhigh",
+      writing: "xhigh",
+      light: "xhigh",
+      questions: "xhigh",
+    });
+    // saved settings apply to every story; a group with its own model keeps its own effort
+    engine.saveModelSettings({
+      main: { model: "opus", effort: "max" },
+      light: { model: "sonnet" },
+      questions: { effort: "low" },
+    });
+    expect(engine.profile()).toMatchObject({
+      roles: { analysis: "opus", writing: "opus", light: "sonnet", questions: "opus" },
+      effort: { analysis: "max", writing: "max", questions: "low" },
+    });
+    expect(engine.profile().effort?.light).toBeUndefined();
+    expect(engine.settings().effective).toEqual({
+      main: { model: "opus", label: "Opus 5.5", effort: "max" },
+      light: { model: "sonnet", label: "Sonnet 5.5" },
+      questions: { model: "opus", label: "Opus 5.5", effort: "low" },
+    });
+    expect(() => engine.saveModelSettings({ light: { model: "haiku" } })).toThrow(
+      /Haiku is not used/,
+    );
   });
 
   it("labels aliases with the version they last resolved to", async () => {
@@ -664,17 +699,14 @@ describe.skipIf(process.platform === "win32")("repository browser", () => {
     expect(before.map((m) => m.label)).toEqual([
       "Opus 5.5",
       "Sonnet 5.5",
-      "Haiku 4.5",
       "Fable 5.1",
       "Fable 5.1",
       "Opus 5.5",
       "Sonnet 5.5",
-      "Haiku 4.5",
     ]);
     expect(before.filter((m) => m.note === "always the latest").map((m) => m.id)).toEqual([
       "opus",
       "sonnet",
-      "haiku",
       "fable",
     ]);
 
@@ -694,7 +726,7 @@ describe.skipIf(process.platform === "win32")("repository browser", () => {
       label: "Opus 6.0",
       resolvesTo: "claude-opus-6-0",
     });
-    expect(after.find((m) => m.id === "haiku")?.label).toBe("Haiku 4.5");
+    expect(after.find((m) => m.id === "haiku")).toBeUndefined();
     expect(after.find((m) => m.id === "sonnet")?.label).toBe("Sonnet 5.5");
     expect(JSON.parse(readFileSync(join(data, "models.json"), "utf8"))).toMatchObject({
       opus: { model: "claude-opus-6-0" },

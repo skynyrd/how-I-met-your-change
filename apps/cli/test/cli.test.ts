@@ -62,9 +62,7 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(r.stderr).toContain("This story will send code to Anthropic");
     // the change, the models that will read it (with versions) and its size, as in the browser
     expect(r.stderr).toMatch(/ {2}Change {9}\S+@[0-9a-f]{7} · Make a configurable/);
-    expect(r.stderr).toContain(
-      "  Sent to        Opus 5.5 for the analysis and writing; Haiku 4.5 for sorting the changes",
-    );
+    expect(r.stderr).toContain("  Sent to        Opus 5.5 for the analysis, writing and sorting");
     expect(r.stderr).toMatch(/ {2}Size {11}[\d,]+ changed lines? to read/);
     expect(r.stderr).toContain("Never sent     1 generated/lock/vendored/binary file");
     expect(r.stderr).toContain("Re-run with --yes");
@@ -87,7 +85,8 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(r.stderr).toContain("Looking around the repository");
     expect(r.stderr).toContain("read file src/a.ts (head)");
     // stage lines name the model that answered, with its version
-    expect(r.stderr).toMatch(/1 meaningful, 0 supporting, 2 other · Haiku 4\.5/);
+    expect(r.stderr).toMatch(/1 meaningful, 0 supporting, 2 other · Opus 5\.5/);
+    expect(r.stderr).not.toContain("Haiku"); // never used
     expect(r.stderr).toContain("1 concept · Opus 5.5");
     expect(story.provenance.stages.every((s) => s.servedModel)).toBe(true);
     // every diff block of the step has a walkthrough note, and nothing was "too long"
@@ -107,7 +106,7 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     );
     // the investigation used tools, so it took more than one round trip
     expect(lines.find((l) => l.startsWith("investigate"))).toMatch(/Opus 5\.5 .* 2$/);
-    expect(lines.find((l) => l.startsWith("triage"))).toContain("Haiku 4.5");
+    expect(lines.find((l) => l.startsWith("triage"))).toContain("Opus 5.5");
     expect(r.stdout).toContain("6 model calls");
     expect(r.stdout).toMatch(
       /Model use: [\d.]+k? tokens in \(\d+% read from cache\) · [\d.]+k? out/,
@@ -134,13 +133,13 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(usage.stdout).toContain("from the stage cache, free");
     expect(usage.stdout).toContain("0 model calls (6 served from the stage cache)");
     expect(usage.stdout).not.toContain("reported no token counts");
-    expect(r.stdout).toContain("Written by Opus 5.5 · sorted by Haiku 4.5"); // kept from the cache
+    expect(r.stdout).toContain("Written by Opus 5.5 · sorted by Opus 5.5"); // kept from the cache
     const ls = himyc(["ls"], { HIMYC_DATA_DIR: data });
     expect(ls.stdout).toContain("complete");
     // a line tells stories apart: the repository, the change and the models
     expect(ls.stdout).toContain(basename(repo.dir));
     expect(ls.stdout).toMatch(/commit [0-9a-f]{7}/);
-    expect(ls.stdout).toContain("Opus 5.5 · Haiku 4.5");
+    expect(ls.stdout).toContain("Opus 5.5");
   });
 
   it("says which call took too long, with which model, and what Claude Code was doing", () => {
@@ -153,13 +152,36 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/✗ Claude Code took too long to answer: no answer after \ds/);
     expect(r.stderr).toMatch(/Call: +Sorting the changes, batch 1/);
-    expect(r.stderr).toMatch(/Model: +Haiku 4\.5/);
+    expect(r.stderr).toMatch(/Model: +Opus 5\.5/);
     expect(r.stderr).toMatch(
       /What it was doing: +.*; Claude Code retried the API 2 times \(overloaded_error 529\)/,
     );
     expect(r.stderr).toContain("Claude Code said:  API Error: 529 overloaded_error, retrying");
     expect(r.stderr).toMatch(/Log: +\S+triage_1\.jsonl/);
     expect(r.stderr).toContain("Anthropic's API was busy or limiting requests");
+  });
+
+  it("keeps one set of models for every story, and never Haiku", () => {
+    const home = mkdtempSync(join(tmpdir(), "himyc-cli-settings-"));
+    const set = himyc(["settings", "--effort", "xhigh", "--sorting-model", "sonnet"], {
+      HIMYC_DATA_DIR: home,
+    });
+    expect(set.status).toBe(0);
+    expect(set.stdout).toMatch(/Analysis and writing +Opus 5\.5 · xhigh effort/);
+    expect(set.stdout).toMatch(/Sorting the changes +Sonnet 5\.5 · Claude Code's default effort/);
+    expect(set.stdout).toMatch(
+      /Answering questions +Opus 5\.5 · xhigh effort +\(same as analysis and writing\)/,
+    );
+    // the next story uses them, without any flag
+    const r = himyc([repo.dir], { HIMYC_CLAUDE_BIN: FAKE, HIMYC_DATA_DIR: home });
+    expect(r.stderr).toContain(
+      "Sent to        Opus 5.5 at xhigh effort for the analysis and writing; Sonnet 5.5 for sorting the changes",
+    );
+    const haiku = himyc(["settings", "--sorting-model", "haiku"], { HIMYC_DATA_DIR: home });
+    expect(haiku.status).toBe(1);
+    expect(haiku.stderr).toContain("haiku is not used by this app");
+    const reset = himyc(["settings", "--reset"], { HIMYC_DATA_DIR: home });
+    expect(reset.stdout).toMatch(/Sorting the changes +Opus 5\.5/);
   });
 
   it("explains a missing Claude Code", () => {

@@ -184,8 +184,8 @@ answer as it is written. The pipeline's `ProgressTracker` turns that into:
 
 Stages that can't be counted show a sliding bar, never an invented
 percentage. Progress events also carry the **model that answers** the stage,
-as Claude Code reports it in its init event (`claude-haiku-4-5-20251001`), so
-the running page and the CLI can say "with Haiku 4.5".
+as Claude Code reports it in its init event (`claude-opus-5-5`), so
+the running page and the CLI can say "with Opus 5.5".
 
 ## Which model wrote it
 
@@ -194,7 +194,7 @@ for (`opus`), the model that actually answered (`servedModel`,
 `claude-opus-5-5`) and the effort. A stage served from the cache keeps what
 was recorded when it ran. Answers to questions record their `servedModel`
 too. Everything human-facing names models with `modelLabel()` from
-`@himyc/schema` ("Opus 5.5", "Haiku 4.5").
+`@himyc/schema` ("Opus 5.5", "Sonnet 5.5").
 
 ## Questions
 

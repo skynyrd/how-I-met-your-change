@@ -18,6 +18,7 @@ import {
   LIBRARY_CARD_VERSION,
   type LibraryItem,
   libraryItem,
+  type ModelSettings,
 } from "@himyc/schema";
 
 /** Platform data directory (XDG / macOS / Windows), overridable via HIMYC_DATA_DIR. */
@@ -196,6 +197,15 @@ export class Store {
     writeJson(join(this.root, "settings.json"), s);
   }
 
+  /** The models for every story and question; empty: the defaults. */
+  modelSettings(): ModelSettings {
+    return this.settings().models ?? {};
+  }
+
+  saveModelSettings(models: ModelSettings) {
+    this.saveSettings({ ...this.settings(), models });
+  }
+
   /** Local repositories stories were made from, newest first (for the repository browser). */
   recentRepos(): string[] {
     return this.settings().recentRepos ?? [];
@@ -246,4 +256,6 @@ export interface Settings {
   recentRepos?: string[];
   activeProfile?: string;
   investigation?: { enabled: boolean; maxCalls: number; maxBytes: number };
+  /** The models for every story and question (Settings page, `himyc settings`). */
+  models?: ModelSettings;
 }

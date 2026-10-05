@@ -185,3 +185,15 @@
   overflow: visible;
   clip-path: none;
 }
+
+/* the models every story uses, set once */
+.settings {
+  white-space: nowrap;
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: var(--text-xs);
+}
+
+.settings:hover {
+  color: var(--ink);
+}

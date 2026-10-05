@@ -27,11 +27,14 @@ import {
   describeSource,
   type EgressPreview,
   EngineError,
+  isExcludedModel,
   isModelAlias,
   type ModelChoice,
   type ModelOption,
   type ModelSetting,
+  type ModelSettings,
   modelLabel,
+  type SettingsResponse,
   type SourceRef,
 } from "@himyc/schema";
 import {
@@ -149,39 +152,84 @@ export class Engine {
   }
 
   /** The default profile with the user's model and effort choices applied. */
+  /**
+   * The profile for a run: the saved settings (Settings page, `himyc
+   * settings`), with a run's own choice (CLI flags) on top. Sorting and
+   * questions follow the analysis model and its effort unless set.
+   */
   profile(choice: ModelChoice = {}): Profile {
     const base = { ...DEFAULT_PROFILES["claude-plan"]!, runner: this.runner.info.id };
-    const main = choice.main?.model;
-    const light = choice.light?.model;
-    const roles = {
-      ...base.roles,
-      ...(main ? { analysis: main, writing: main, questions: main } : {}),
-      ...(light ? { light } : {}),
-    };
-    const effort: Profile["effort"] = {};
-    if (choice.main?.effort)
-      Object.assign(effort, {
-        analysis: choice.main.effort,
-        writing: choice.main.effort,
-        questions: choice.main.effort,
-      });
-    if (choice.light?.effort) effort.light = choice.light.effort;
+    const saved = this.store.modelSettings();
+    // a run's choice wins field by field; an unset field keeps the saved one
+    const given = (s: ModelSetting | undefined): ModelSetting | undefined =>
+      s && (s.model || s.effort)
+        ? { ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}) }
+        : undefined;
+    const main = { ...given(saved.main), ...given(choice.main) };
+    const mainModel = main.model ?? base.default;
+    // a group with no model of its own follows the analysis model, at its effort
+    const follow = (s: ModelSetting | undefined) => ({
+      model: s?.model ?? mainModel,
+      effort: s?.effort ?? (s?.model ? undefined : main.effort),
+    });
+    const light = follow(given(choice.light) ?? given(saved.light));
+    const questions = follow(saved.questions);
+    const effort: NonNullable<Profile["effort"]> = {};
+    if (main.effort) Object.assign(effort, { analysis: main.effort, writing: main.effort });
+    if (light.effort) effort.light = light.effort;
+    if (questions.effort) effort.questions = questions.effort;
     return {
       runner: base.runner,
-      default: main ?? base.default,
-      roles,
+      default: mainModel,
+      roles: {
+        analysis: mainModel,
+        writing: mainModel,
+        light: light.model,
+        questions: questions.model,
+      },
       ...(Object.keys(effort).length ? { effort } : {}),
     };
   }
 
-  /** Profile for answering questions: the chosen model (default sonnet) and effort. */
+  /** Profile for answering questions: the settings' questions model and effort. */
   questionProfile(setting?: ModelSetting): Profile {
     const base = this.profile();
+    if (!setting?.model && !setting?.effort) return base;
     return {
       ...base,
-      roles: { ...base.roles, ...(setting?.model ? { questions: setting.model } : {}) },
-      ...(setting?.effort ? { effort: { questions: setting.effort } } : {}),
+      roles: { ...base.roles, ...(setting.model ? { questions: setting.model } : {}) },
+      effort: {
+        ...base.effort,
+        ...(setting.effort ? { questions: setting.effort } : {}),
+      },
     };
+  }
+
+  /** The saved model settings, and what they mean today (names with versions). */
+  settings(): SettingsResponse {
+    const p = this.profile();
+    const of = (model: string, effort?: string) => ({
+      model,
+      label: modelLabel(this.resolveModel(model)),
+      ...(effort ? { effort } : {}),
+    });
+    return {
+      models: this.store.modelSettings(),
+      effective: {
+        main: of(p.roles.writing ?? p.default, p.effort?.writing),
+        light: of(p.roles.light ?? p.default, p.effort?.light),
+        questions: of(p.roles.questions ?? p.default, p.effort?.questions),
+      },
+    };
+  }
+
+  saveModelSettings(models: ModelSettings) {
+    for (const s of [models.main, models.light, models.questions])
+      if (s?.model && isExcludedModel(s.model))
+        throw new EngineError("INPUT_INVALID", `${modelLabel(s.model)} is not used by this app`, {
+          hint: "Choose Opus, Sonnet or Fable.",
+        });
+    this.store.saveModelSettings(models);
   }
 
   repoKeyOf(ref: SourceRef): string {
@@ -198,7 +246,7 @@ export class Engine {
    * latest"); full names pin a version.
    */
   async models(): Promise<ModelOption[]> {
-    const aliases = await this.runner.listModels();
+    const aliases = (await this.runner.listModels()).filter((m) => !isExcludedModel(m.id));
     const served = this.servedModels();
     return [
       ...aliases.map((m) => {
@@ -210,7 +258,10 @@ export class Engine {
           ...(resolves ? { resolvesTo: resolves } : {}),
         };
       }),
-      ...PINNED_MODELS.map((id) => ({ id, label: modelLabel(id) })),
+      ...PINNED_MODELS.filter((id) => !isExcludedModel(id)).map((id) => ({
+        id,
+        label: modelLabel(id),
+      })),
     ];
   }
 
@@ -278,8 +329,8 @@ export class Engine {
       ...(effort ? { effort } : {}),
     });
     return [
-      entry("analysis and writing", p.roles.writing ?? p.default, choice.main?.effort),
-      entry("sorting", p.roles.light ?? p.default, choice.light?.effort),
+      entry("analysis and writing", p.roles.writing ?? p.default, p.effort?.writing),
+      entry("sorting", p.roles.light ?? p.default, p.effort?.light),
     ];
   }
 

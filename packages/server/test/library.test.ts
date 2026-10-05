@@ -213,14 +213,14 @@ describe("the library API (Epic 16)", () => {
       sourceKind: "branch",
       sourceLabel: "branch feature",
       models: [
+        // sorting follows the analysis model: one model for the whole run
         { model: "claude-sonnet-5-5", label: "Sonnet 5.5", efforts: ["high"], stages: 0 },
-        { model: "haiku", label: "Haiku 4.5", stages: 0 },
       ],
     });
     expect(list[2]).toMatchObject({
       repo: { name: "bovi" },
       sourceLabel: "commit 85b44e2",
-      models: [{ label: "Opus 5.5" }, { label: "Haiku 4.5" }],
+      models: [{ label: "Opus 5.5" }],
     });
   });
 

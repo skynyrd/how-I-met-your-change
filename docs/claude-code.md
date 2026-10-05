@@ -50,19 +50,20 @@ recorded and shown in the progress view.
 
 ## Models and effort
 
-Roles map to models through a profile:
+Roles map to models through a profile built from your settings (the
+**Settings** page or `himyc settings`, stored in `<data dir>/settings.json`):
 
 | Role | Used for | Default |
 |---|---|---|
-| light | sorting the changes | `haiku` |
 | analysis | investigation, structure | `opus` |
 | writing | narrative, steps, synthesis | `opus` |
-| questions | answering questions | `sonnet` |
+| light | sorting the changes | same as analysis and writing |
+| questions | answering questions | same as analysis and writing |
 
-You can change the analysis/writing model and effort, the sorting model and
-effort (browser or `--model`, `--effort`, `--light-model`, `--light-effort`)
-and, per question, the answering model and effort. Aliases (`opus`, `sonnet`,
-`haiku`, `fable`) follow the latest version; full names
+The settings are global: there is no choice per story or per question. In a
+terminal, `--model` and `--effort` change one run only. Haiku is never used:
+it is not offered, and the engine refuses it in settings and flags. Aliases
+(`opus`, `sonnet`, `fable`) follow the latest version; full names
 (`claude-opus-5-5`…) pin one. Effort is passed as `--effort`. At most two
 Claude Code calls run at once.
 
@@ -77,10 +78,10 @@ model pickers label an alias with the version it resolves to today ("Opus
 5.5 · always the latest"): the engine keeps a tiny map in
 `<data dir>/models.json` of what each alias last resolved to — updated
 whenever a call reports its model — and falls back to the table it shipped
-with (Opus 5.5, Sonnet 5.5, Haiku 4.5, Fable 5.1). The running page, the
-CLI's progress lines and summary ("Written by Opus 5.5 at xhigh · sorted by
-Haiku 4.5"), each answer ("Sonnet 5.5 · 12s") and the Doctor page show the
-model that actually answered.
+with (Opus 5.5, Sonnet 5.5, Fable 5.1). The running page (with its
+**Models** column), the CLI's progress lines and summary ("Written by Opus 5.5
+at xhigh · sorted by Opus 5.5"), each answer ("Opus 5.5 · 12s") and the Doctor
+page show the model that actually answered.
 
 ## What you can see
 

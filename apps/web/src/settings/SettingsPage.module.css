@@ -1,0 +1,26 @@
+.lede {
+  margin-top: var(--s-4);
+  max-width: var(--measure);
+  color: var(--ink-2);
+}
+
+.status,
+.small,
+.error {
+  margin-top: var(--s-4);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.status:empty {
+  display: none;
+}
+
+.small {
+  font-size: var(--text-xs);
+}
+
+.error {
+  color: var(--diff-del-ink);
+}

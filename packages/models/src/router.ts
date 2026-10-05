@@ -23,7 +23,8 @@ export const DEFAULT_PROFILES: Record<string, Profile> = {
   "claude-plan": {
     runner: "claude-code-cli",
     default: "opus",
-    roles: { analysis: "opus", writing: "opus", questions: "sonnet", light: "haiku" },
+    // one model everywhere unless the settings say otherwise (never Haiku)
+    roles: { analysis: "opus", writing: "opus", questions: "opus", light: "opus" },
   },
   "claude-api": {
     runner: "anthropic-api",
@@ -31,8 +32,8 @@ export const DEFAULT_PROFILES: Record<string, Profile> = {
     roles: {
       analysis: "claude-opus-5-5",
       writing: "claude-opus-5-5",
-      questions: "claude-sonnet-5-5",
-      light: "claude-haiku-4-5-20251001",
+      questions: "claude-opus-5-5",
+      light: "claude-opus-5-5",
     },
   },
 };

@@ -200,11 +200,13 @@ test("browse: one pick per tab, a live range, and a slim bar that tells the pick
   const bar = page.getByRole("complementary", { name: "The change you picked" });
   await expect(bar).toBeVisible();
   await expect(bar).toContainText(`${name}@${shas[19]!.slice(0, 7)}`);
-  await expect(bar).toContainText("Opus 5.5 · Haiku 4.5");
+  await expect(bar).toContainText(
+    "Opus 5.5 · default effort for the analysis, writing and sorting",
+  );
   // the models are never cut short: the pick gives way first, on a phone too
   const clipped = () =>
     bar
-      .getByText("Opus 5.5 · Haiku 4.5")
+      .getByText("Opus 5.5 · default effort for the analysis, writing and sorting")
       .evaluate(
         (el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().width < 8,
       );

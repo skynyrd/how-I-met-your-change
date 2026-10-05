@@ -95,3 +95,27 @@ export function failureFacts(details: Record<string, unknown> | undefined): [str
   ];
   return facts.filter(([, v]) => v);
 }
+
+/**
+ * The models a run sends code to, as the consent preview says it: one line
+ * when sorting uses the same model and effort as the rest ("Opus 5.5 at xhigh
+ * effort for the analysis, writing and sorting"), else one per group.
+ */
+export function sentToText(
+  models: {
+    label: string;
+    effort?: string | undefined;
+    role: "analysis and writing" | "sorting";
+  }[],
+): string[] {
+  const at = (m: { label: string; effort?: string | undefined }) =>
+    `${m.label}${m.effort ? ` at ${m.effort} effort` : ""}`;
+  const main = models.find((m) => m.role === "analysis and writing");
+  const sorting = models.find((m) => m.role === "sorting");
+  if (main && sorting && at(main) === at(sorting))
+    return [`${at(main)} for the analysis, writing and sorting`];
+  return models.map(
+    (m) =>
+      `${at(m)} for ${m.role === "sorting" ? "sorting the changes" : "the analysis and writing"}`,
+  );
+}

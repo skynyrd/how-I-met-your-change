@@ -23,6 +23,7 @@ import { DoctorPage } from "./doctor/DoctorPage";
 import { HomePage } from "./home/HomePage";
 import { NewStoryPage } from "./new/NewStoryPage";
 import { RunningStory } from "./run/RunningStory";
+import { SettingsPage } from "./settings/SettingsPage";
 import { TopBar } from "./shell/TopBar";
 import { SpecimenPage } from "./specimen/SpecimenPage";
 import { StoryStepper } from "./story/StoryStepper";
@@ -38,6 +39,7 @@ export function App() {
         <Route path="/" element={<HomePage sources={[api, fixtures]} api={api} />} />
         <Route path="/run/:jobId" element={<RunRoute />} />
         <Route path="/doctor" element={<DoctorPage api={api} />} />
+        <Route path="/settings" element={<SettingsPage api={api} />} />
         <Route path="/new" element={<NewStoryPage api={api} />} />
         <Route path="/specimen" element={<SpecimenPage />} />
         <Route

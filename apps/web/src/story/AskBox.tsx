@@ -1,10 +1,4 @@
-import {
-  type Answer,
-  type EffortLevel,
-  type ModelOption,
-  type ModelSetting,
-  richTextToPlain,
-} from "@himyc/schema";
+import { type Answer, richTextToPlain } from "@himyc/schema";
 import {
   type FormEvent,
   forwardRef,
@@ -14,22 +8,11 @@ import {
   useRef,
   useState,
 } from "react";
+import { Link } from "react-router";
 import { type ApiDataSource, isOfflinePage } from "../data/source";
-import { ModelOptions } from "../new/ModelOptions";
-import { EFFORT_LEVELS } from "../new/modelChoice";
-import { answerMeta, labelFor } from "../new/modelNames";
+import { answerMeta } from "../new/modelNames";
 import styles from "./AskBox.module.css";
 import { Markdown } from "./Markdown";
-
-const MODEL_KEY = "himyc-question-model";
-
-function loadSetting(): ModelSetting {
-  try {
-    return JSON.parse(localStorage.getItem(MODEL_KEY) ?? "{}") as ModelSetting;
-  } catch {
-    return {};
-  }
-}
 
 interface Live {
   question: string;
@@ -87,8 +70,8 @@ export const AskBox = forwardRef<
 ) {
   const [question, setQuestion] = useState("");
   const [live, setLive] = useState<Live | null>(null);
-  const [models, setModels] = useState<ModelOption[]>([]);
-  const [setting, setSetting] = useState<ModelSetting>(loadSetting);
+  /** Who answers: the questions model from Settings ("Opus 5.5"). */
+  const [answerer, setAnswerer] = useState<string>("");
   const input = useRef<HTMLTextAreaElement>(null);
   const abort = useRef<AbortController | null>(null);
   const titleId = useId();
@@ -103,9 +86,9 @@ export const AskBox = forwardRef<
   useEffect(() => {
     if (!enabled || !showForm) return;
     api
-      .models()
-      .then(setModels)
-      .catch(() => setModels([]));
+      .settings()
+      .then((s) => setAnswerer(s.effective.questions.label))
+      .catch(() => setAnswerer(""));
   }, [api, enabled, showForm]);
   // leaving the step stops following an answer; moving on from a note does not
   // (the answer still arrives, and its note's row counts it)
@@ -125,16 +108,6 @@ export const AskBox = forwardRef<
     el.scrollIntoView({ block: "nearest" });
   }, [forNote, open, enabled]);
 
-  const choose = (patch: Partial<ModelSetting>) => {
-    const next = { ...setting, ...patch };
-    if (!next.model) delete next.model;
-    if (!next.effort) delete next.effort;
-    setSetting(next);
-    try {
-      localStorage.setItem(MODEL_KEY, JSON.stringify(next));
-    } catch {}
-  };
-
   const ask = async (q: string) => {
     const text = q.trim();
     if (!text || !enabled || live) return;
@@ -146,14 +119,13 @@ export const AskBox = forwardRef<
       question: text,
       ...(focus ? { note: focus } : {}),
       text: "",
-      status: `Asking ${labelFor(setting.model ?? "sonnet", models)}`,
+      status: answerer ? `Asking ${answerer}` : "Asking Claude",
     });
     try {
       const { answerId } = await api.ask(storyId!, {
         question: text,
         stepId,
         ...(focus ? { note: focus } : {}),
-        ...(setting.model || setting.effort ? { model: setting } : {}),
       });
       await api.followAnswer(
         answerId,
@@ -271,31 +243,15 @@ export const AskBox = forwardRef<
             disabled={!!live}
           />
           <div className={styles.controls}>
-            <label className={styles.select}>
-              <span className="visually-hidden">Model for answers</span>
-              <select
-                value={setting.model ?? ""}
-                onChange={(e) => choose({ model: e.target.value })}
-                aria-label="Model for answers"
+            {answerer ? (
+              <Link
+                to="/settings"
+                className={styles.answerer}
+                title="The model for questions, in Settings"
               >
-                <ModelOptions models={models} defaultModel="sonnet" />
-              </select>
-            </label>
-            <label className={styles.select}>
-              <span className="visually-hidden">Effort for answers</span>
-              <select
-                value={setting.effort ?? ""}
-                onChange={(e) => choose({ effort: e.target.value as EffortLevel })}
-                aria-label="Effort for answers"
-              >
-                <option value="">Default effort</option>
-                {EFFORT_LEVELS.map((x) => (
-                  <option key={x} value={x}>
-                    {x}
-                  </option>
-                ))}
-              </select>
-            </label>
+                {answerer}
+              </Link>
+            ) : null}
             <button type="submit" className={styles.go} disabled={!question.trim() || !!live}>
               Ask <span aria-hidden="true">↵</span>
             </button>

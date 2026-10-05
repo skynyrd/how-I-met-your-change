@@ -57,7 +57,7 @@ rule of the system: **the model selects; it never invents coordinates.**
 Before the first model call for a repository, you see an **egress preview**:
 the change (`bovi@85b44e2` and its subject), the models it goes to with their
 versions and what each does (`Opus 5.5` for the analysis and writing,
-`Haiku 4.5` for sorting the changes), which repository, how many files and
+sorting the changes — one line when they are the same), which repository, how many files and
 kilobytes of diff, its size in story-relevant changed lines, what else is
 included (description, commit messages, linked issues, a README excerpt),
 whether the model may read more files, which files are *never* sent
@@ -78,7 +78,7 @@ A **compact** plan of about 6 + N Claude Code calls (N = number of concepts):
 | Stage | What happens | Model role (default) |
 |---|---|---|
 | Set aside | Mechanical units (lockfiles, generated…) go straight to "Other changes" — never sent | — |
-| Sort | Every remaining unit is classified: meaningful, supporting or other, with a one-line summary; plus a brief of what the humans said | sorting (Haiku) |
+| Sort | Every remaining unit is classified: meaningful, supporting or other, with a one-line summary; plus a brief of what the humans said | sorting (same as analysis unless set) |
 | Investigate | For non-trivial changes, the model may read other files through read-only tools to understand how the code was reached and how it behaved before | analysis (Opus) |
 | Structure | Group units into **concepts** and choose the order to teach them | analysis |
 | Narrative | Write the headline, the problem (with evidence) and the solution | writing (Opus) |

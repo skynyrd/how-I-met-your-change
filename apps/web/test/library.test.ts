@@ -13,7 +13,8 @@ import {
   plainTitle,
   reposOf,
 } from "../src/home/libraryModel";
-import { defaultRange, modelsLine, rel, toldCommits } from "../src/new/browse";
+import { defaultRange, rel, toldCommits } from "../src/new/browse";
+import { modelsSummary } from "../src/new/ModelPicker";
 import { buildSteps } from "../src/story/walkthrough";
 
 const item = (id: string, repo: string, title: string, extra: Partial<LibraryItem> = {}) =>
@@ -190,15 +191,18 @@ describe("browsing a repository for a new story", () => {
     ]);
   });
 
-  it("names the models a story would be told with", () => {
-    const models = [
-      { id: "opus", label: "Opus 5.5", note: "always the latest" },
-      { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
-    ];
-    expect(modelsLine({}, models)).toBe("Opus 5.5 · Haiku");
+  it("says the models from Settings in one line", () => {
+    const opus = { model: "opus", label: "Opus 5.5" };
+    expect(modelsSummary({ main: opus, light: opus, questions: opus })).toBe(
+      "Opus 5.5 · default effort for the analysis, writing and sorting",
+    );
     expect(
-      modelsLine({ main: { model: "claude-sonnet-5-5", effort: "high" }, light: {} }, models),
-    ).toBe("Sonnet 5.5 high · Haiku");
+      modelsSummary({
+        main: { ...opus, effort: "xhigh" },
+        light: { model: "sonnet", label: "Sonnet 5.5" },
+        questions: opus,
+      }),
+    ).toBe("Opus 5.5 · xhigh effort; sorting with Sonnet 5.5 · default effort");
   });
 });
 

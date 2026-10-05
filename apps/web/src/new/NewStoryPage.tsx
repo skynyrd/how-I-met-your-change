@@ -1,11 +1,16 @@
-import type { CommitSummary, DirListing, ModelOption, RepoSummary, SourceRef } from "@himyc/schema";
+import type {
+  CommitSummary,
+  DirListing,
+  RepoSummary,
+  SettingsResponse,
+  SourceRef,
+} from "@himyc/schema";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { type ApiDataSource, errorText, type StoryListItem } from "../data/source";
 import { TopBar } from "../shell/TopBar";
-import { defaultRange, modelsLine, rel, toldCommits } from "./browse";
-import { ModelPicker } from "./ModelPicker";
-import { cleanChoice, useModelChoice } from "./modelChoice";
+import { defaultRange, rel, toldCommits } from "./browse";
+import { modelsSummary } from "./ModelPicker";
 import styles from "./NewStory.module.css";
 
 type Tab = "commits" | "branches" | "range";
@@ -39,14 +44,13 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
   const [picked, setPicked] = useState<{ commits?: Selection; branches?: Selection }>({});
   const [range, setRange] = useState({ base: "", head: "", mergeBase: true });
   const [rangeCheck, setRangeCheck] = useState<RangeCheck>({ state: "checking" });
-  const [models, setModels] = useState<ModelOption[]>([]);
-  const [choice, setChoice] = useModelChoice();
+  // the models come from Settings: one choice for every story
+  const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [investigation, setInvestigation] = useState(true);
   const [told, setTold] = useState<StoryListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const goRef = useRef<HTMLParagraphElement>(null);
-  const modelsRef = useRef<HTMLDivElement>(null);
   const [goInView, setGoInView] = useState(true);
 
   useEffect(() => {
@@ -90,10 +94,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
 
   useEffect(() => {
     if (!api.connected) return;
-    api
-      .models()
-      .then(setModels)
-      .catch(() => setModels([]));
+    api.settings().then(setSettings, () => setSettings(null));
   }, [api]);
 
   useEffect(() => {
@@ -242,7 +243,6 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
       const jobId = await api.create({
         input: chosen.label,
         source: chosen.ref,
-        models: cleanChoice(choice),
         investigation,
       });
       navigate(`/run/${jobId}`, { state: { input: chosen.label } });
@@ -259,10 +259,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
 
   const pick = (t: "commits" | "branches", s: Selection) => setPicked((p) => ({ ...p, [t]: s }));
 
-  const toModels = () => {
-    modelsRef.current?.scrollIntoView({ block: "center" });
-    modelsRef.current?.querySelector("select")?.focus({ preventScroll: true });
-  };
+  const modelsText = settings ? modelsSummary(settings.effective) : "";
 
   const showBar = hasChoice && !goInView;
 
@@ -565,9 +562,14 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
             <p className={styles.chosen}>
               <code>{chosen.label}</code>
             </p>
-            <div ref={modelsRef}>
-              <ModelPicker api={api} models={models} value={choice} onChange={setChoice} />
-            </div>
+            {settings ? (
+              <p className={styles.modelsLine}>
+                <span>{modelsText}</span>{" "}
+                <Link to="/settings" className={styles.link}>
+                  Change in Settings
+                </Link>
+              </p>
+            ) : null}
             <label className={styles.check}>
               <input
                 type="checkbox"
@@ -602,12 +604,12 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
               <code className={styles.barLabel} title={chosen.label}>
                 {chosen.label}
               </code>
-              <span className={styles.barModels}>{blocked ?? modelsLine(choice, models)}</span>
+              <span className={styles.barModels}>{blocked ?? modelsText}</span>
             </p>
             <p className={styles.barActions}>
-              <button type="button" className={styles.link} onClick={toModels}>
-                Models…
-              </button>
+              <Link to="/settings" className={styles.link}>
+                Settings
+              </Link>
               <button
                 type="button"
                 className={styles.primary}

@@ -54,16 +54,17 @@ Or follow **Browse a repository** (`/new`) and pick:
    **A range** — each tab keeps its own pick; a range is read as you type and
    can't be told when both ends are the same commit or one doesn't exist.
    Commits that already have a story say **Told · Open story →**.
-3. Once you pick, a slim bar at the bottom shows your pick, the models (for
-   example `Opus 5.5 · Haiku 4.5`; **Models…** changes them and the effort)
-   and **Tell the story →**.
+3. Once you pick, step 3 and a slim bar at the bottom show your pick, the
+   models from [Settings](#settings) (for example `Opus 5.5 · default effort
+   for the analysis, writing and sorting`, with a link to change them) and
+   **Tell the story →**. There is nothing to choose per story.
 
 ### Before anything is sent
 
 The first time a repository is used, a preview says what would leave your
 computer: the change (`bovi@85b44e2 · Capture a lunch paid at the counter`),
 which models it is sent to with their versions and what each does (`Opus 5.5
-for the analysis and writing`, `Haiku 4.5 for sorting the changes`), the
+for the analysis, writing and sorting`), the
 repository, how many files and kilobytes of diff, the size in changed lines,
 what else is included (description, commit messages, a README excerpt),
 whether the model may read more files, what is never sent (generated, lock,
@@ -84,13 +85,37 @@ it. The preview's **Size** row warns you first. The stop gives the size and
 two ways on: **Tell it anyway — takes longer and uses more of your plan**, or
 **Pick a smaller range**. In the terminal, add `--allow-large`.
 
+### Settings
+
+The models and effort are chosen once, for every story and every question:
+**Settings** in the top bar, or `himyc settings` in a terminal (both edit
+`settings.json` in your data directory).
+
+| Group | Default | What it does |
+|---|---|---|
+| Analysis and writing | Opus, Claude Code's default effort | Investigates, finds the concepts, writes every step |
+| Sorting the changes | Same as analysis and writing | Reads every change once and sorts what matters |
+| Answering questions | Same as analysis and writing | Answers what you ask about a story |
+
+A group set to "Same as analysis" uses the analysis model and its effort.
+Haiku is never used and isn't offered. Changes are saved at once and apply to
+the next story or question. A story told again with other models becomes a
+new story; the old one stays in your library.
+
+```sh
+himyc settings                                   # show them
+himyc settings --model opus --effort xhigh       # analysis and writing
+himyc settings --sorting-model sonnet            # a cheaper model for sorting
+himyc settings --questions-model same            # back to "same as analysis"
+himyc settings --reset                           # the defaults
+```
+
 ### Options
 
 | Option | Meaning |
 |---|---|
-| `--model <name>` | Model for analysis and writing (`opus`, `sonnet`, `fable`, or a full name such as `claude-opus-5-5`) |
-| `--effort <level>` | Effort for analysis and writing: `low`, `medium`, `high`, `xhigh`, `max` |
-| `--light-model`, `--light-effort` | The same for sorting the changes (default: `haiku`) |
+| `--model <name>` | This run only: model for analysis and writing (`opus`, `sonnet`, `fable`, or a full name such as `claude-opus-5-5`); sorting follows it unless Settings say otherwise |
+| `--effort <level>` | This run only: effort for analysis and writing: `low`, `medium`, `high`, `xhigh`, `max` |
 | `--no-investigation` | Don't let the model read files beyond the diff |
 | `--yes` | Accept the egress preview without asking |
 | `--allow-large` | Tell a change above the size limit (> 8,000 relevant lines) anyway |
@@ -98,7 +123,8 @@ two ways on: **Tell it anyway — takes longer and uses more of your plan**, or
 | `--port <n>` | Serve the reader on this port |
 | `--json`, `--out <file>` | Print the story JSON / also write `{story, bundle}` to a file |
 
-Other commands: `himyc ls` lists your stories (id, date, repository, change,
+Other commands: `himyc settings` shows or changes the models (see
+[Settings](#settings)), `himyc ls` lists your stories (id, date, repository, change,
 models, status, headline), `himyc open` opens the library, `himyc doctor`
 checks your setup and shows the most recent Claude Code calls, `himyc usage`
 shows the tokens each model call of a story used (the latest story, or give
@@ -115,7 +141,7 @@ The progress page lists the stages, each with a mark: ✓ done, a short bar for
 the stage running now, ○ still to come. It says what Claude is doing at that
 moment ("src/api/pagination.ts — “Rounds the page count up”", "The problem:
 “…”", "Opus 5.5 is thinking · 14s") and which model is working on each stage
-("with Haiku 4.5"). If Claude Code prints nothing for 45 seconds you'll see **Claude
+("with Opus 5.5"). If Claude Code prints nothing for 45 seconds you'll see **Claude
 Code is quiet** — see [troubleshooting](troubleshooting.md).
 
 On a wide screen, a **Models** column sits beside the progress:
@@ -153,7 +179,7 @@ of a local repository — hover it for the full path; two folders of the same
 name are told apart by their parent folder, `work/catalog-api`), the change
 (`PR #123`, `commit 5975565`, `branch feature`, `main..topic`), its status
 (**Partial** and **Failed** stand out), the models that wrote it with their
-versions (`Opus 5.5 · Haiku 4.5`; hover for effort and how many calls each
+versions (`Opus 5.5`; hover for effort and how many calls each
 made), and the number of files, steps and warnings. Click anywhere on a card
 to open it.
 
@@ -259,7 +285,7 @@ at its end the wheel goes on to the explanation below it.
   ("Parts of this story could not be written."); its warnings fold into one
   line ("2 notes about this story") you can open.
 - The end of the explanation pane says which models wrote the story, with
-  versions and effort ("Written by Opus 5.5 (xhigh) · sorted by Haiku 4.5").
+  versions and effort ("Written by Opus 5.5 (xhigh) · sorted by Opus 5.5").
 
 ### Keyboard and screen readers
 

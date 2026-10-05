@@ -50,14 +50,52 @@ export const ModelSetting = z.object({
 
 export type ModelSetting = z.infer<typeof ModelSetting>;
 
-/** Model + effort for the two groups of stages; unset fields keep the defaults. */
+/** Model + effort for the two groups of stages; unset fields keep the settings. */
 export const ModelChoice = z.object({
   /** Investigation, structure and all the writing. */
   main: ModelSetting.optional(),
-  /** Sorting every change (triage), which defaults to a fast model. */
+  /** Sorting every change (triage); unset follows `main`. */
   light: ModelSetting.optional(),
 });
 export type ModelChoice = z.infer<typeof ModelChoice>;
+
+/**
+ * The models every story and question uses, set once (the Settings page,
+ * `himyc settings`). Sorting and questions follow `main` unless set.
+ */
+export const ModelSettings = ModelChoice.extend({
+  /** Answering questions about a story; unset follows `main`. */
+  questions: ModelSetting.optional(),
+});
+export type ModelSettings = z.infer<typeof ModelSettings>;
+
+/** One group's model as it will run: the id, its name with the version, the effort. */
+export const EffectiveModel = z.object({
+  model: z.string(),
+  label: z.string(),
+  effort: z.string().optional(),
+});
+export type EffectiveModel = z.infer<typeof EffectiveModel>;
+
+/** GET/PUT /api/settings: what is saved, and what that means for the next story. */
+export const SettingsResponse = z.object({
+  models: ModelSettings,
+  effective: z.object({
+    main: EffectiveModel,
+    light: EffectiveModel,
+    questions: EffectiveModel,
+  }),
+});
+export type SettingsResponse = z.infer<typeof SettingsResponse>;
+
+/** Model families this product never uses (owner decision, 2026-10-05). */
+export const EXCLUDED_MODEL_FAMILIES = ["haiku"] as const;
+
+/** True for a model of an excluded family ("haiku", "claude-haiku-4-5-20251001"). */
+export function isExcludedModel(id: string): boolean {
+  const name = id.toLowerCase();
+  return EXCLUDED_MODEL_FAMILIES.some((f) => name.split(/[^a-z0-9]+/).includes(f));
+}
 
 export const ModelOption = z.object({
   id: z.string(),

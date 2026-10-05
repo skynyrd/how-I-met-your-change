@@ -1,6 +1,5 @@
 // Pure helpers for the "New story" page (unit-tested in test/library.test.ts).
-import type { LibraryItem, ModelChoice, ModelOption, RepoSummary } from "@himyc/schema";
-import { labelFor } from "./modelNames";
+import type { LibraryItem, RepoSummary } from "@himyc/schema";
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -45,11 +44,4 @@ export function toldCommits<T extends LibraryItem>(items: T[], root: string): Ma
     if (m && !out.has(m[1]!)) out.set(m[1]!, i);
   }
   return out;
-}
-
-/** "Opus 5.5 · Haiku 4.5": the two models a story would be told with, by version. */
-export function modelsLine(choice: ModelChoice, models: ModelOption[]): string {
-  const part = (setting: ModelChoice["main"], fallback: string) =>
-    `${labelFor(setting?.model ?? fallback, models)}${setting?.effort ? ` ${setting.effort}` : ""}`;
-  return [part(choice.main, "opus"), part(choice.light, "haiku")].join(" · ");
 }

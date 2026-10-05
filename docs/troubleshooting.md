@@ -29,7 +29,7 @@ to attach.
   | Fact | Example |
   |---|---|
   | Call | Sorting the changes, batch 2 |
-  | Model | Haiku 4.5 |
+  | Model | Opus 5.5 at xhigh effort |
   | What it was doing | Claude Code never started answering · the model was still thinking (48,210 characters so far) · Claude Code had printed nothing for the last 9 min · Claude Code retried the API 6 times (overloaded_error 529) |
   | Claude Code said | its last stderr lines |
   | Log | the call's diagnostics log |
@@ -62,7 +62,7 @@ to attach.
   `pnpm build:web` yourself.
 - **N changes could not be classified** — the sorting answer for those units
   stayed unusable even after retries; they are listed under Other changes. A
-  different sorting model (`--light-model sonnet`) usually helps on very large
+  different sorting model (Settings → Sorting the changes) usually helps on very large
   changes.
 - **Open stories through the link himyc prints** — the page was opened without
   the launch token. Use the link from the terminal, or run `pnpm himyc open`.

@@ -16,7 +16,6 @@ import {
   errorText,
   type StoryListItem,
 } from "../data/source";
-import { cleanChoice, useModelChoice } from "../new/modelChoice";
 import { TopBar } from "../shell/TopBar";
 import styles from "./HomePage.module.css";
 import { Library, ReferenceStories } from "./Library";
@@ -263,7 +262,6 @@ function NewStory({
   cwd: DirListing["cwdRepo"] | undefined;
 }) {
   const navigate = useNavigate();
-  const [choice] = useModelChoice();
   const [input, setInput] = useState("");
   const [error, setError] = useState<InputError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -275,7 +273,7 @@ function NewStory({
     setBusy(true);
     setError(null);
     try {
-      const jobId = await api.create({ input: value, models: cleanChoice(choice) });
+      const jobId = await api.create({ input: value });
       navigate(`/run/${jobId}`, { state: { input: value } });
     } catch (err) {
       // checked before any run starts: say what is wrong here, keep what was typed

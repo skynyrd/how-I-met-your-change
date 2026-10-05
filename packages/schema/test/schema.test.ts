@@ -5,6 +5,7 @@ import {
   extractTokens,
   failureFacts,
   indexInventory,
+  isExcludedModel,
   LIMITS,
   parseLineId,
   parseRichText,
@@ -12,6 +13,7 @@ import {
   resolveRef,
   richTextToPlain,
   STAGE_SCHEMAS,
+  sentToText,
   toJsonSchema,
   validateStory,
 } from "../src";
@@ -245,5 +247,28 @@ describe("model calls in words", () => {
       ["Log", "/data/logs/x-triage_2.jsonl"],
     ]);
     expect(failureFacts(undefined)).toEqual([]);
+  });
+});
+
+describe("what a run sends code to", () => {
+  it("says it once when sorting uses the same model", () => {
+    expect(
+      sentToText([
+        { label: "Opus 5.5", effort: "xhigh", role: "analysis and writing" },
+        { label: "Opus 5.5", effort: "xhigh", role: "sorting" },
+      ]),
+    ).toEqual(["Opus 5.5 at xhigh effort for the analysis, writing and sorting"]);
+    expect(
+      sentToText([
+        { label: "Opus 5.5", role: "analysis and writing" },
+        { label: "Sonnet 5.5", role: "sorting" },
+      ]),
+    ).toEqual(["Opus 5.5 for the analysis and writing", "Sonnet 5.5 for sorting the changes"]);
+  });
+
+  it("never offers Haiku", () => {
+    expect(isExcludedModel("haiku")).toBe(true);
+    expect(isExcludedModel("claude-haiku-4-5-20251001")).toBe(true);
+    expect(isExcludedModel("claude-opus-5-5")).toBe(false);
   });
 });

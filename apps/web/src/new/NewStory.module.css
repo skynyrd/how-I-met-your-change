@@ -554,3 +554,11 @@
     justify-content: space-between;
   }
 }
+
+/* the models from Settings, said once before the button */
+.models-line {
+  margin-top: var(--s-4);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}

@@ -15,7 +15,7 @@ about this size (measured at roughly 4 characters a token):
 
 | Call | Model | Sent |
 |---|---|---|
-| Sort (two batches) | Haiku | 13k + 7k |
+| Sort (two batches) | the analysis model, unless Settings choose another | 13k + 7k |
 | Investigate | Opus, with read-only tools | 19k for the first turn, more for each later turn |
 | Structure | Opus | 22k |
 | Narrative | Opus | 22k |
@@ -82,7 +82,7 @@ story's id (from `himyc ls`) to see another one:
 
 ```
 call              model      effort  input  cached  output  turns
-triage:1          Haiku 4.5          13.4k       0    1.4k      1
+triage:1          Opus 5.5   xhigh   13.4k       0    1.4k      1
 investigate       Opus 5.5   xhigh   39.3k   19.5k      76      2
 present:C1        Opus 5.5   xhigh   22.3k       0    1.8k      1
 present:C1:notes  Opus 5.5   high     3.6k       0      96      1
@@ -116,4 +116,5 @@ Each of these uses fewer tokens and gives a story that knows less:
 | `--effort high` (or lower) | Less thinking on every analysis and writing call |
 | `--no-investigation` | No reads beyond the diff; the story can't say how the code is reached |
 | A smaller range | Fewer lines sent to every call |
-| `--model sonnet` | A smaller model for analysis and writing |
+| `--model sonnet` | A smaller model for analysis and writing (one run; or in Settings) |
+| Settings → Sorting the changes: Sonnet | Sorting reads the whole change once; a smaller model there costs less than Opus |

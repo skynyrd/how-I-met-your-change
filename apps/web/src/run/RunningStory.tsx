@@ -4,6 +4,7 @@ import {
   failureFacts,
   type JobEvent,
   modelLabel,
+  sentToText,
 } from "@himyc/schema";
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -758,16 +759,8 @@ function Consent({
         <dd>
           {preview.models?.length ? (
             <ul className={styles.models}>
-              {preview.models.map((m) => (
-                <li key={m.role}>
-                  <strong>{m.label}</strong>
-                  {m.effort ? ` at ${m.effort} effort` : ""}{" "}
-                  <span className={styles.role}>
-                    {m.role === "sorting"
-                      ? "for sorting the changes"
-                      : "for the analysis and writing"}
-                  </span>
-                </li>
+              {sentToText(preview.models).map((line) => (
+                <li key={line}>{line}</li>
               ))}
             </ul>
           ) : null}
