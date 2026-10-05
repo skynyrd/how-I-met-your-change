@@ -131,8 +131,39 @@ test.describe("back to the story", () => {
     await page.goto(`${STORY}/diff#file-F9`);
     const tree = page.getByRole("navigation", { name: "Changed files" });
     await expect(tree.locator("p", { hasText: /^d back to the story$/ })).toBeVisible();
-    await tree.getByRole("link", { name: "← Back to the story" }).click();
+    await tree.getByRole("link", { name: "Back to the story" }).click();
     await expect(page).toHaveURL(new RegExp(`${STORY}$`));
+  });
+});
+
+test.describe("the file list", () => {
+  test("All / Story / Other filters the list and the files", async ({ page }) => {
+    await page.goto(`${STORY}/diff`);
+    const tree = page.getByRole("navigation", { name: "Changed files" });
+    const filters = tree.getByRole("group", { name: "Filter files" });
+    await expect(filters.getByRole("radio", { name: "All" })).toBeChecked();
+    await expect(tree.getByRole("link", { name: /pnpm-lock\.yaml/ })).toBeVisible();
+    await expect(page.locator("#file-F4")).toHaveCount(1);
+    // Story: the story's and supporting files only, in the list and on the page
+    await filters.getByText("Story", { exact: true }).click();
+    await expect(filters.getByRole("radio", { name: "Story" })).toBeChecked();
+    await expect(tree.getByRole("link", { name: /pnpm-lock\.yaml/ })).toHaveCount(0);
+    await expect(tree.getByRole("link", { name: /keys\.ts/ })).toBeVisible();
+    await expect(page.locator("#file-F4")).toHaveCount(0);
+    // Other: only what the story set aside
+    await filters.getByText("Other", { exact: true }).click();
+    await expect(tree.getByRole("link", { name: /keys\.ts/ })).toHaveCount(0);
+    await expect(tree.getByRole("link", { name: /pnpm-lock\.yaml/ })).toBeVisible();
+  });
+
+  test("a file shows its step, and its step badge leads back to the story", async ({ page }) => {
+    await page.goto(`${STORY}/diff#file-F9`);
+    const file = page.locator("#file-F9");
+    const step = file.getByRole("button", { name: /^Step 5 · / });
+    await expect(step).toBeVisible();
+    await step.click();
+    await expect(page).toHaveURL(new RegExp(`${STORY}#c-`));
+    await expect(page.getByRole("navigation", { name: "Steps" })).toBeVisible();
   });
 });
 
@@ -145,8 +176,8 @@ test.describe("long lines", () => {
     await page.goto("/s/mock/diff#file-F3");
     const kotlin = page.locator("#file-F3");
     await expect(kotlin).toContainText("OrderAcceptanceService");
-    const wrap = page.getByRole("button", { name: "Wrap lines" });
-    await expect(wrap).toHaveAttribute("aria-pressed", "true");
+    const wrap = page.getByRole("switch", { name: "Wrap lines" });
+    await expect(wrap).toBeChecked();
     const scroller = kotlin.locator('[id^="L-"]').first().locator("xpath=../..");
     expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     // the shared indentation is hidden, and said so
@@ -171,15 +202,12 @@ test.describe("long lines", () => {
 
     // off: lines scroll sideways again, and the choice is remembered
     await wrap.click();
-    await expect(wrap).toHaveAttribute("aria-pressed", "false");
+    await expect(wrap).not.toBeChecked();
     await expect
       .poll(() => scroller.evaluate((el) => el.scrollWidth - el.clientWidth))
       .toBeGreaterThan(100);
     await page.reload();
-    await expect(page.getByRole("button", { name: "Wrap lines" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    await expect(page.getByRole("switch", { name: "Wrap lines" })).not.toBeChecked();
   });
 });
 

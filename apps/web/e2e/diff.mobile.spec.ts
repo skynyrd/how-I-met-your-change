@@ -51,8 +51,9 @@ test("the file list folds away; picking a file lands on it", async ({ page }) =>
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(tree.getByRole("link", { name: /service\.test\.ts/ })).toBeHidden();
   // the back link and the filters stay at hand
-  await expect(tree.getByRole("link", { name: "← Back to the story" })).toBeVisible();
-  await expect(tree.getByRole("button", { name: "Story", exact: true })).toBeVisible();
+  await expect(tree.getByRole("link", { name: "Back to the story" })).toBeVisible();
+  await expect(tree.getByRole("radio", { name: "Story", exact: true })).toBeAttached();
+  await expect(tree.getByText("Story", { exact: true })).toBeVisible();
   await toggle.click();
   await tree.getByRole("link", { name: /service\.test\.ts/ }).click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -67,10 +68,7 @@ test("deep Kotlin wraps on a phone; a label gets its own row under its line", as
   await page.goto("/s/mock/diff#file-F3");
   const kotlin = page.locator("#file-F3");
   await expect(kotlin).toContainText("OrderAcceptanceService");
-  await expect(page.getByRole("button", { name: "Wrap lines" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByRole("switch", { name: "Wrap lines" })).toBeChecked();
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
   const scroller = kotlin.locator('[id^="L-"]').first().locator("xpath=../..");
   expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);

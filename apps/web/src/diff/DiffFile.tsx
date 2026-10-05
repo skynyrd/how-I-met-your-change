@@ -1,4 +1,6 @@
 import type { ChangeUnit, Hunk } from "@himyc/schema";
+import { ActionIcon, Badge } from "@mantine/core";
+import { IconArrowUpRight, IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { type CSSProperties, Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import { type Tok, useTokens } from "../code/highlight";
 import { TokSpan } from "../code/Tok";
@@ -75,64 +77,84 @@ export function DiffFile({
   const lines = hunks.reduce((n, h) => n + h.lines.length, 0);
   const estimate = HEAD_PX + (open ? hunks.length * HUNK_HEAD_PX + lines * LINE_PX : 24);
 
+  const steps = chaptersOf(model, role.conceptIds);
+  const name = file.path.slice(file.path.lastIndexOf("/") + 1);
+  const dir = file.path.slice(0, file.path.lastIndexOf("/") + 1);
+  const Chevron = open ? IconChevronDown : IconChevronRight;
+  const note = !open
+    ? (reason ?? group?.reason)
+    : file.isBinary
+      ? "Binary file changed."
+      : hunks.length === 0
+        ? file.status === "renamed"
+          ? "Renamed without changes."
+          : "No textual changes."
+        : undefined;
+
   return (
     <section
       className={styles.file}
       id={`file-${fileId}`}
       data-tier={role.tier}
+      data-open={open || undefined}
       data-compact={compact || undefined}
       data-wrap={wrap || undefined}
       data-target={targeted || undefined}
       style={compact ? undefined : { containIntrinsicSize: `auto ${estimate}px` }}
     >
       <header className={styles.head}>
-        <button
-          type="button"
+        <ActionIcon
+          size="sm"
           className={styles.toggle}
+          aria-label={file.path}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          <span className={styles.chev} aria-hidden>
-            {open ? "▾" : "▸"}
-          </span>
-          <span className={styles.path}>
-            {file.oldPath ? (
-              <span className={styles.old}>
-                <PathText path={file.oldPath} /> →{" "}
-              </span>
-            ) : null}
-            <span className={styles.dir}>
-              <PathText path={file.path.slice(0, file.path.lastIndexOf("/") + 1)} />
+          <Chevron size={16} stroke={1.8} aria-hidden />
+        </ActionIcon>
+        <span
+          className={styles.path}
+          title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
+        >
+          {file.oldPath ? (
+            <span className={styles.old}>
+              <PathText path={file.oldPath} /> →{" "}
             </span>
-            {file.path.slice(file.path.lastIndexOf("/") + 1)}
+          ) : null}
+          <span className={styles.dir}>
+            <PathText path={dir} />
           </span>
-        </button>
+          <span className={styles.name}>{name}</span>
+        </span>
+        {STATUS[file.status] ? (
+          <span className={styles.status} data-status={file.status}>
+            {STATUS[file.status]}
+          </span>
+        ) : null}
         <span className={styles.meta}>
-          <span className={styles.status}>{file.status === "modified" ? "" : file.status}</span>
-          <span className={styles.add}>+{file.additions}</span>
-          <span className={styles.del}>−{file.deletions}</span>
-          <span className={styles.role}>
-            {role.tier === "other" ? (
-              `other · ${group?.category ?? "change"}`
-            ) : role.conceptIds.some((c) => model.chapterOfConcept(c)) ? (
-              <StepNumerals model={model} conceptIds={role.conceptIds} sep=" · " />
-            ) : (
-              role.tier
-            )}
-          </span>
+          <Counts add={file.additions} del={file.deletions} />
+          {role.tier === "other" ? (
+            <Badge size="sm" color="gray" fw={600} className={styles.role}>
+              Other · {(group?.category ?? "change").replace(/-/g, " ")}
+            </Badge>
+          ) : steps.length ? (
+            steps.map((ch) => (
+              <StepLink
+                key={ch.id}
+                chapter={ch}
+                {...(onConcept && ch.concept ? { onClick: () => onConcept(ch.concept!.id) } : {})}
+              />
+            ))
+          ) : (
+            <Badge size="sm" color="gray" fw={600} className={styles.role}>
+              {role.tier === "supporting" ? "Supporting" : "Story"}
+            </Badge>
+          )}
         </span>
       </header>
-      {!open ? (
-        reason || group ? (
-          <p className={styles.collapsedNote}>{reason ?? group?.reason}</p>
-        ) : null
-      ) : file.isBinary ? (
-        <p className={styles.collapsedNote}>Binary file changed.</p>
-      ) : hunks.length === 0 ? (
-        <p className={styles.collapsedNote}>
-          {file.status === "renamed" ? "Renamed without changes." : "No textual changes."}
-        </p>
-      ) : (
+      {note ? (
+        <p className={styles.note}>{note}</p>
+      ) : open ? (
         <div className={styles.scroller}>
           <div className={styles.table}>
             {hunks.map((h) => (
@@ -151,8 +173,105 @@ export function DiffFile({
             ))}
           </div>
         </div>
-      )}
+      ) : null}
     </section>
+  );
+}
+
+/** A file's status beside its path (modified files say nothing). */
+const STATUS: Record<string, string> = {
+  added: "New",
+  deleted: "Deleted",
+  renamed: "Renamed",
+  copied: "Copied",
+};
+
+type Chapter = NonNullable<ReturnType<StoryModel["chapterOfConcept"]>>;
+
+/** The story steps a file's concepts belong to. */
+function chaptersOf(model: StoryModel, conceptIds: readonly string[]): Chapter[] {
+  return conceptIds.flatMap((c) => {
+    const ch = model.chapterOfConcept(c);
+    return ch ? [ch] : [];
+  });
+}
+
+/** "04" → "4". */
+const stepNo = (numeral: string) => String(Number(numeral) || numeral);
+
+/** A file card's step: "Step 4 · Remembering keys…", back to the story when clicked. */
+function StepLink({ chapter, onClick }: { chapter: Chapter; onClick?: () => void }) {
+  const label = (
+    <>
+      Step {stepNo(chapter.numeral)}
+      <span className={styles.stepTitle}> · {chapter.title}</span>
+    </>
+  );
+  const title = `Step ${stepNo(chapter.numeral)} · ${chapter.title}`;
+  return onClick ? (
+    <Badge
+      component="button"
+      type="button"
+      size="sm"
+      color="indigo"
+      fw={600}
+      className={`${styles.role} ${styles.stepLink}`}
+      title={`Read it in the story: ${title}`}
+      onClick={onClick}
+      rightSection={<IconArrowUpRight size={12} stroke={2} aria-hidden />}
+    >
+      {label}
+    </Badge>
+  ) : (
+    <Badge size="sm" color="indigo" fw={600} className={styles.role} title={title}>
+      {label}
+    </Badge>
+  );
+}
+
+/**
+ * The steps a file belongs to, as a small badge in the file list ("4", "3 · 5"):
+ * each says which step it is when hovered, and to a screen reader.
+ */
+export function StepBadge({
+  model,
+  conceptIds,
+}: {
+  model: StoryModel;
+  conceptIds: readonly string[];
+}) {
+  const chapters = chaptersOf(model, conceptIds);
+  if (!chapters.length) return null;
+  return (
+    <Badge
+      size="xs"
+      color="indigo"
+      className={styles.stepBadge}
+      title={chapters.map((ch) => `Step ${stepNo(ch.numeral)} · ${ch.title}`).join("\n")}
+    >
+      <span className="visually-hidden">{chapters.length > 1 ? "Steps " : "Step "}</span>
+      {chapters.map((ch) => stepNo(ch.numeral)).join(" · ")}
+    </Badge>
+  );
+}
+
+/** "+12 −3" in the diff's green and red. */
+export function Counts({
+  add,
+  del,
+  hideZero,
+  className,
+}: {
+  add: number;
+  del: number;
+  hideZero?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={className ? `${styles.counts} ${className}` : styles.counts}>
+      {!hideZero || add ? <span className={styles.add}>+{add}</span> : null}
+      {!hideZero || del ? <span className={styles.del}>−{del}</span> : null}
+    </span>
   );
 }
 
@@ -335,42 +454,6 @@ const HunkView = memo(function HunkView({
     </>
   );
 });
-
-/**
- * The story steps a file belongs to, as their numerals ("03"): each says
- * which step it is when hovered, and to a screen reader.
- */
-export function StepNumerals({
-  model,
-  conceptIds,
-  sep,
-  className,
-}: {
-  model: StoryModel;
-  conceptIds: readonly string[];
-  sep: string;
-  className?: string;
-}) {
-  const chapters = conceptIds.flatMap((c) => {
-    const ch = model.chapterOfConcept(c);
-    return ch ? [ch] : [];
-  });
-  if (!chapters.length) return null;
-  return (
-    <span
-      className={className}
-      title={chapters.map((ch) => `Step ${ch.numeral} · ${ch.title}`).join("\n")}
-    >
-      {chapters.map((ch, i) => (
-        <Fragment key={ch.numeral}>
-          {i ? sep : null}
-          <span className="visually-hidden">Step </span>
-          {ch.numeral}
-        </Fragment>
-      ))}
-    </span>
-  );
-}
 
 /** Wrapped lines longer than this offer break points (`<wbr>`), at most. */
 export const WRAP_HINT_COLS = 60;

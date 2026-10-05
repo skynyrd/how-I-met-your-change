@@ -1,38 +1,47 @@
+/* At the end of the offline Diff page: what this file is (a quiet panel, not a footer rule). */
 .note {
-  max-width: 92rem;
-  margin: 0 auto;
-  padding: var(--s-3) var(--s-6) var(--s-6);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  margin-top: var(--s-6);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--mantine-radius-md);
+  background: var(--paper-2);
   font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  line-height: 1.5;
+  font-size: var(--text-sm);
+  line-height: 1.55;
   color: var(--ink-2);
 }
 
 .note p {
-  max-width: 72ch;
-  margin: 0;
-  padding-top: var(--s-3);
-  border-top: var(--rule-w) solid var(--rule);
+  max-width: 80ch;
+}
+
+.note-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ink-2);
 }
 
 .unreadable {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
   max-width: 36rem;
   margin: var(--s-8) auto;
   padding: 0 var(--s-4);
+  font-family: var(--font-sans);
+  text-align: center;
 }
 
 .unreadable h1 {
   font-size: var(--text-xl);
-  font-weight: 500;
+  font-weight: 650;
+  line-height: var(--leading-tight);
 }
 
 .unreadable p {
   color: var(--ink-2);
-}
-
-@media (max-width: 760px) {
-  .note {
-    padding-left: var(--s-4);
-    padding-right: var(--s-4);
-  }
 }

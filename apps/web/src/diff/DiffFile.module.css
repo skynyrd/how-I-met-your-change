@@ -1,11 +1,21 @@
+/*
+ * One changed file: a card with a sticky header (path, counts, the step it
+ * belongs to) over its hunks. Code rows are plain elements styled here, so
+ * a diff of hundreds of files stays fast (DESIGN.md "Keep while redesigning").
+ */
 .file {
   /* the right gutter for "part of …" labels: the code never runs under them */
   --label-w: clamp(4.5rem, 16vw, 13rem);
+  --head-h: 2.75rem;
+  /* a card that doesn't clip: its header must stay sticky (overflow: clip, not hidden) */
+  overflow: clip;
+  border: 1px solid var(--rule);
+  border-radius: var(--mantine-radius-md);
+  background: var(--paper);
   font-variant-ligatures: none;
   font-feature-settings:
     "liga" 0,
     "calt" 0;
-  border-top: var(--rule-w) solid var(--rule);
   font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.65;
@@ -23,18 +33,28 @@
   content-visibility: auto;
 }
 
+.file[data-target] {
+  border-color: color-mix(in srgb, var(--mark) 55%, var(--rule));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mark) 25%, transparent);
+}
+
 .head {
   position: sticky;
   top: var(--topbar-h);
   z-index: 2;
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--s-4);
-  padding: var(--s-2) 0;
-  background: var(--paper);
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--head-h);
+  padding: var(--s-1) var(--s-3) var(--s-1) var(--s-2);
+  background: var(--paper-2);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.file[data-open] .head {
+  border-bottom: 1px solid var(--rule);
 }
 
 .file[data-compact] .head {
@@ -42,39 +62,65 @@
 }
 
 .toggle {
-  display: flex;
-  gap: var(--s-2);
-  align-items: baseline;
-  min-width: 0;
-  text-align: left;
-}
-
-.chev {
-  color: var(--ink-3);
-  width: 0.8em;
-  font-size: 0.8em;
+  flex: none;
+  color: var(--ink-2);
 }
 
 .path {
-  font-weight: 500;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 
-.dir {
+.dir,
+.old {
   color: var(--ink-2);
-  font-weight: 400;
 }
 
-.old {
-  color: var(--ink-3);
-  font-weight: 400;
+.name {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* "New", "Deleted": in the diff's own green and red (their contrast is checked) */
+.status {
+  flex: none;
+  padding: 0 0.4rem;
+  border-radius: var(--mantine-radius-sm);
+  background: color-mix(in srgb, var(--ink-2) 12%, transparent);
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+}
+
+.status[data-status="added"] {
+  background: var(--diff-add);
+  color: var(--diff-add-ink);
+}
+
+.status[data-status="deleted"] {
+  background: var(--diff-del);
+  color: var(--diff-del-ink);
 }
 
 .meta {
   display: flex;
-  gap: var(--s-3);
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-left: auto;
+  padding-left: var(--s-3);
+}
+
+.counts {
+  display: inline-flex;
+  gap: 0.45em;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -88,27 +134,33 @@
 }
 
 .role {
-  min-width: 4.5rem;
-  text-align: right;
-  color: var(--ink-2);
-  letter-spacing: 0.02em;
+  max-width: 18rem;
 }
 
-.file[data-tier="meaningful"] .role {
-  color: var(--mark-ink);
+.step-link {
+  cursor: pointer;
 }
 
-.collapsed-note {
-  margin: 0 0 var(--s-3) 1.3rem;
+.step-link:hover {
+  text-decoration: underline;
+}
+
+.step-badge {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* collapsed: why the file is set aside; or why it has no lines to show */
+.note {
+  padding: var(--s-2) var(--s-4) var(--s-3) calc(var(--s-2) + 1.375rem + var(--s-2));
   font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  color: var(--ink-3);
-  font-style: italic;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
 }
 
 .scroller {
   overflow-x: auto;
-  padding-bottom: var(--s-3);
 }
 
 .table {
@@ -124,12 +176,17 @@
   display: flex;
   gap: var(--s-3);
   padding-left: 6.2rem;
-  color: var(--ink-3);
+  background: var(--paper-2);
+  color: var(--ink-2);
   font-size: 0.72rem;
 }
 
 .hunk-head > span:not(.part-col) {
-  padding: 0.2em 0;
+  padding: 0.35em 0;
+}
+
+.hunk-head:not(:first-child) {
+  border-top: 1px solid var(--rule);
 }
 
 .hunk-range {
@@ -265,7 +322,7 @@
   overflow: hidden;
   visibility: hidden;
   pointer-events: none;
-  border: 0;
+  border-color: transparent;
   content-visibility: visible;
 }
 
@@ -293,6 +350,7 @@
 }
 
 .hunk-head .part-col {
+  background: var(--paper-2);
   flex: none;
   width: var(--label-w);
   margin-left: auto;
@@ -331,6 +389,30 @@
  * label takes a row of its own under its line instead of a column.
  */
 @media (max-width: 700px) {
+  /* the path gets the header's width; counts and the step go to a row below it */
+  .head {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-bottom: var(--s-2);
+  }
+
+  .path {
+    flex: 1 1 0;
+  }
+
+  .meta {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    min-width: 0;
+    padding-left: calc(1.375rem + var(--s-2));
+  }
+
+  .role {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
   .file {
     --no-w: 2.1rem;
     /* deep indentation (Kotlin: 12–16 columns) would leave no room for code */
