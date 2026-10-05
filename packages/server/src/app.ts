@@ -78,11 +78,14 @@ export function createApp(opts: AppOptions) {
   app.get("/api/settings", (c) => c.json(engine.settings()));
   app.put("/api/settings", async (c) => {
     const body = z
-      .object({ models: ModelSettings })
+      .object({ models: ModelSettings.optional(), explainTests: z.boolean().optional() })
       .safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json(error("INPUT_INVALID", "Expected {models}"), 400);
+    if (!body.success)
+      return c.json(error("INPUT_INVALID", "Expected {models?, explainTests?}"), 400);
     try {
-      engine.saveModelSettings(body.data.models);
+      if (body.data.models) engine.saveModelSettings(body.data.models);
+      if (body.data.explainTests !== undefined)
+        engine.store.saveExplainTests(body.data.explainTests);
     } catch (e) {
       if (!isEngineError(e)) throw e;
       return c.json(toApiError(e), 400);

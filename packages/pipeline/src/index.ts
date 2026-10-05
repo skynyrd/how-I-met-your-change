@@ -15,6 +15,7 @@ export {
   type StageCache,
   type StageId,
   storyIdFor,
+  TESTS_NOT_EXPLAINED,
 } from "./pipeline";
 export { countKey, lastString, type ProgressEvent, ProgressTracker } from "./progress";
 export * as prompts from "./prompts";

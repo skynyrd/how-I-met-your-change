@@ -180,8 +180,15 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     const haiku = himyc(["settings", "--sorting-model", "haiku"], { HIMYC_DATA_DIR: home });
     expect(haiku.status).toBe(1);
     expect(haiku.stderr).toContain("haiku is not used by this app");
+    // tests are not explained unless asked
+    expect(set.stdout).toContain("Explain the tests     off");
+    const tests = himyc(["settings", "--explain-tests", "on"], { HIMYC_DATA_DIR: home });
+    expect(tests.stdout).toContain("Explain the tests     on");
+    const bad = himyc(["settings", "--explain-tests", "maybe"], { HIMYC_DATA_DIR: home });
+    expect(bad.status).toBe(1);
     const reset = himyc(["settings", "--reset"], { HIMYC_DATA_DIR: home });
     expect(reset.stdout).toMatch(/Sorting the changes +Opus 5\.5/);
+    expect(reset.stdout).toContain("Explain the tests     off");
   });
 
   it("explains a missing Claude Code", () => {

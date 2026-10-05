@@ -275,6 +275,11 @@ export function renderPreview(p: EgressPreview, opts: { allowLarge?: boolean } =
     ...(p.neverSent
       ? [`  Never sent     ${plural(p.neverSent, "generated/lock/vendored/binary file")}`]
       : []),
+    ...(p.testsSetAside
+      ? [
+          `  Tests          ${plural(p.testsSetAside, "test file")} not sent or explained (himyc settings --explain-tests on)`,
+        ]
+      : []),
     `  Billing        ${p.billing}`,
     `  Data policy    ${p.policy}`,
     "",

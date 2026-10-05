@@ -19,6 +19,8 @@ Options
   --sorting-effort <level>       its effort, or "default"
   --questions-model <name|same>  answering questions ("same": the analysis model)
   --questions-effort <level>     its effort, or "default"
+  --explain-tests <on|off>       explain test code in stories (default off: tests are
+                                 set aside under Other changes, and never sent)
   --reset                        back to the defaults (Opus everywhere, Claude Code's effort)
 `;
 
@@ -29,7 +31,8 @@ type Flags = Partial<
     | "sorting-model"
     | "sorting-effort"
     | "questions-model"
-    | "questions-effort",
+    | "questions-effort"
+    | "explain-tests",
     string
   >
 > & { reset?: boolean };
@@ -89,7 +92,7 @@ export function changedSettings(saved: ModelSettings, f: Flags): ModelSettings {
 }
 
 export function renderSettings(engine: Engine): string {
-  const { models, effective } = engine.settings();
+  const { models, effective, explainTests } = engine.settings();
   const line = (
     name: string,
     e: { label: string; effort?: string },
@@ -103,14 +106,23 @@ export function renderSettings(engine: Engine): string {
     line("Sorting the changes", effective.light, !!models.light, true),
     line("Answering questions", effective.questions, !!models.questions, true),
     "",
+    `Explain the tests     ${explainTests ? "on" : "off (tests are set aside under Other changes)"}`,
+    "",
     "Change them with himyc settings --help, or on the Settings page of the reader.",
     "",
   ].join("\n");
 }
 
 export function settingsCommand(engine: Engine, f: Flags): number {
-  const changing = f.reset || Object.values(f).some((v) => v !== undefined);
-  if (changing) engine.saveModelSettings(changedSettings(engine.settings().models, f));
+  const { "explain-tests": tests, ...modelFlags } = f;
+  if (tests !== undefined) {
+    if (tests !== "on" && tests !== "off")
+      throw new EngineError("INPUT_INVALID", `--explain-tests is on or off, not ${tests}`);
+    engine.store.saveExplainTests(tests === "on");
+  }
+  if (f.reset) engine.store.saveExplainTests(false);
+  const changing = f.reset || Object.values(modelFlags).some((v) => v !== undefined);
+  if (changing) engine.saveModelSettings(changedSettings(engine.settings().models, modelFlags));
   process.stdout.write(renderSettings(engine));
   return 0;
 }

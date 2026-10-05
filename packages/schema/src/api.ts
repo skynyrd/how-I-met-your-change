@@ -32,6 +32,8 @@ export const EgressPreview = z.object({
   changedLines: z.number().int().nonnegative().optional(),
   /** Above this many story-relevant lines a run stops before any model call and asks (CHANGE_TOO_LARGE). */
   lineLimit: z.number().int().positive().optional(),
+  /** Test files not sent, because "Explain the tests" is off. */
+  testsSetAside: z.number().int().nonnegative().optional(),
 });
 export type EgressPreview = z.infer<typeof EgressPreview>;
 
@@ -80,6 +82,8 @@ export type EffectiveModel = z.infer<typeof EffectiveModel>;
 /** GET/PUT /api/settings: what is saved, and what that means for the next story. */
 export const SettingsResponse = z.object({
   models: ModelSettings,
+  /** Explain test code in stories (default off: tests are set aside under Other changes). */
+  explainTests: z.boolean(),
   effective: z.object({
     main: EffectiveModel,
     light: EffectiveModel,

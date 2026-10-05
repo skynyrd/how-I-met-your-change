@@ -189,8 +189,10 @@ function scriptedModel(
             openQuestions: [],
           },
         };
-      case "structure":
-        return {
+      case "structure": {
+        // like a model: only the units the prompt shows (tests may be set aside)
+        const shown = call.prompt.includes(`### ${test} `);
+        const structure = {
           value: {
             concepts: [
               {
@@ -228,6 +230,19 @@ function scriptedModel(
             },
           },
         };
+        if (shown) return structure;
+        const v = structure.value;
+        return {
+          value: {
+            concepts: v.concepts.filter((c) => c.id !== "C2"),
+            order: {
+              ...v.order,
+              teachingOrder: ["C1"],
+              bridges: [{ conceptId: "C1", learned: "Charges are keyed per order.", next: "" }],
+            },
+          },
+        };
+      }
       case "narrative":
         return {
           value: {
@@ -442,6 +457,7 @@ function run(
     allowLarge?: boolean;
     maxRelevantLines?: number;
     effort?: Effort;
+    explainTests?: boolean;
   } = {},
 ) {
   const runner = new FakeRunner(handler);
@@ -458,6 +474,7 @@ function run(
       ...(extra.cache ? { cache: extra.cache } : {}),
       onEvent: (e) => extra.events?.push(e),
       ...(extra.maxRelevantLines ? { limits: { maxRelevantLines: extra.maxRelevantLines } } : {}),
+      ...(extra.explainTests !== undefined ? { explainTests: extra.explainTests } : {}),
     }),
   };
 }
@@ -639,6 +656,22 @@ describe("analyzeChange (fake model, real git + inventory)", () => {
     const all = story.concepts.flatMap((c) => c.presentation.annotations ?? []);
     expect(all.some((a) => a.at === keysLine)).toBe(false);
     expect(all.some((a) => a.text === "A doc comment.")).toBe(false);
+  });
+
+  it("sets tests aside, unsent, when they aren't explained", async () => {
+    const testUnit = input.inventory.units.find((u) =>
+      input.inventory.files.find((f) => f.id === u.fileId)?.path.endsWith("service.test.ts"),
+    )!;
+    const { result, runner } = run(scriptedModel(), { explainTests: false });
+    const { story } = await result;
+    // no model ever reads the test file
+    for (const c of runner.calls) expect(c.prompt).not.toContain("service.test.ts");
+    expect(story.classification[testUnit.id]).toMatchObject({
+      tier: "other",
+      category: "test-update",
+    });
+    const group = story.otherChanges.find((g) => g.unitIds.includes(testUnit.id))!;
+    expect(group.reason).toContain("Explain the tests is off");
   });
 
   it("keeps the step when the follow-up for skipped blocks fails", async () => {

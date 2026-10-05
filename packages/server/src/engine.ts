@@ -215,6 +215,7 @@ export class Engine {
     });
     return {
       models: this.store.modelSettings(),
+      explainTests: this.store.explainTests(),
       effective: {
         main: of(p.roles.writing ?? p.default, p.effort?.writing),
         light: of(p.roles.light ?? p.default, p.effort?.light),
@@ -341,8 +342,16 @@ export class Engine {
     investigation = true,
     models?: ModelChoice,
   ): EgressPreview {
-    const sent = p.inventory.units.filter((u) => !isHardMechanical(u));
+    // tests aren't sent when they aren't explained ("Explain the tests" off)
+    const isTest = (u: (typeof p.inventory.units)[number]) =>
+      !this.store.explainTests() && u.signals.some((s) => s.signal === "test-file");
+    const sent = p.inventory.units.filter((u) => !isHardMechanical(u) && !isTest(u));
     const files = new Set(sent.map((u) => u.fileId));
+    const testFiles = new Set(
+      p.inventory.units
+        .filter((u) => isTest(u) && !isHardMechanical(u) && !files.has(u.fileId))
+        .map((u) => u.fileId),
+    );
     const lines = p.inventory.hunks.filter((h) => files.has(h.fileId)).flatMap((h) => h.lines);
     const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
     const m = p.raw.meta;
@@ -367,7 +376,8 @@ export class Engine {
         enabled: investigation,
         maxCalls: DEFAULT_INVESTIGATION.budget.maxCalls,
       },
-      neverSent: p.inventory.files.length - files.size,
+      neverSent: p.inventory.files.length - files.size - testFiles.size,
+      ...(testFiles.size ? { testsSetAside: testFiles.size } : {}),
       billing: status.billingNote ?? "Claude Code's configured account",
       policy: e.policySummary,
     };
@@ -405,6 +415,7 @@ export class Engine {
         router,
         investigation: { ...DEFAULT_INVESTIGATION, enabled: opts.investigation !== false },
         cache: this.store.stageCache(),
+        explainTests: this.store.explainTests(),
         allowLarge: !!opts.allowLarge,
         ...(opts.signal ? { signal: opts.signal } : {}),
         ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),

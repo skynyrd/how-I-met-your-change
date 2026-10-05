@@ -124,7 +124,16 @@ export interface AnalyzeOptions {
   allowLarge?: boolean;
   cache?: StageCache;
   limits?: Partial<typeof DEFAULT_LIMITS>;
+  /**
+   * Explain test code in the story (the owner's "Explain the tests" setting).
+   * Off: test files are set aside before any model reads them, and units the
+   * model sorts as tests join them under Other changes. Default: on.
+   */
+  explainTests?: boolean;
 }
+
+/** Why tests are under Other changes when "Explain the tests" is off. */
+export const TESTS_NOT_EXPLAINED = "Tests are not explained (Settings: Explain the tests is off)";
 
 export const DEFAULT_LIMITS = {
   maxRelevantLines: 8000,
@@ -247,7 +256,18 @@ class StoryRun {
   private pretriage() {
     this.event({ type: "stage", stage: "pretriage", status: "start" });
     const files = new Map(this.input.inventory.files.map((f) => [f.id, f]));
+    const skipTests = this.opts.explainTests === false;
     for (const u of this.input.inventory.units) {
+      if (skipTests && u.lineIds.length > 0 && u.signals.some((s) => s.signal === "test-file")) {
+        this.classification[u.id] = {
+          tier: "other",
+          category: "test-update",
+          summary: "Test code",
+          confidence: 1,
+        };
+        this.otherReasons.set(u.id, TESTS_NOT_EXPLAINED);
+        continue;
+      }
       if (!isHardMechanical(u) && u.lineIds.length > 0) continue;
       const file = files.get(u.fileId)!;
       const [category, reason] = mechanicalCategory(u, file.status);
@@ -400,6 +420,18 @@ class StoryRun {
         confidence: Math.min(1, Math.max(0, u.confidence)),
       };
       if (u.tier === "other") this.otherReasons.set(u.unitId, u.rationale || u.summary);
+      // tests the paths didn't reveal: set aside too when they aren't explained
+      if (
+        this.opts.explainTests === false &&
+        (u.category === "test-behavioral" || u.category === "test-update")
+      ) {
+        this.classification[u.unitId] = {
+          ...this.classification[u.unitId]!,
+          tier: "other",
+          category: "test-update",
+        };
+        this.otherReasons.set(u.unitId, TESTS_NOT_EXPLAINED);
+      }
     }
     // never hidden: what could not be classified is listed, with the reason
     for (const id of unclassified) {

@@ -206,6 +206,15 @@ export class Store {
     this.saveSettings({ ...this.settings(), models });
   }
 
+  /** Explain test code in stories? Off unless chosen. */
+  explainTests(): boolean {
+    return this.settings().explainTests === true;
+  }
+
+  saveExplainTests(on: boolean) {
+    this.saveSettings({ ...this.settings(), explainTests: on });
+  }
+
   /** Local repositories stories were made from, newest first (for the repository browser). */
   recentRepos(): string[] {
     return this.settings().recentRepos ?? [];
@@ -258,4 +267,6 @@ export interface Settings {
   investigation?: { enabled: boolean; maxCalls: number; maxBytes: number };
   /** The models for every story and question (Settings page, `himyc settings`). */
   models?: ModelSettings;
+  /** Explain test code in stories (default off). */
+  explainTests?: boolean;
 }

@@ -83,6 +83,7 @@ async function main(argv: string[]): Promise<number> {
       "questions-model": { type: "string" },
       "questions-effort": { type: "string" },
       reset: { type: "boolean" },
+      "explain-tests": { type: "string" },
       "no-investigation": { type: "boolean" },
       yes: { type: "boolean", short: "y" },
       "allow-large": { type: "boolean" },
@@ -149,6 +150,9 @@ async function main(argv: string[]): Promise<number> {
         : {}),
       ...(values["questions-effort"] !== undefined
         ? { "questions-effort": values["questions-effort"] }
+        : {}),
+      ...(values["explain-tests"] !== undefined
+        ? { "explain-tests": values["explain-tests"] }
         : {}),
       ...(values.reset ? { reset: true } : {}),
     });
