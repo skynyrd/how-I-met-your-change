@@ -48,7 +48,7 @@ export function TopBar({ source, basePath }: { source?: string; basePath?: strin
         ) : null}
         <ClaudeStatus />
         {api.connected ? (
-          <NavLink to="/settings" className={link}>
+          <NavLink to="/settings" className={link} aria-label="Settings">
             <IconSettings size={16} aria-hidden />
             <span className={styles.settingsLabel}>Settings</span>
           </NavLink>

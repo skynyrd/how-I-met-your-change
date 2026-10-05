@@ -159,8 +159,14 @@
 
 @media (max-width: 760px) {
   .bar {
-    grid-template-columns: auto minmax(0, 1fr);
+    display: flex;
+    justify-content: space-between;
     padding: 0 var(--s-3);
+  }
+
+  .bar > .source,
+  .bar > span:empty {
+    display: none;
   }
 
   .brand,

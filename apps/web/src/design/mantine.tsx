@@ -50,7 +50,9 @@ export const mantineTheme = createTheme({
     },
   },
   primaryColor: "indigo",
-  primaryShade: { light: 7, dark: 4 },
+  // filled buttons keep 4.5:1 with white text in both schemes
+  primaryShade: { light: 7, dark: 7 },
+  autoContrast: true,
   defaultRadius: "md",
   cursorType: "pointer",
   colors: { dark },
