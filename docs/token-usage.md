@@ -9,9 +9,9 @@ used.
 
 A story takes one call per stage, one per step, and one for every 40 changes
 to sort, plus a few small follow-ups when they are needed. Most of the calls
-send the change's code, so input grows with the size of the change. For a 324-line change across 14 files (58 diff
-blocks, one step), the prompts were about this size (measured at roughly 4
-characters a token):
+send the change's code, so input grows with the size of the change. For a
+324-line change across 14 files (58 diff blocks, one step), the prompts were
+about this size (measured at roughly 4 characters a token):
 
 | Call | Model | Sent |
 |---|---|---|
@@ -36,7 +36,7 @@ Three things multiply that:
 None of the following changes what the model reads for the parts that
 matter, or the effort you chose for analysis and writing.
 
-| | |
+| Change | What it does |
 |---|---|
 | **Repairs only for broken answers** | An answer that only has advisory issues (a missing note, a text over its length) is accepted. The gap is then filled by a small follow-up: notes for just the blocks without one, or one shortening call for the whole story. If a follow-up fails, the story keeps its fallback (summary notes, fitting) |
 | **Effort where it matters** | Analysis and writing use your effort. Narrow calls are capped below it: the synthesis (it sums up what is already written) and the notes follow-up at `high`, shortening at `low`. A cap only lowers the effort and never raises it, and "Written by …" names the effort you chose |
@@ -51,10 +51,11 @@ totals cover everything sent.
 |---|---|---|
 | A step left 3 blocks without a note | a second step call, 24.1k (story: 131k) | a follow-up, 3.5k (story: 111k) |
 | The headline was too long | a second narrative call, 22.1k (story: 129k) | one shortening call, 0.9k (story: 108k) |
-| A step left 57 of 58 blocks without a note | a second step call, 23.9k | a follow-up, 20.7k |
+| A step left 57 of 58 blocks without a note | a second step call, 23.9k (story: 131k) | a follow-up, 20.7k (story: 128k) |
 
 The follow-ups also write less: only the new notes or the shortened texts,
-not the whole answer again, and at a lower effort.
+not the whole answer again, and with less thinking (the notes at `high` at
+most, shortening at `low`).
 
 ### What isn't done, and why
 
@@ -103,8 +104,8 @@ double, so yours will differ.)
   cost on the API. On a Claude plan, they count against your usage limits
   instead.
 
-Each call's diagnostics log in `<data dir>/logs/` has the same counts (see
-[How Claude is run](claude-code.md#diagnostics-logs)).
+Each call's diagnostics log in `<data dir>/logs/` keeps Claude Code's raw
+counts (see [How Claude is run](claude-code.md#diagnostics-logs)).
 
 ## Your own levers
 
