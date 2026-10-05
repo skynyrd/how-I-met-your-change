@@ -1,184 +1,248 @@
+/*
+ * The Diff page: a file list panel on the left (sticky, its own scroll),
+ * the files as cards on the right. Phones: the list folds away above them.
+ */
 .page {
+  --side-w: 18.5rem;
   display: grid;
-  grid-template-columns: 17rem minmax(0, 1fr);
-  gap: var(--s-6);
-  padding: var(--s-5) var(--s-6) var(--s-8);
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
+  min-height: calc(100dvh - var(--topbar-h));
 }
 
-.tree {
+/* ── the file list ─────────────────────────────────────────── */
+
+.side {
   position: sticky;
-  top: calc(var(--topbar-h) + var(--s-5));
+  top: var(--topbar-h);
   align-self: start;
-  max-height: calc(100vh - var(--topbar-h) - var(--s-6));
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--topbar-h));
   overflow: auto;
+  padding: var(--s-4) var(--s-3) var(--s-4);
+  background: var(--paper-2);
+  border-right: 1px solid var(--rule);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
 }
 
-.back {
-  display: inline-block;
-  margin-bottom: var(--s-5);
-  color: var(--ink-2);
-  text-decoration: none;
-}
-
-.back:hover {
-  color: var(--mark-ink);
-  text-decoration: underline;
-}
-
-.filters {
+.side-top {
   display: flex;
-  gap: var(--s-4);
-  min-inline-size: 0;
-  margin: 0 0 var(--s-5);
-  padding: 0;
-  border: 0;
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: 0 var(--s-1);
 }
 
-.filters button {
-  color: var(--ink-3);
-  border-bottom: 1px solid transparent;
+.back {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--s-1));
+  color: var(--ink-2);
 }
 
-.filters button[aria-pressed="true"] {
+.side-head,
+.list-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.side-head {
+  margin-top: var(--s-1);
+}
+
+.side-title {
+  font-size: var(--text-ui);
+  font-weight: 600;
   color: var(--ink);
-  border-bottom-color: var(--mark);
+}
+
+.side-count {
+  min-width: 1.5rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--rule);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.side-stats {
+  margin-left: auto;
+}
+
+/* only on narrow screens: the list folds away above the diff */
+.list-toggle {
+  display: none;
+  padding: var(--s-2);
+  margin: 0 calc(-1 * var(--s-2));
+  width: calc(100% + 2 * var(--s-2));
+  border-radius: var(--mantine-radius-sm);
+}
+
+.list-toggle:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.toggle-chev {
+  flex: none;
+  color: var(--ink-2);
+  transition: transform var(--dur-1) var(--ease-out);
+}
+
+.list-toggle[aria-expanded="true"] .toggle-chev {
+  transform: rotate(90deg);
+}
+
+.list {
+  margin-top: var(--s-4);
 }
 
 .group + .group {
-  margin-top: var(--s-5);
+  margin-top: var(--s-4);
 }
 
 .group-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin: 0 var(--s-2) var(--s-1);
   font-size: var(--text-xs);
+  font-weight: 600;
   letter-spacing: var(--tracking-kicker);
   text-transform: uppercase;
-  color: var(--ink-3);
-  margin-bottom: var(--s-2);
+  color: var(--ink-2);
 }
 
-.group[data-tier="meaningful"] .group-title {
-  color: var(--mark-ink);
+.group-count {
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.group li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s-2);
-  padding: 0.18rem 0;
-}
-
-.group li[data-dim] {
-  opacity: 0.35;
-}
-
-.group a {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+/* a selectable row: the file name first, its folder dimmed below; step and counts on the right */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--s-2);
+  padding: 0.375rem var(--s-2);
+  border-radius: var(--mantine-radius-sm);
+  color: var(--ink);
   text-decoration: none;
+  line-height: 1.35;
+}
+
+.row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.row[data-current] {
+  background: var(--mark-wash);
+  box-shadow: inset 2px 0 0 var(--mark);
+}
+
+.row-side {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
 }
 
 .fname {
-  color: var(--ink);
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
 }
 
-.group a:hover .fname {
-  color: var(--mark-ink);
-}
-
-.group li[data-current] .fname {
+.row[data-current] .fname {
   color: var(--mark-ink);
   font-weight: 600;
 }
 
 .fdir {
-  font-size: 0.7rem;
-  color: var(--ink-3);
+  grid-column: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.fnums {
-  font-size: 0.7rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--mark-ink);
-  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
 }
 
 .hint {
-  margin-top: var(--s-6);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: auto;
+  padding: var(--s-5) var(--s-2) 0;
   font-size: var(--text-xs);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
-.hint kbd {
-  font-size: 0.7rem;
-  padding: 0 0.3em;
-  border: 1px solid var(--rule);
-  border-radius: 2px;
-}
+/* ── the files ─────────────────────────────────────────────── */
 
 .main {
   position: relative;
   min-width: 0;
+  padding: var(--s-5) var(--s-6) var(--s-8);
 }
 
-.summary {
+.toolbar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--s-2) var(--s-5);
-  align-items: baseline;
   margin-bottom: var(--s-4);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
 }
 
-.counts {
-  margin: 0;
+.summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
 }
 
-/* a plain toggle, like the filters: underlined in the accent when on */
-/* Wrap lines: a toggle, styled by base.css .control */
-.wrap {
-  flex: none;
+.summary-title {
+  font-size: var(--text-ui);
+  font-weight: 600;
+  color: var(--ink);
 }
 
-.add {
-  color: var(--diff-add-ink);
-}
-
-.del {
-  color: var(--diff-del-ink);
-}
-
+/* what the colored edge of a changed line says */
 .legend {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: var(--s-2);
+  margin-left: auto;
   font-size: var(--text-xs);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .legend span[data-tier] {
   display: inline-block;
   width: 3px;
-  height: 0.9em;
-  margin-left: var(--s-3);
+  height: 0.9rem;
+  border-radius: 2px;
+  margin-left: var(--s-2);
 }
 
 .legend span[data-tier="meaningful"] {
@@ -193,37 +257,83 @@
   background: var(--ink-3);
 }
 
-/* only on narrow screens: the list folds away above the diff */
-.list-toggle {
-  display: none;
+.wrap {
+  flex: none;
 }
+
+.wrap label {
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+
+/* the filters: a fieldset (a group named "Filter files") without its frame */
+.filters {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+/* ── phones and narrow windows ─────────────────────────────── */
 
 @media (max-width: 900px) {
   .page {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--s-4);
-    padding: var(--s-4);
+    min-height: 0;
   }
-  .tree {
+
+  .side {
     position: static;
-    max-height: none;
+    height: auto;
+    overflow: visible;
+    padding: var(--s-3) var(--s-4) var(--s-4);
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
   }
+
+  .side-top {
+    gap: var(--s-2);
+    padding: 0;
+  }
+
+  .side-head {
+    display: none;
+  }
+
   .list-toggle {
-    display: block;
-    margin-bottom: var(--s-3);
-    color: var(--ink-2);
+    display: flex;
   }
-  .tree:not([data-open]) .list,
-  .tree:not([data-open]) .hint {
+
+  .list {
+    margin-top: var(--s-3);
+  }
+
+  .hint {
+    padding-top: var(--s-4);
+  }
+
+  .side:not([data-open]) .list,
+  .side:not([data-open]) .hint {
     display: none;
   }
-  .back {
-    margin-bottom: var(--s-3);
+
+  .main {
+    padding: var(--s-4) var(--s-4) var(--s-7);
   }
-  .filters {
-    margin-bottom: var(--s-3);
-  }
-  .legend {
+
+  /* the list's toggle above already says how many files and lines */
+  .legend,
+  .summary {
     display: none;
+  }
+
+  .toolbar {
+    justify-content: flex-end;
   }
 }

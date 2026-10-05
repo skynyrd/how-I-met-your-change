@@ -5,6 +5,8 @@ import {
   type ExportEnvelope,
   storyModelsText,
 } from "@himyc/schema";
+import { ThemeIcon } from "@mantine/core";
+import { IconFileAlert, IconWorldOff } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef } from "react";
 import { MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { StoryModel } from "../data/model";
@@ -52,8 +54,11 @@ export function StaticApp({ source }: { source: StaticDataSource }) {
           element={
             <>
               {top}
-              <DiffPage model={model} basePath={base} />
-              <OfflineNote envelope={source.envelope} />
+              <DiffPage
+                model={model}
+                basePath={base}
+                footer={<OfflineNote envelope={source.envelope} />}
+              />
             </>
           }
         />
@@ -134,6 +139,7 @@ function OfflineNote({ envelope }: { envelope: ExportEnvelope }) {
   const models = storyModels(envelope.story);
   return (
     <aside className={styles.note} aria-label="About this file">
+      <IconWorldOff size={18} stroke={1.8} className={styles.noteIcon} aria-hidden />
       <p>
         An offline copy, exported {fmtDate(envelope.exportedAt)} from How I Met Your Change
         {models ? ` · written by ${models}` : ""}. It is read-only: questions can only be asked in
@@ -147,6 +153,9 @@ function OfflineNote({ envelope }: { envelope: ExportEnvelope }) {
 export function Unreadable({ message }: { message: string }) {
   return (
     <div className={styles.unreadable} role="alert">
+      <ThemeIcon size={44} radius="md" variant="light" color="red">
+        <IconFileAlert size={24} stroke={1.8} aria-hidden />
+      </ThemeIcon>
       <h1>This story could not be opened</h1>
       <p>{message}</p>
     </div>

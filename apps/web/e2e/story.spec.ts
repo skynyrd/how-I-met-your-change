@@ -94,17 +94,6 @@ test("d opens Diff and comes back; a concept label in Diff leads to its step", a
   await expect(page.locator(`main[data-step="${id}"]`)).toBeVisible();
 });
 
-test("Diff filters files by tier", async ({ page }) => {
-  await page.goto(`${STORY}/diff`);
-  const tree = page.getByRole("navigation", { name: "Changed files" });
-  const dimmed = tree.locator("li[data-dim]");
-  await expect(dimmed).toHaveCount(0);
-  const story = tree.getByRole("button", { name: "Story", exact: true });
-  await story.click();
-  await expect(story).toHaveAttribute("aria-pressed", "true");
-  expect(await dimmed.count()).toBeGreaterThan(0);
-});
-
 test("other changes are listed and expand to their diff", async ({ page }) => {
   await page.goto(`${STORY}#other`);
   const ledger = page.getByRole("list", { name: "Other changes" });

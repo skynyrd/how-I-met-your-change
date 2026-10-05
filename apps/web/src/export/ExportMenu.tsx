@@ -9,7 +9,30 @@ import {
   markdownFitText,
   storyModelsText,
 } from "@himyc/schema";
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Group,
+  Menu as MantineMenu,
+  Modal,
+  Paper,
+  Table,
+  Text,
+  ThemeIcon,
+} from "@mantine/core";
+import {
+  IconAlertTriangle,
+  IconBraces,
+  IconCheck,
+  IconDownload,
+  IconEye,
+  IconFileTypeHtml,
+  IconInfoCircle,
+  IconMarkdown,
+  IconWorldOff,
+} from "@tabler/icons-react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { StoryModel } from "../data/model";
 import { api, isOfflinePage, offlineExportedAt } from "../data/source";
 import { THEMES } from "../design/themes";
@@ -19,21 +42,24 @@ import styles from "./ExportMenu.module.css";
 
 type Format = "html" | "md" | "json";
 
-const FORMATS: { id: Format; label: string; detail: string }[] = [
+const FORMATS: { id: Format; label: string; detail: string; icon: typeof IconDownload }[] = [
   {
     id: "html",
     label: "Offline page",
     detail: "One file a teammate opens in any browser — no app, no network.",
+    icon: IconFileTypeHtml,
   },
   {
     id: "md",
     label: "Markdown",
     detail: "The story as text with the code it explains, for a pull request description.",
+    icon: IconMarkdown,
   },
   {
     id: "json",
     label: "Story data",
     detail: "The story and its diff as data, for tools or to open again with himyc.",
+    icon: IconBraces,
   },
 ];
 
@@ -101,10 +127,12 @@ function OfflineMark({ story }: { story: ChangeStory }) {
 
   return (
     <div className={styles.wrap} ref={root}>
-      <button
+      <Button
         ref={button}
-        type="button"
-        className={styles.offline}
+        variant="default"
+        size="compact-sm"
+        className={`${styles.trigger} ${styles.offline}`}
+        leftSection={<IconWorldOff size={16} stroke={1.8} aria-hidden />}
         aria-expanded={open}
         aria-controls={open ? noteId : undefined}
         onClick={() => setOpen((o) => !o)}
@@ -112,19 +140,22 @@ function OfflineMark({ story }: { story: ChangeStory }) {
       >
         Offline copy
         {at ? <span className={styles.offlineDate}> · exported {fmtDate(at)}</span> : null}
-      </button>
+      </Button>
       {open ? (
-        <div
+        <Paper
           ref={note}
           id={noteId}
           className={styles.about}
+          withBorder
+          shadow="md"
+          p="md"
           role="dialog"
           aria-labelledby={titleId}
           tabIndex={-1}
           onKeyDown={onKey}
         >
           <p id={titleId} className={styles.aboutTitle}>
-            About this file
+            <IconInfoCircle size={16} stroke={1.8} aria-hidden /> About this file
           </p>
           <p>
             An offline copy of the story{at ? `, exported ${fmtDate(at)}` : ""} from How I Met Your
@@ -132,8 +163,11 @@ function OfflineMark({ story }: { story: ChangeStory }) {
           </p>
           <p>{models ? `Written by ${models}.` : "Written by hand."}</p>
           <p>Read-only: questions can only be asked in the app.</p>
-          <p className={styles.aboutWarning}>Anyone with this file can read the code in it.</p>
-        </div>
+          <p className={styles.aboutWarning}>
+            <IconEye size={16} stroke={1.8} aria-hidden /> Anyone with this file can read the code
+            in it.
+          </p>
+        </Paper>
       ) : null}
     </div>
   );
@@ -141,33 +175,11 @@ function OfflineMark({ story }: { story: ChangeStory }) {
 
 function Menu({ model, storyId }: { model: StoryModel; storyId: string | null }) {
   const [open, setOpen] = useState(false);
-  /** The menu opens towards the side with room (the button may sit at the right edge). */
-  const [alignEnd, setAlignEnd] = useState(false);
   const [format, setFormat] = useState<Format | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
+  const labelId = useId();
   const engine = !!storyId && api.connected;
-
-  useEffect(() => {
-    const el = root.current;
-    if (!open || !el) return;
-    menuItems(el)[0]?.focus();
-    const onDown = (e: MouseEvent) => {
-      if (!el.contains(e.target as Node)) setOpen(false);
-    };
-    // focus left the button and the menu (Tab, a click elsewhere)
-    const onFocusOut = (e: FocusEvent) => {
-      if (!el.contains(e.relatedTarget as Node | null)) setOpen(false);
-    };
-    addEventListener("mousedown", onDown);
-    el.addEventListener("focusout", onFocusOut);
-    return () => {
-      removeEventListener("mousedown", onDown);
-      el.removeEventListener("focusout", onFocusOut);
-    };
-  }, [open]);
 
   // "Downloading …" says the file is on its way, then goes
   useEffect(() => {
@@ -176,82 +188,53 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
     return () => clearTimeout(t);
   }, [status]);
 
-  const toggle = () => {
-    if (!open) {
-      const r = button.current?.getBoundingClientRect();
-      // 24rem menu plus the page's gutter
-      setAlignEnd(!!r && r.left + 400 > document.documentElement.clientWidth);
-    }
-    setOpen((o) => !o);
-  };
-
   /** The menu's keys stay in the menu: the story's own keys (←, →, [, ], d) must not act behind it. */
   const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    const list = menuItems(root.current);
-    const i = list.indexOf(document.activeElement as HTMLButtonElement);
-    const focus = (k: number) => {
-      e.preventDefault();
-      list[(k + list.length) % list.length]?.focus();
-    };
-    if (e.key === "Escape") {
+    // Tab leaves the menu (it closes; focus goes back to the button)
+    if (e.key === "Tab") {
       e.preventDefault();
       setOpen(false);
-      button.current?.focus();
-    } else if (e.key === "ArrowDown") focus(i + 1);
-    else if (e.key === "ArrowUp") focus(i - 1);
-    else if (e.key === "Home") focus(0);
-    else if (e.key === "End") focus(list.length - 1);
-    else if (e.key === "Tab") setOpen(false);
-    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.preventDefault();
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.preventDefault();
   };
 
   return (
-    <div className={styles.wrap} ref={root}>
-      <button
-        ref={button}
-        type="button"
-        className={styles.button}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={toggle}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && !open) {
-            e.preventDefault();
-            e.stopPropagation();
-            toggle();
-          }
-        }}
+    <div className={styles.wrap}>
+      <MantineMenu
+        opened={open}
+        onChange={setOpen}
+        position="bottom-end"
+        offset={6}
+        width={340}
+        shadow="md"
       >
-        Export
-      </button>
-      {/* under the button, taking no room in the row: the button never moves */}
-      <span className={styles.status} role="status">
-        {status ?? ""}
-      </span>
-      {open ? (
-        <div
-          className={styles.menu}
-          data-align={alignEnd ? "end" : "start"}
-          role="menu"
-          id={menuId}
-          aria-label="Export the story"
-          tabIndex={-1}
-          onKeyDown={onMenuKey}
-        >
+        <MantineMenu.Target>
+          <Button
+            ref={button}
+            variant="default"
+            size="compact-sm"
+            className={styles.trigger}
+            leftSection={<IconDownload size={16} stroke={1.8} aria-hidden />}
+          >
+            Export
+          </Button>
+        </MantineMenu.Target>
+        <MantineMenu.Dropdown aria-labelledby={labelId} onKeyDown={onMenuKey}>
+          <MantineMenu.Label id={labelId}>Export the story</MantineMenu.Label>
           {FORMATS.map((f) => {
             const off = f.id === "md" && !engine;
+            const Icon = f.icon;
             return (
-              <button
+              <MantineMenu.Item
                 key={f.id}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                className={styles.item}
                 disabled={off}
+                className={styles.item}
+                leftSection={
+                  <ThemeIcon variant="light" color={off ? "gray" : "indigo"} size={32} radius="md">
+                    <Icon size={18} stroke={1.8} aria-hidden />
+                  </ThemeIcon>
+                }
                 onClick={() => {
-                  setOpen(false);
                   setStatus(null);
                   setFormat(f.id);
                 }}
@@ -266,11 +249,20 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
                       ? "Needs the local engine: open the story through himyc."
                       : "Only for stories himyc told; this is a built-in example."}
                 </span>
-              </button>
+              </MantineMenu.Item>
             );
           })}
-        </div>
-      ) : null}
+        </MantineMenu.Dropdown>
+      </MantineMenu>
+      {/* under the button, taking no room in the row: the button never moves */}
+      <span className={styles.status} role="status">
+        {status ? (
+          <>
+            <IconCheck size={14} stroke={2} aria-hidden className={styles.statusIcon} />
+            {status}
+          </>
+        ) : null}
+      </span>
       {format ? (
         <ExportDialog
           model={model}
@@ -287,10 +279,6 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
   );
 }
 
-const menuItems = (root: HTMLElement | null) => [
-  ...(root?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []),
-];
-
 const plural = (n: number, word: string) =>
   `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
@@ -299,6 +287,18 @@ interface Measured {
   qa: boolean;
   blob: Blob;
   length: number;
+}
+
+/** One fact of the privacy summary: a row of its table. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Table.Tr>
+      <Table.Th scope="row" className={styles.factLabel}>
+        {label}
+      </Table.Th>
+      <Table.Td>{children}</Table.Td>
+    </Table.Tr>
+  );
 }
 
 /** The privacy summary (D16.5), then the export itself. */
@@ -314,11 +314,10 @@ function ExportDialog({
   format: Format;
   onDone: (status: string | null) => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+  // opened after mounting, so the dialog comes in with its transition
+  const [opened, setOpened] = useState(false);
   /** What to report once the dialog has closed (null: cancelled). */
   const result = useRef<string | null>(null);
-  const titleId = useId();
   const [answers, setAnswers] = useState<Answer[] | null>(storyId ? null : []);
   const [includeQA, setIncludeQA] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -333,12 +332,7 @@ function ExportDialog({
   const qa = (answers ?? []).filter((a) => a.status === "done");
   const also = format === "json" ? exportAlsoText(story) : "";
 
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-    // start at the top: the title, not the first control (which may sit below the fold)
-    title.current?.focus();
-  }, []);
+  useEffect(() => setOpened(true), []);
 
   useEffect(() => {
     if (!storyId || format === "json") {
@@ -374,6 +368,11 @@ function ExportDialog({
     };
   }, [format, storyId, answers, includeQA]);
 
+  /** Escape, a click outside, Cancel: not while the file is being made. */
+  const close = () => {
+    if (!busy) setOpened(false);
+  };
+
   const run = async () => {
     setError(null);
     setBusy("Preparing");
@@ -390,7 +389,7 @@ function ExportDialog({
       download(name, blob);
       result.current = `Downloading ${name} (${fmtSize(blob.size)})`;
       setBusy(null);
-      ref.current?.close();
+      setOpened(false);
     } catch (e) {
       setError((e as Error).message || "The export failed.");
       setBusy(null);
@@ -398,104 +397,110 @@ function ExportDialog({
   };
 
   return (
-    <dialog
-      ref={ref}
-      className={styles.dialog}
-      aria-labelledby={titleId}
-      onClose={() => onDone(result.current)}
-      onCancel={(e) => busy && e.preventDefault()}
-      // keys typed here are for the dialog, not for the story behind it (d would leave the page)
-      onKeyDown={(e) => e.stopPropagation()}
+    <Modal.Root
+      opened={opened}
+      onClose={close}
+      size={560}
+      centered
+      returnFocus={false}
+      onExitTransitionEnd={() => onDone(result.current)}
     >
-      <p className={styles.kicker}>Before anything is written</p>
-      <h2 id={titleId} ref={title} className={styles.title} tabIndex={-1}>
-        {TITLE[format]}
-      </h2>
-      <dl className={styles.summary}>
-        <dt>Repository</dt>
-        <dd>{describeExportRepo(story.source)}</dd>
-        <dt>Change</dt>
-        <dd>
-          {describeExportChange(story)} · {story.meta.title}
-        </dd>
-        <dt>Code included</dt>
-        <dd>{exportCodeText(model.bundle, format)}</dd>
-        {format === "md" ? (
-          <>
-            <dt>Length</dt>
-            <dd>
-              {measured
-                ? markdownFitText(measured.length)
-                : measureFailed
-                  ? "Not measured: the engine didn't answer"
-                  : "Measuring…"}
-            </dd>
-          </>
-        ) : null}
-        <dt>{format === "json" ? "Saved questions" : "Questions"}</dt>
-        <dd>
-          {format === "json" ? (
-            "Not included"
-          ) : answers === null ? (
-            "Checking for saved questions…"
-          ) : qa.length ? (
-            <label className={styles.check}>
-              <input
-                type="checkbox"
-                checked={includeQA}
-                onChange={(e) => setIncludeQA(e.target.checked)}
-              />{" "}
-              Include {plural(qa.length, "saved question")} and {qa.length === 1 ? "its" : "their"}{" "}
-              answer{qa.length === 1 ? "" : "s"}
-            </label>
-          ) : (
-            "No saved questions"
-          )}
-        </dd>
-        {also ? (
-          <>
-            <dt>Also</dt>
-            <dd>{also}</dd>
-          </>
-        ) : null}
-        {format === "html" ? (
-          <>
-            <dt>Opens as</dt>
-            <dd>
-              {themeName}, the theme on your screen now{auto ? " (System)" : ""}. Read-only: no
-              questions can be asked in it
-            </dd>
-          </>
-        ) : null}
-        <dt>File</dt>
-        <dd>
-          <code>{name}</code>
-        </dd>
-      </dl>
-      <p className={styles.warning}>Anyone with this file can read this code.</p>
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
-      <p className={styles.actions}>
-        <button
-          type="button"
-          className={styles.primary}
-          disabled={!!busy || answers === null}
-          onClick={() => void run()}
-        >
-          {busy ? `${busy}…` : "Export"}
-        </button>
-        <button
-          type="button"
-          className={styles.secondary}
-          disabled={!!busy}
-          onClick={() => ref.current?.close()}
-        >
-          Cancel
-        </button>
-      </p>
-    </dialog>
+      <Modal.Overlay />
+      <Modal.Content className={styles.dialog}>
+        <Modal.Header className={styles.dialogHead}>
+          {/* the dialog starts at its title (it opens at its top at any zoom) */}
+          <Modal.Title data-autofocus tabIndex={-1} className={styles.title}>
+            {TITLE[format]}
+          </Modal.Title>
+          <Modal.CloseButton aria-label="Close" disabled={!!busy} />
+        </Modal.Header>
+        <Modal.Body>
+          <Text size="sm" c="dimmed" mb="md">
+            What the file will hold. Nothing is written until you export.
+          </Text>
+          <Table
+            variant="vertical"
+            layout="fixed"
+            withTableBorder
+            verticalSpacing={8}
+            className={styles.facts}
+          >
+            <Table.Tbody>
+              <Fact label="Repository">{describeExportRepo(story.source)}</Fact>
+              <Fact label="Change">
+                {describeExportChange(story)} · {story.meta.title}
+              </Fact>
+              <Fact label="Code included">{exportCodeText(model.bundle, format)}</Fact>
+              {format === "md" ? (
+                <Fact label="Length">
+                  {measured
+                    ? markdownFitText(measured.length)
+                    : measureFailed
+                      ? "Not measured: the engine didn't answer"
+                      : "Measuring…"}
+                </Fact>
+              ) : null}
+              <Fact label={format === "json" ? "Saved questions" : "Questions"}>
+                {format === "json" ? (
+                  "Not included"
+                ) : answers === null ? (
+                  "Checking for saved questions…"
+                ) : qa.length ? (
+                  <Checkbox
+                    size="sm"
+                    checked={includeQA}
+                    onChange={(e) => setIncludeQA(e.currentTarget.checked)}
+                    label={`Include ${plural(qa.length, "saved question")} and ${
+                      qa.length === 1 ? "its" : "their"
+                    } answer${qa.length === 1 ? "" : "s"}`}
+                  />
+                ) : (
+                  "No saved questions"
+                )}
+              </Fact>
+              {also ? <Fact label="Also">{also}</Fact> : null}
+              {format === "html" ? (
+                <Fact label="Opens as">
+                  {themeName}, the theme on your screen now{auto ? " (System)" : ""}. Read-only: no
+                  questions can be asked in it
+                </Fact>
+              ) : null}
+              <Fact label="File">
+                <code className={styles.fileName}>{name}</code>
+              </Fact>
+            </Table.Tbody>
+          </Table>
+          <div className={styles.warning} role="note">
+            <IconAlertTriangle size={18} stroke={1.8} aria-hidden className={styles.warningIcon} />
+            <span>Anyone with this file can read this code.</span>
+          </div>
+          {error ? (
+            <Alert color="red" variant="light" mt="md" title="The export failed">
+              {error}
+            </Alert>
+          ) : null}
+          <Group justify="flex-end" gap="sm" mt="lg">
+            {busy ? (
+              <Text size="sm" c="dimmed" mr="auto" aria-live="polite">
+                {busy}…
+              </Text>
+            ) : null}
+            <Button variant="default" disabled={!!busy} onClick={close}>
+              Cancel
+            </Button>
+            {/* indigo 7 in both schemes: white text keeps 4.5:1 (the dark theme's primary is lighter) */}
+            <Button
+              color="indigo.7"
+              loading={!!busy}
+              disabled={answers === null}
+              leftSection={<IconDownload size={16} stroke={1.8} aria-hidden />}
+              onClick={() => void run()}
+            >
+              Export
+            </Button>
+          </Group>
+        </Modal.Body>
+      </Modal.Content>
+    </Modal.Root>
   );
 }
