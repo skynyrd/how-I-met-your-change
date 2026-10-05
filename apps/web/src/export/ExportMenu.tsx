@@ -462,7 +462,7 @@ function ExportDialog({
           <>
             <dt>Opens as</dt>
             <dd>
-              {themeName}, the theme on your screen now{auto ? " (Auto)" : ""}. Read-only: no
+              {themeName}, the theme on your screen now{auto ? " (System)" : ""}. Read-only: no
               questions can be asked in it
             </dd>
           </>

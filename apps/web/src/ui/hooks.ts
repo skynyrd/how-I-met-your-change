@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { THEMES, themeFamilies } from "../design/themes";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { THEMES } from "../design/themes";
 
 const APP_NAME = "How I Met Your Change";
 
@@ -52,7 +52,7 @@ export function useActiveStep(ids: string[]): string | null {
   return active;
 }
 
-/** "system" follows the OS between Paper and Ink; anything else is a theme id (design/themes.ts). */
+/** "system" follows the OS; "light" and "dark" pick one (design/themes.ts). */
 export type Theme = string;
 
 interface ThemeSetup {
@@ -69,10 +69,11 @@ let setup: ThemeSetup = { key: "himyc-theme", initial: "system", offer: null };
 /**
  * Where the theme choice lives and what is offered. The live reader keeps
  * the defaults; an offline page keeps its own choice per story (every
- * file:// page shares one storage) and offers only the themes its fonts can show.
+ * file:// page shares one storage).
  */
 export function configureTheme(s: Partial<ThemeSetup>) {
   setup = { ...setup, ...s };
+  current = null;
 }
 
 /** The themes the theme menu offers; null: all of them. */
@@ -91,62 +92,43 @@ export function savedTheme(): Theme {
   return saved && ok(saved) ? saved : setup.initial;
 }
 
-/** Puts a theme on the page now. */
+/** Puts a theme on the page now (our color tokens; Mantine follows via AppProviders). */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement;
   if (theme === "system") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", theme);
 }
 
-/** How long a theme switch waits for the new theme's fonts before it shows anyway. */
-const FONT_WAIT_MS = 300;
-const FACES = ["", "500 ", "600 ", "700 ", "italic "];
+// one theme for the whole page: the menu, the providers and the tokens share it
+let current: Theme | null = null;
+const listeners = new Set<() => void>();
+const readTheme = () => {
+  if (current === null) current = savedTheme();
+  return current;
+};
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
 
-/**
- * Loads a theme's three fonts (or gives up after a moment), so the switch
- * lays the page out once in its final fonts instead of once per font.
- */
-export function themeFontsReady(theme: Theme, wait = FONT_WAIT_MS): Promise<void> {
-  const id =
-    theme === "system"
-      ? matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light"
-      : theme;
-  const def = THEMES.find((t) => t.id === id);
-  if (!def || typeof document === "undefined" || !document.fonts?.load) return Promise.resolve();
-  // the faces the page sets text in: body, headlines (500), bold, italic (em, comments);
-  // a weight a font doesn't have loads its nearest face, nothing more
-  const loads = themeFamilies(def).flatMap((f) =>
-    FACES.map((face) => document.fonts.load(`${face}16px "${f}"`)),
-  );
-  return Promise.race([
-    Promise.allSettled(loads).then(() => undefined),
-    new Promise<void>((r) => setTimeout(r, wait)),
-  ]);
+export function setTheme(t: Theme) {
+  try {
+    localStorage.setItem(setup.key, t);
+  } catch {}
+  current = t;
+  applyTheme(t);
+  for (const fn of listeners) fn();
 }
 
 export function useTheme(): [Theme, (t: Theme) => void] {
-  const [theme, setThemeState] = useState<Theme>(savedTheme);
-  /** The first render applies at once; switches wait for their fonts. */
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      applyTheme(theme);
-      return;
-    }
-    let current = true;
-    void themeFontsReady(theme).then(() => current && applyTheme(theme));
-    return () => {
-      current = false;
-    };
-  }, [theme]);
-  const setTheme = (t: Theme) => {
-    try {
-      localStorage.setItem(setup.key, t);
-    } catch {}
-    setThemeState(t);
-  };
+  const theme = useSyncExternalStore(subscribe, readTheme, () => setup.initial);
   return [theme, setTheme];
+}
+
+/** "light" or "dark": the theme chosen, or the system's when it is "system". */
+export function useResolvedScheme(): "light" | "dark" {
+  const [theme] = useTheme();
+  const osDark = useMedia("(prefers-color-scheme: dark)");
+  if (theme === "system") return osDark ? "dark" : "light";
+  return THEMES.find((t) => t.id === theme)?.dark ? "dark" : "light";
 }

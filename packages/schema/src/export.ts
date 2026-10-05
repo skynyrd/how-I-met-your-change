@@ -359,8 +359,9 @@ export function markdownFitText(length: number, limit = PR_DESCRIPTION_LIMIT): s
 
 /** The house theme's fonts (Paper and Ink): what pages made without a browser embed. */
 export const HOUSE_FONTS = {
-  serif: "Newsreader Variable",
-  sans: "Instrument Sans Variable",
+  // one sans for the UI and the prose: the story reads like an app, not a book
+  serif: "Inter Variable",
+  sans: "Inter Variable",
   mono: "JetBrains Mono Variable",
 } as const;
 

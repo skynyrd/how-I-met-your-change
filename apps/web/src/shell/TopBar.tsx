@@ -1,3 +1,4 @@
+import { IconGitCommit, IconSettings } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router";
 import { api, type ClaudeStatus as ClaudeStatusInfo } from "../data/source";
@@ -5,38 +6,51 @@ import { ThemeMenu } from "./ThemeMenu";
 import styles from "./TopBar.module.css";
 
 export function TopBar({ source, basePath }: { source?: string; basePath?: string }) {
+  const link = ({ isActive }: { isActive: boolean }) =>
+    isActive ? `${styles.navLink} ${styles.active}` : styles.navLink;
   return (
     <header className={styles.bar}>
-      <Link to="/" className={styles.mark} aria-label="How I Met Your Change — home">
-        <span className={styles.slash} aria-hidden />
-        <span className={styles.brand}>How I Met Your Change</span>
-      </Link>
-      {source ? <span className={styles.source}>{source}</span> : <span />}
+      <div className={styles.left}>
+        <Link to="/" className={styles.mark} aria-label="How I Met Your Change — home">
+          <span className={styles.logo} aria-hidden>
+            <IconGitCommit size={16} stroke={2.2} />
+          </span>
+          <span className={styles.brand}>How I Met Your Change</span>
+        </Link>
+        {api.connected ? (
+          <nav className={styles.main} aria-label="Main">
+            <NavLink end to="/" className={link}>
+              Stories
+            </NavLink>
+            <NavLink to="/new" className={link}>
+              New story
+            </NavLink>
+          </nav>
+        ) : null}
+      </div>
+      {source ? (
+        <span className={styles.source} title={source}>
+          {source}
+        </span>
+      ) : (
+        <span />
+      )}
       <nav className={styles.right} aria-label="View">
         {basePath ? (
           <span className={styles.modes}>
-            <NavLink
-              end
-              to={basePath}
-              className={({ isActive }) => (isActive ? styles.active : undefined)}
-            >
+            <NavLink end to={basePath} className={link}>
               Story
             </NavLink>
-            <NavLink
-              to={`${basePath}/diff`}
-              className={({ isActive }) => (isActive ? styles.active : undefined)}
-            >
+            <NavLink to={`${basePath}/diff`} className={link}>
               Diff
             </NavLink>
           </span>
         ) : null}
         <ClaudeStatus />
         {api.connected ? (
-          <NavLink
-            to="/settings"
-            className={({ isActive }) => `${styles.settings}${isActive ? ` ${styles.active}` : ""}`}
-          >
-            Settings
+          <NavLink to="/settings" className={link}>
+            <IconSettings size={16} aria-hidden />
+            <span className={styles.settingsLabel}>Settings</span>
           </NavLink>
         ) : null}
         <ThemeMenu />

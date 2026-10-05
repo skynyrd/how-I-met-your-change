@@ -413,9 +413,9 @@ describe("offline page and story data", () => {
     writeFileSync(
       join(web, "assets", "index-x.css"),
       [
-        '@font-face{font-family:Newsreader Variable;font-style:italic;src:url(/assets/news-italic.woff2)format("woff2")}',
-        '@font-face{font-family:Newsreader Variable;font-style:normal;src:url(/assets/news-latin.woff2)format("woff2-variations");unicode-range:U+??,U+131}',
-        '@font-face{font-family:Newsreader Variable;font-style:normal;src:url(/assets/news-viet.woff2)format("woff2");unicode-range:U+102-103}',
+        '@font-face{font-family:Inter Variable;font-style:italic;src:url(/assets/news-italic.woff2)format("woff2")}',
+        '@font-face{font-family:Inter Variable;font-style:normal;src:url(/assets/news-latin.woff2)format("woff2-variations");unicode-range:U+??,U+131}',
+        '@font-face{font-family:Inter Variable;font-style:normal;src:url(/assets/news-viet.woff2)format("woff2");unicode-range:U+102-103}',
         '@font-face{font-family:Lora Variable;src:url(/assets/lora.woff2)format("woff2")}',
         ".x{color:red}",
       ].join(""),

@@ -15,13 +15,13 @@ import {
 const web = join(import.meta.dirname, "..");
 
 describe("themes", () => {
-  it("offers at least 12 themes besides Paper and Ink, each with its own fonts", () => {
-    expect(THEMES.length).toBeGreaterThanOrEqual(14);
-    expect(new Set(THEMES.map((t) => t.id)).size).toBe(THEMES.length);
-    const sets = THEMES.filter((t) => t.id !== "dark").map(
-      (t) => `${t.fonts.serif}|${t.fonts.sans}|${t.fonts.mono}`,
-    );
-    expect(new Set(sets).size).toBe(sets.length);
+  it("offers light and dark, in one sans and one mono (no serif)", () => {
+    expect(THEMES.map((t) => t.id)).toEqual(["light", "dark"]);
+    for (const t of THEMES) {
+      expect(t.fonts.serif).toBe(t.fonts.sans);
+      expect(t.fonts.sans).toMatch(/^"Inter Variable"/);
+      expect(t.fonts.mono).toMatch(/^"JetBrains Mono Variable"/);
+    }
   });
 
   it("loads every font family a theme names", () => {
@@ -83,19 +83,15 @@ describe("themes", () => {
     expect(css).toContain("@media (prefers-color-scheme: dark)");
   });
 
-  it("Paper and Ink are the house fonts that pages made without a browser embed", () => {
+  it("light and dark are in the house fonts that pages made without a browser embed", () => {
     for (const id of ["light", "dark"])
       expect(themeFamilies(THEMES.find((t) => t.id === id)!)).toEqual(Object.values(HOUSE_FONTS));
   });
 
   it("offers an offline page only the themes its fonts can show", () => {
-    // a Paper export: Auto, Paper and Ink share the house fonts
+    // both share the house fonts, so an offline page offers both and System
     expect(themesWithFontsOf("light")).toEqual(["system", "light", "dark"]);
     expect(themesWithFontsOf("dark")).toEqual(["system", "light", "dark"]);
-    // every other theme has fonts of its own
-    expect(themesWithFontsOf("nord")).toEqual(["nord"]);
-    // Solarized Dark and Ayu Light share Fira Code but not the rest
-    expect(themesWithFontsOf("ayu-light")).toEqual(["ayu-light"]);
     expect(themesWithFontsOf("no-such-theme")).toEqual(["system", "light", "dark"]);
   });
 });

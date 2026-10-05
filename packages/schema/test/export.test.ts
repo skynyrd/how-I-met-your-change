@@ -170,9 +170,9 @@ describe("what an offline page carries", () => {
 
 describe("fonts inside an offline page", () => {
   const css = [
-    '@font-face{font-family:Newsreader Variable;font-style:italic;src:url(/assets/n-i.woff2)format("woff2")}',
-    '@font-face{font-family:"Newsreader Variable";font-style:normal;src:url(/assets/n.woff2)format("woff2-variations"),url(/assets/n.woff)format("woff");unicode-range:U+??,U+131}',
-    "@font-face{font-family:Newsreader Variable;src:url(/assets/n-vi.woff2);unicode-range:U+102-103,U+1EA0-1EF9}",
+    '@font-face{font-family:Inter Variable;font-style:italic;src:url(/assets/n-i.woff2)format("woff2")}',
+    '@font-face{font-family:"Inter Variable";font-style:normal;src:url(/assets/n.woff2)format("woff2-variations"),url(/assets/n.woff)format("woff");unicode-range:U+??,U+131}',
+    "@font-face{font-family:Inter Variable;src:url(/assets/n-vi.woff2);unicode-range:U+102-103,U+1EA0-1EF9}",
     "@font-face{font-family:IBM Plex Serif;src:url(/assets/p.woff)format('woff')}",
     "body{font-family:x}",
   ].join("\n");
@@ -180,9 +180,9 @@ describe("fonts inside an offline page", () => {
   it("reads @font-face rules: family, WOFF2 file, style and Latin coverage", () => {
     const faces = fontFacesIn(css);
     expect(faces.map((f) => [f.family, f.woff2, f.italic, f.latin])).toEqual([
-      ["Newsreader Variable", "/assets/n-i.woff2", true, true],
-      ["Newsreader Variable", "/assets/n.woff2", false, true],
-      ["Newsreader Variable", "/assets/n-vi.woff2", false, false],
+      ["Inter Variable", "/assets/n-i.woff2", true, true],
+      ["Inter Variable", "/assets/n.woff2", false, true],
+      ["Inter Variable", "/assets/n-vi.woff2", false, false],
       ["IBM Plex Serif", null, false, true],
     ]);
     expect(fontFaceInfo("body{color:red}")).toBeNull();
@@ -200,7 +200,7 @@ describe("fonts inside an offline page", () => {
   it("inlines the WOFF2 file and drops every other source", () => {
     const rule = fontFacesIn(css)[1]!.cssText;
     expect(inlineFontRule(rule, "data:font/woff2;base64,AAAA")).toBe(
-      '@font-face{font-family:"Newsreader Variable";font-style:normal;src: url(data:font/woff2;base64,AAAA) format("woff2-variations");unicode-range:U+??,U+131}',
+      '@font-face{font-family:"Inter Variable";font-style:normal;src: url(data:font/woff2;base64,AAAA) format("woff2-variations");unicode-range:U+??,U+131}',
     );
   });
 });

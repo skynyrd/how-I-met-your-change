@@ -128,20 +128,21 @@ test("check-yourself mode hides answers until revealed", async ({ page }) => {
   await expect(reveal).toHaveCount(6);
 });
 
-test("the theme menu switches colors and fonts, and remembers the choice", async ({ page }) => {
+test("the theme menu switches light and dark, and remembers the choice", async ({ page }) => {
   await page.goto(STORY);
   const html = page.locator("html");
   const menu = page.getByRole("button", { name: /^Theme/ });
   await menu.click();
-  await expect(page.getByRole("menuitemradio")).toHaveCount(16); // Auto + 15 themes
-  await page.getByRole("menuitemradio", { name: /Dracula/ }).click();
-  await expect(html).toHaveAttribute("data-theme", "dracula");
+  await expect(page.getByRole("menuitem")).toHaveCount(3); // System, Light, Dark
+  await page.getByRole("menuitem", { name: "Dark" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(html).toHaveAttribute("data-mantine-color-scheme", "dark");
   const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
-  expect(font).toContain("Fraunces");
+  expect(font).toContain("Inter");
   await page.reload();
-  await expect(html).toHaveAttribute("data-theme", "dracula");
+  await expect(html).toHaveAttribute("data-theme", "dark");
   await menu.click();
-  await page.getByRole("menuitemradio", { name: /^Auto/ }).click();
+  await page.getByRole("menuitem", { name: "System" }).click();
   await expect(html).not.toHaveAttribute("data-theme", /.*/);
 });
 

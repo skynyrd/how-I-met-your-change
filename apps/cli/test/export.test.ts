@@ -54,7 +54,7 @@ describe("himyc export (Epic 16)", () => {
     );
     writeFileSync(
       join(web, "assets", "index-abc.css"),
-      '@font-face{font-family:Newsreader Variable;font-style:normal;src:url(/assets/newsreader-latin.woff2)format("woff2-variations");unicode-range:U+??}@font-face{font-family:Lora Variable;src:url(/assets/lora.woff2)format("woff2")}',
+      '@font-face{font-family:Inter Variable;font-style:normal;src:url(/assets/newsreader-latin.woff2)format("woff2-variations");unicode-range:U+??}@font-face{font-family:Lora Variable;src:url(/assets/lora.woff2)format("woff2")}',
     );
     writeFileSync(join(web, "assets", "newsreader-latin.woff2"), "WOFF2");
     writeFileSync(join(web, "assets", "lora.woff2"), "LORA");
@@ -93,7 +93,7 @@ describe("himyc export (Epic 16)", () => {
     expect(ExportEnvelope.parse(JSON.parse(data.data)).exportedBy).toBe("cli");
     const fonts = /<style id="himyc-fonts">([^<]*)<\/style>/.exec(html)?.[1] ?? "";
     expect(fonts).toContain(
-      `font-family:Newsreader Variable;font-style:normal;src: url(data:font/woff2;base64,${Buffer.from("WOFF2").toString("base64")}) format("woff2-variations")`,
+      `font-family:Inter Variable;font-style:normal;src: url(data:font/woff2;base64,${Buffer.from("WOFF2").toString("base64")}) format("woff2-variations")`,
     );
     expect(fonts).not.toContain("Lora");
 

@@ -110,7 +110,7 @@ test("a story exports as one offline page that reads without any network", async
     "acme/shop on GitHub",
     "11 changed files and 1 unchanged file",
     "shop-pr482-story.html",
-    "Paper, the theme on your screen now (Auto)",
+    "Light, the theme on your screen now (System)",
   ]);
   expect(file.endsWith("shop-pr482-story.html")).toBe(true);
   expect(statSync(file).size).toBeLessThan(BUDGET);
@@ -233,7 +233,7 @@ test("on a phone the Offline copy note opens with a tap and the mark stays small
   await context.close();
 });
 
-test("an offline page offers only the themes its fonts can show, and keeps the choice", async ({
+test("an offline page offers System, Light and Dark, and keeps the choice", async ({
   page,
   browser,
 }) => {
@@ -241,51 +241,44 @@ test("an offline page offers only the themes its fonts can show, and keeps the c
   const file = await exportAs(page, /Offline page/);
   const { context } = await offline(browser);
   const { page: off } = await openOffline(context, file);
-  await expect(off.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(off.locator("html")).toHaveAttribute("data-theme", "light"); // as exported
   await off.getByRole("button", { name: /^Theme · / }).click();
-  const items = off.getByRole("menu", { name: "Themes" }).getByRole("menuitemradio");
+  const items = off.getByRole("menu").getByRole("menuitem");
   await expect(items).toHaveCount(3);
-  expect(
-    await items.evaluateAll((els) => els.map((e) => e.getAttribute("aria-labelledby"))),
-  ).toHaveLength(3);
-  await expect(items.nth(0)).toHaveAccessibleName("Auto");
-  await expect(items.nth(1)).toHaveAccessibleName("Paper");
-  await expect(items.nth(2)).toHaveAccessibleName("Ink");
+  await expect(items.nth(0)).toHaveAccessibleName("System");
+  await expect(items.nth(1)).toHaveAccessibleName("Light");
+  await expect(items.nth(2)).toHaveAccessibleName("Dark");
   await items.nth(2).click();
   await expect(off.locator("html")).toHaveAttribute("data-theme", "dark");
   await off.reload();
   await expect(off.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(off.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(off.getByRole("button", { name: /^Theme · / })).toHaveText("Theme · Ink");
+  await expect(off.getByRole("button", { name: /^Theme · / })).toHaveAccessibleName("Theme · Dark");
   await context.close();
 });
 
-test("an offline page carries its theme's fonts, and only those (Nord: one file per weight)", async ({
+test("an offline page carries its fonts inside, and opens in the exported scheme", async ({
   page,
   browser,
 }) => {
-  await page.addInitScript(() => localStorage.setItem("himyc-theme", "nord"));
+  await page.addInitScript(() => localStorage.setItem("himyc-theme", "dark"));
   await page.goto("/fixture/retry-idempotency");
-  const file = await exportAs(page, /Offline page/, ["Nord, the theme on your screen now"]);
+  const file = await exportAs(page, /Offline page/, ["Dark, the theme on your screen now"]);
   const html = readFileSync(file, "utf8");
   const fonts = /<style id="himyc-fonts">([^<]*)<\/style>/.exec(html)?.[1] ?? "";
-  expect(fonts).toContain('font-family: "IBM Plex Serif"');
+  expect(fonts).toContain("Inter Variable");
+  expect(fonts).toContain("JetBrains Mono Variable");
   expect(fonts).not.toMatch(/url\((?!data:)/); // every source is inside the file
 
   const { context, requests } = await offline(browser);
   const { page: off, errors } = await openOffline(context, file, "#c-C3");
   await expect(off.getByRole("figure", { name: "src/payments/service.ts" })).toBeVisible();
-  await expect(off.locator("html")).toHaveAttribute("data-theme", "nord");
-  // Nord has fonts of its own: it is the only theme on offer, a label rather than a menu
-  await expect(off.getByRole("button", { name: /^Theme · / })).toHaveCount(0);
-  await expect(off.getByText("Theme · Nord", { exact: true })).toBeVisible();
+  await expect(off.locator("html")).toHaveAttribute("data-theme", "dark");
   // the body text is set in the embedded face, loaded from the file itself
   await expect
     .poll(() =>
       off.evaluate(() =>
-        [...document.fonts].some(
-          (f) => f.family.includes("IBM Plex Serif") && f.status === "loaded",
-        ),
+        [...document.fonts].some((f) => f.family.includes("Inter") && f.status === "loaded"),
       ),
     )
     .toBe(true);
@@ -476,7 +469,7 @@ test("stories from the engine export as Markdown and as an offline page", async 
   await context.close();
 });
 
-for (const theme of ["light", "dark", "solarized-light"]) {
+for (const theme of ["light", "dark"]) {
   test(`the export menu and its privacy summary meet WCAG AA (${theme})`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("himyc-theme", t), theme);
     await page.goto("/fixture/retry-idempotency");

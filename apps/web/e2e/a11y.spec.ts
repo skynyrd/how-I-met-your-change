@@ -70,23 +70,7 @@ for (const theme of ["light", "dark"] as const)
   });
 
 // every theme keeps AA on a code step (story text, diff tints, syntax colors, the active note)
-const THEME_IDS = [
-  "light",
-  "dark",
-  "solarized-light",
-  "solarized-dark",
-  "dracula",
-  "nord",
-  "gruvbox-dark",
-  "monokai",
-  "one-dark",
-  "github-light",
-  "tokyo-night",
-  "catppuccin-latte",
-  "catppuccin-mocha",
-  "rose-pine",
-  "ayu-light",
-];
+const THEME_IDS = ["light", "dark"];
 for (const id of THEME_IDS)
   test(`theme ${id} has no serious accessibility violations`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("himyc-theme", t), id);

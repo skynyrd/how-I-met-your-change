@@ -1,33 +1,34 @@
 /*
- * Design tokens — "The Annotated Edition" (.plan/08-design-language.md):
- * type scale, space, motion. Colors and fonts are per theme (design/themes.ts).
- * One accent ("the mark") means: this is what changed / what matters now.
+ * Design tokens (UI v2, apps/web/DESIGN.md): type scale, space, motion for
+ * the parts not drawn by Mantine (the code, the diagrams, the reader's panes).
+ * Colors come from design/themes.ts (light and dark), components from Mantine.
+ * One accent means: this is what changed / what matters now.
  */
 
 :root {
   /* ── type (families come from design/themes.ts) ─────── */
   --text-xs: 0.75rem; /* 12 */
   --text-sm: 0.8125rem; /* 13 */
-  --text-base: 1.1875rem; /* 19 — narrative body */
-  --text-ui: 0.9375rem; /* 15 */
-  --text-lg: 1.375rem; /* 22 */
-  --text-xl: 1.75rem; /* 28 */
-  --text-2xl: 2.25rem; /* 36 */
-  --text-3xl: 2.875rem; /* 46 */
+  --text-base: 0.9375rem; /* 15 — prose */
+  --text-ui: 0.875rem; /* 14 */
+  --text-lg: 1.125rem; /* 18 */
+  --text-xl: 1.375rem; /* 22 */
+  --text-2xl: 1.625rem; /* 26 */
+  --text-3xl: 2rem; /* 32 */
   --text-code: 0.8125rem; /* 13 */
 
-  --leading-body: 1.6;
-  --leading-tight: 1.15;
-  --leading-code: 1.7;
-  --tracking-kicker: 0.12em;
+  --leading-body: 1.65;
+  --leading-tight: 1.25;
+  --leading-code: 1.6;
+  --tracking-kicker: 0.04em;
 
-  --measure: 36rem; /* ≈ 64 characters of body serif */
+  --measure: 42rem; /* ≈ 80 characters of body text */
 
   /* one page frame (base.css .page-frame): every page title sits at the top
      bar's left edge, at one size */
   --page-narrow: 52rem; /* forms, progress, checks */
   --page-wide: 100rem; /* the library's cards */
-  --text-page-title: clamp(1.75rem, 1.2rem + 1.6vw, 2.25rem); /* 28 → 36 */
+  --text-page-title: clamp(1.5rem, 1.25rem + 0.8vw, 1.75rem); /* 24 → 28 */
 
   /* ── space ────────────────────────────────────────────── */
   --s-1: 0.25rem;
@@ -41,7 +42,7 @@
   --s-9: 7rem;
 
   --rule-w: 1px;
-  --topbar-h: 3.25rem;
+  --topbar-h: 3.5rem;
 
   /* ── motion ───────────────────────────────────────────── */
   --dur-1: 140ms;

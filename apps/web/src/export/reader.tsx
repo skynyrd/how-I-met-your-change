@@ -1,11 +1,13 @@
 // Entry of the offline page (Epic 16): built by vite.export.config.ts into one
 // self-contained HTML template. `./jitless` must stay the first import.
 import "./jitless";
+import "@mantine/core/styles.css";
 import "../design/base.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { installPrecomputedTokens } from "../code/highlight";
 import { StaticDataSource } from "../data/source";
+import { AppProviders } from "../design/mantine";
 import { installThemes, themesWithFontsOf } from "../design/themes";
 import { installPrecomputedLayouts } from "../diagram/layout";
 import { applyTheme, configureTheme, savedTheme } from "../ui/hooks";
@@ -33,9 +35,16 @@ StaticDataSource.fromDocument().then(
     applyTheme(savedTheme());
     root.render(
       <StrictMode>
-        <StaticApp source={source} />
+        <AppProviders>
+          <StaticApp source={source} />
+        </AppProviders>
       </StrictMode>,
     );
   },
-  (e: Error) => root.render(<Unreadable message={e.message} />),
+  (e: Error) =>
+    root.render(
+      <AppProviders>
+        <Unreadable message={e.message} />
+      </AppProviders>,
+    ),
 );

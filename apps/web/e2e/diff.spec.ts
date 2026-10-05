@@ -238,23 +238,7 @@ for (const theme of ["light", "dark"] as const)
 
 // every theme keeps AA on the Diff page: syntax colors on the add/del tints,
 // the label column, a highlighted reference, the wrap toggle
-const THEME_IDS = [
-  "light",
-  "dark",
-  "solarized-light",
-  "solarized-dark",
-  "dracula",
-  "nord",
-  "gruvbox-dark",
-  "monokai",
-  "one-dark",
-  "github-light",
-  "tokyo-night",
-  "catppuccin-latte",
-  "catppuccin-mocha",
-  "rose-pine",
-  "ayu-light",
-];
+const THEME_IDS = ["light", "dark"];
 for (const id of THEME_IDS)
   test(`the Diff page meets WCAG AA in ${id}`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("himyc-theme", t), id);
