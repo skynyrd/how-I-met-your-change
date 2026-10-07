@@ -1,8 +1,31 @@
-import type { ModelOption, ModelSettings, SettingsResponse } from "@himyc/schema";
-import { Alert, Card, Code, Container, Skeleton, Switch, Text, Title } from "@mantine/core";
-import { IconAlertTriangle, IconCircleCheck, IconTerminal2 } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import type { DirListing, ModelOption, ModelSettings, SettingsResponse } from "@himyc/schema";
+import {
+  ActionIcon,
+  Alert,
+  Button,
+  Card,
+  Code,
+  Container,
+  Group,
+  Modal,
+  Skeleton,
+  Switch,
+  Text,
+  TextInput,
+  Title,
+  Tooltip,
+} from "@mantine/core";
+import {
+  IconAlertTriangle,
+  IconCircleCheck,
+  IconFolder,
+  IconFolderOpen,
+  IconTerminal2,
+  IconX,
+} from "@tabler/icons-react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { type ApiDataSource, errorText } from "../data/source";
+import { FolderBrowser } from "../new/FolderBrowser";
 import { ModelSettingsForm } from "../new/ModelPicker";
 import { TopBar } from "../shell/TopBar";
 import { usePageTitle } from "../ui/hooks";
@@ -106,6 +129,20 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
                   }}
                 />
               </Card>
+              <WatchedFolders
+                api={api}
+                folders={settings.exportFolders}
+                onSave={async (exportFolders) => {
+                  setError(null);
+                  try {
+                    setSettings(await api.saveSettings({ exportFolders }));
+                    setStatus("Saved. The home page lists the pages in these folders.");
+                    return null;
+                  } catch (err) {
+                    return errorText(err);
+                  }
+                }}
+              />
               <div className={styles.hint}>
                 <IconTerminal2 size={18} stroke={1.8} aria-hidden className={styles.hintIcon} />
                 <Text size="sm" c="dimmed">
@@ -124,5 +161,192 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
         </Container>
       </main>
     </>
+  );
+}
+
+const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+
+/** Folders whose exported pages the home page lists (Epic 16 D16.7). */
+function WatchedFolders({
+  api,
+  folders,
+  onSave,
+}: {
+  api: ApiDataSource;
+  folders: string[];
+  /** Saves the folders; the error to show, or null. */
+  onSave: (folders: string[]) => Promise<string | null>;
+}) {
+  const [path, setPath] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
+  const save = async (next: string[]) => {
+    setBusy(true);
+    const failed = await onSave(next);
+    setBusy(false);
+    setError(failed);
+    return !failed;
+  };
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    const value = path.trim();
+    if (value && (await save([...folders, value]))) setPath("");
+  };
+  return (
+    <Card component="section" mt="lg" aria-labelledby="pages-settings">
+      <Title order={2} size="h3" id="pages-settings">
+        Exported pages
+      </Title>
+      <Text size="sm" c="dimmed" mt={4} maw="44rem">
+        The home page lists the offline pages in these folders &mdash; the ones you export and the
+        ones people send you &mdash; and opens them in your browser. Only the <Code>.html</Code>{" "}
+        files directly in a folder are read.
+      </Text>
+      {folders.length ? (
+        <ul className={styles.folders} aria-label="Watched folders">
+          {folders.map((f) => (
+            <li key={f} className={styles.folder}>
+              <IconFolder size={18} stroke={1.8} aria-hidden className={styles.folderIcon} />
+              <span className={styles.folderText}>
+                <span className={styles.folderName}>{nameOf(f)}</span>
+                <span className={styles.folderPath} title={f}>
+                  {f}
+                </span>
+              </span>
+              <Tooltip label="Stop watching">
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  aria-label={`Stop watching ${f}`}
+                  disabled={busy}
+                  onClick={() => save(folders.filter((x) => x !== f))}
+                >
+                  <IconX size={18} stroke={1.8} />
+                </ActionIcon>
+              </Tooltip>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <form className={styles.addFolder} onSubmit={add} noValidate>
+        <TextInput
+          className={styles.folderInput}
+          classNames={{ input: styles.folderInputBox }}
+          label="Watch a folder"
+          placeholder="~/Downloads"
+          value={path}
+          onChange={(e) => {
+            setPath(e.currentTarget.value);
+            if (error) setError(null);
+          }}
+          error={!!error}
+          aria-describedby={error ? "watch-error" : undefined}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <Group gap="sm" wrap="nowrap" className={styles.watch}>
+          <Button type="submit" variant="default" loading={busy} disabled={!path.trim()}>
+            Watch
+          </Button>
+          <Button
+            variant="default"
+            leftSection={<IconFolderOpen size={16} stroke={1.8} />}
+            onClick={() => setBrowsing(true)}
+          >
+            Browse…
+          </Button>
+        </Group>
+      </form>
+      {error ? (
+        <p id="watch-error" className={styles.folderError} role="alert">
+          {error}
+        </p>
+      ) : null}
+      <FolderPicker
+        api={api}
+        opened={browsing}
+        onClose={() => setBrowsing(false)}
+        watched={folders}
+        onPick={(folder) => onSave([...folders, folder])}
+      />
+    </Card>
+  );
+}
+
+/** A folder to watch, picked by walking the folders instead of typing its path. */
+function FolderPicker({
+  api,
+  opened,
+  onClose,
+  watched,
+  onPick,
+}: {
+  api: ApiDataSource;
+  opened: boolean;
+  onClose: () => void;
+  watched: string[];
+  /** Watches the folder; the error to show, or null. */
+  onPick: (folder: string) => Promise<string | null>;
+}) {
+  const [listing, setListing] = useState<DirListing | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const go = useCallback(
+    (path?: string) => {
+      setError(null);
+      api.browse(path).then(setListing, (e: unknown) => setError(errorText(e)));
+    },
+    [api],
+  );
+  // opens in Downloads the first time (where browsers save exports), else the
+  // home folder; then where it was left
+  useEffect(() => {
+    if (!opened || listing) return;
+    api.browse().then(
+      (home) => {
+        const downloads = home.entries.find((e) => e.name === "Downloads");
+        if (downloads) go(downloads.path);
+        else setListing(home);
+      },
+      (e: unknown) => setError(errorText(e)),
+    );
+  }, [opened, listing, api, go]);
+
+  const here = listing?.path;
+  const watching = !!here && watched.includes(here);
+  const pick = async () => {
+    if (!here) return;
+    setBusy(true);
+    const failed = await onPick(here);
+    setBusy(false);
+    if (failed) setError(failed);
+    else onClose();
+  };
+  return (
+    <Modal opened={opened} onClose={onClose} title="Choose a folder to watch" size="lg">
+      <Text size="sm" c="dimmed" mb="md">
+        Open the folder that holds the pages, then watch it. Your browser saves the pages you export
+        in your downloads folder.
+      </Text>
+      {error ? (
+        <Alert color="red" icon={<IconAlertTriangle size={18} stroke={1.8} />} mb="md">
+          {error}
+        </Alert>
+      ) : null}
+      {listing ? (
+        <FolderBrowser listing={listing} onOpen={go} />
+      ) : (
+        <Skeleton height={240} radius="md" />
+      )}
+      <Group justify="flex-end" gap="sm" mt="lg">
+        <Button variant="default" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button color="indigo.7" onClick={pick} loading={busy} disabled={!here || watching}>
+          {here ? (watching ? `${nameOf(here)} is watched` : `Watch ${nameOf(here)}`) : "Watch"}
+        </Button>
+      </Group>
+    </Modal>
   );
 }

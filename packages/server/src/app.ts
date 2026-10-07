@@ -13,6 +13,7 @@ import {
   type AnswerEvent,
   CreateStoryRequest,
   type DirListing,
+  type ExportPageList,
   exportFileName,
   isEngineError,
   type JobEvent,
@@ -31,6 +32,7 @@ import { doctor } from "./doctor";
 import type { Engine } from "./engine";
 import { type JobRunner, toApiError } from "./jobs";
 import { library } from "./library";
+import { ExportPages } from "./pages";
 import { QuestionRunner } from "./questions";
 import { guard, securityHeaders } from "./security";
 import { serveWeb } from "./static";
@@ -42,11 +44,14 @@ export interface AppOptions {
   port: () => number;
   webRoot?: string;
   allowedOrigins?: string[];
+  /** Opens an exported page in the default browser (tests replace it). */
+  openFile?: (path: string) => Promise<void>;
 }
 
 /** Story ids are 16 hex characters; anything else never reaches the file system. */
 const STORY_ID = /^[0-9a-f]{16}$/;
 const JOB_ID = /^[0-9a-f-]{36}$/;
+const PAGE_ID = /^[0-9a-f]{16}$/;
 
 const error = (code: string, message: string, hint?: string) => ({
   code,
@@ -57,6 +62,7 @@ const error = (code: string, message: string, hint?: string) => ({
 export function createApp(opts: AppOptions) {
   const { engine, jobs } = opts;
   const questions = new QuestionRunner(engine);
+  const pages = new ExportPages(engine.store.root, opts.openFile);
   const app = new Hono();
   app.use("*", securityHeaders);
   app.use(
@@ -78,14 +84,22 @@ export function createApp(opts: AppOptions) {
   app.get("/api/settings", (c) => c.json(engine.settings()));
   app.put("/api/settings", async (c) => {
     const body = z
-      .object({ models: ModelSettings.optional(), explainTests: z.boolean().optional() })
+      .object({
+        models: ModelSettings.optional(),
+        explainTests: z.boolean().optional(),
+        exportFolders: z.array(z.string().min(1).max(4096)).max(100).optional(),
+      })
       .safeParse(await c.req.json().catch(() => null));
     if (!body.success)
-      return c.json(error("INPUT_INVALID", "Expected {models?, explainTests?}"), 400);
+      return c.json(
+        error("INPUT_INVALID", "Expected {models?, explainTests?, exportFolders?}"),
+        400,
+      );
     try {
       if (body.data.models) engine.saveModelSettings(body.data.models);
       if (body.data.explainTests !== undefined)
         engine.store.saveExplainTests(body.data.explainTests);
+      if (body.data.exportFolders) engine.saveExportFolders(body.data.exportFolders);
     } catch (e) {
       if (!isEngineError(e)) throw e;
       return c.json(toApiError(e), 400);
@@ -160,6 +174,39 @@ export function createApp(opts: AppOptions) {
     }
     const job = jobs.start(body.data, source);
     return c.json({ jobId: job.id }, 202);
+  });
+
+  // offline pages in the folders the user watches (Epic 16 D16.7): listed, and
+  // opened in the default browser by the id they were listed with
+  app.get("/api/pages", async (c) =>
+    c.json((await pages.list(engine.store.exportFolders())) satisfies ExportPageList),
+  );
+  app.post("/api/pages/:id/open", async (c) => {
+    const id = c.req.param("id");
+    if (!PAGE_ID.test(id)) return c.json(error("NOT_FOUND", "No such page"), 404);
+    let opened: boolean;
+    try {
+      opened = await pages.open(id, engine.store.exportFolders());
+    } catch (e) {
+      return c.json(
+        error(
+          "OPEN_FAILED",
+          `The page could not be opened: ${(e as Error).message}`,
+          "Open the file from its folder instead.",
+        ),
+        500,
+      );
+    }
+    if (!opened)
+      return c.json(
+        error(
+          "NOT_FOUND",
+          "This page was moved, changed or deleted",
+          "The list of exported pages is up to date again.",
+        ),
+        404,
+      );
+    return c.body(null, 204);
   });
 
   // contextual questions (Epic 12)

@@ -1,0 +1,95 @@
+/* The folder browser (DESIGN.md "Selectable lists"): breadcrumbs, then folders as rows. */
+
+.crumbs {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding: var(--s-1) var(--s-2);
+  margin-bottom: var(--s-2);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--paper-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--mantine-color-dimmed);
+}
+
+.crumb {
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: var(--mantine-color-dimmed);
+}
+
+.crumb:hover {
+  color: var(--mantine-color-text);
+  background: var(--mantine-color-default-hover);
+}
+
+.crumbHere {
+  padding: 1px 4px;
+  font-weight: 600;
+  color: var(--mantine-color-text);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 22rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-width: 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--mantine-radius-md);
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--mantine-color-text);
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.row:focus-visible {
+  outline-offset: -2px;
+}
+
+.rowIcon,
+.rowIconRepo,
+.rowChevron {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+
+.rowIconRepo {
+  color: var(--mantine-primary-color-light-color);
+}
+
+.rowChevron {
+  margin-left: auto;
+}
+
+.rowName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.rowBadge {
+  flex: none;
+  margin-left: auto;
+}
+
+.empty {
+  padding: var(--s-2);
+}

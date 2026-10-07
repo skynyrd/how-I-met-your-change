@@ -215,6 +215,15 @@ export class Store {
     this.saveSettings({ ...this.settings(), explainTests: on });
   }
 
+  /** Folders whose exported pages the home page lists (Settings, `himyc settings --watch`). */
+  exportFolders(): string[] {
+    return this.settings().exportFolders ?? [];
+  }
+
+  saveExportFolders(folders: string[]) {
+    this.saveSettings({ ...this.settings(), exportFolders: folders });
+  }
+
   /** Local repositories stories were made from, newest first (for the repository browser). */
   recentRepos(): string[] {
     return this.settings().recentRepos ?? [];
@@ -269,4 +278,6 @@ export interface Settings {
   models?: ModelSettings;
   /** Explain test code in stories (default off). */
   explainTests?: boolean;
+  /** Folders whose exported pages the home page lists (absolute paths). */
+  exportFolders?: string[];
 }

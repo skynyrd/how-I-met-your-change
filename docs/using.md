@@ -113,8 +113,16 @@ himyc settings --model opus --effort xhigh       # analysis and writing
 himyc settings --sorting-model sonnet            # a cheaper model for sorting
 himyc settings --questions-model same            # back to "same as analysis"
 himyc settings --explain-tests on                # explain test files too
+himyc settings --watch ~/Downloads               # list the exported pages in a folder
+himyc settings --unwatch ~/Downloads             # stop listing them
 himyc settings --reset                           # the defaults
 ```
+
+**Exported pages**: the folders whose offline pages the home page lists (see
+[Exported pages](#exported-pages)). **Browse…** walks your folders: it opens in
+Downloads, where your browser saves the pages you export, and **Watch** adds
+the folder you are in. You can also type a path. Remove a folder with ×.
+`--reset` keeps them.
 
 ### Options
 
@@ -197,6 +205,23 @@ it anyway or pick a smaller range, or dismiss it.
 With five or more stories you can filter by repository and by words in the
 headline; the filters are kept in the address. **Delete** (on hover, or
 keyboard focus) removes a story and its saved questions after you confirm.
+
+### Exported pages
+
+Below your stories, **Exported pages** lists the offline pages in the
+folders you watch: the ones you exported and the ones people sent you. Each
+card shows the repository, the change, the headline, the file name and size,
+when it was exported and in which folder. Click a card to open the page in
+your default browser, as the file itself (like a double-click on it): it
+reads with its own reader, so a page from an older or newer himyc opens just
+as it was exported. Nothing is copied into your library. When the same story
+is in your library too, the card says **In your library**.
+
+Choose the folders on the Settings page (or `himyc settings --watch
+<folder>`). While none is watched, the section offers **Watch Downloads**,
+where browsers save the pages you export. Only the `.html` files directly in
+a watched folder are read, not its subfolders; a folder that was moved or
+deleted is named in a warning and stays watched until you remove it.
 
 ## Reading a story
 

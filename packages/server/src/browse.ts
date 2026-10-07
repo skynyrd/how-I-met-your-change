@@ -16,7 +16,8 @@ import { GitRunner, isSafeRev } from "@himyc/sources";
 const git = new GitRunner();
 const SEP = "\u001f";
 
-function absolute(path: string | undefined): string {
+/** An absolute path from what was typed (`~` is the home folder); none: the home folder. */
+export function absolute(path: string | undefined): string {
   const p = path?.trim() ? path.trim().replace(/^~(?=$|[\\/])/, homedir()) : homedir();
   if (!isAbsolute(p)) throw new EngineError("INPUT_INVALID", "Use an absolute path");
   return resolve(p);

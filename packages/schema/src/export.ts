@@ -3,9 +3,9 @@
 // (which precomputes highlighting and diagram layouts) and by the engine/CLI
 // (`himyc export`), so both write the same file format.
 import { z } from "zod";
-import { Answer } from "./api";
+import { Answer, LibraryItem, libraryItem, libraryRepo, librarySource } from "./api";
 import { modelLabel } from "./models";
-import type { Person, SourceRef } from "./source";
+import { describeSource, type Person, SourceRef } from "./source";
 import { ChangeStory, DiffBundle, type StageRecord } from "./story";
 
 export const EXPORT_FORMAT_VERSION = 1 as const;
@@ -134,7 +134,7 @@ export function fillExportTemplate(
   return head + tail;
 }
 
-/** The raw story data of an exported page (for imports and tests). */
+/** The raw story data of an exported page (`himyc export`, watched folders, tests). */
 export function readExportData(
   html: string,
 ): { encoding: ExportDataEncoding; data: string } | null {
@@ -142,6 +142,58 @@ export function readExportData(
   if (!m || m[2] === "null") return null;
   if (m[1] === EXPORT_GZIP_TYPE) return { encoding: "gzip-base64", data: m[2]! };
   return { encoding: "json", data: m[2]! };
+}
+
+// ── pages in watched folders (D16.7) ────────────────────────────────
+
+/** In the head of every offline page (the reader template): a cheap first check for one. */
+export const EXPORT_GENERATOR_META = '<meta name="generator" content="How I Met Your Change">';
+
+/** What a page from another version of himyc still says: enough for a card. */
+const LooseEnvelope = z.object({
+  kind: z.literal("himyc-export"),
+  exportedAt: z.string().optional(),
+  story: z.object({
+    id: z.string().max(200),
+    headline: z.string().max(2000),
+    status: z.string().optional(),
+    source: z.unknown().optional(),
+    meta: z.object({ headSha: z.string() }).partial().optional(),
+    provenance: z.object({ generatedAt: z.string() }).partial().optional(),
+  }),
+});
+
+/**
+ * The library card of an exported page's data: in full when this version
+ * reads it, else the headline, the repository, the change and the dates, so
+ * pages from older and newer versions are listed too (each page opens with
+ * its own reader). Null when it isn't a page from himyc.
+ */
+export function exportPageCard(raw: unknown): { exportedAt?: string; story: LibraryItem } | null {
+  const full = ExportEnvelope.safeParse(raw);
+  if (full.success) {
+    const { story, bundle, exportedAt } = full.data;
+    return { exportedAt, story: libraryItem(story, bundle.inventory.stats) };
+  }
+  const loose = LooseEnvelope.safeParse(raw);
+  if (!loose.success) return null;
+  const { story, exportedAt } = loose.data;
+  const source = SourceRef.safeParse(story.source);
+  const status = LibraryItem.shape.status.safeParse(story.status);
+  const generatedAt = story.provenance?.generatedAt ?? exportedAt;
+  const change = source.success ? librarySource(source.data, story.meta?.headSha) : undefined;
+  return {
+    ...(exportedAt ? { exportedAt } : {}),
+    story: {
+      id: story.id,
+      title: story.headline,
+      source: source.success ? describeSource(source.data) : "",
+      generatedAt: generatedAt ?? "",
+      status: status.success ? status.data : "complete",
+      ...(source.success ? { repo: libraryRepo(source.data) } : {}),
+      ...(change ? { sourceKind: change.kind, sourceLabel: change.label } : {}),
+    },
+  };
 }
 
 // ── names and what's inside ─────────────────────────────────────────

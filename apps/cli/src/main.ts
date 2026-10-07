@@ -84,6 +84,8 @@ async function main(argv: string[]): Promise<number> {
       "questions-effort": { type: "string" },
       reset: { type: "boolean" },
       "explain-tests": { type: "string" },
+      watch: { type: "string" },
+      unwatch: { type: "string" },
       "no-investigation": { type: "boolean" },
       yes: { type: "boolean", short: "y" },
       "allow-large": { type: "boolean" },
@@ -154,6 +156,8 @@ async function main(argv: string[]): Promise<number> {
       ...(values["explain-tests"] !== undefined
         ? { "explain-tests": values["explain-tests"] }
         : {}),
+      ...(values.watch !== undefined ? { watch: values.watch } : {}),
+      ...(values.unwatch !== undefined ? { unwatch: values.unwatch } : {}),
       ...(values.reset ? { reset: true } : {}),
     });
   if (positionals[0] === "doctor") return doctor(engine);

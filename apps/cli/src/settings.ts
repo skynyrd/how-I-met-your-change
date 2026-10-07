@@ -1,4 +1,7 @@
-// `himyc settings`: the models every story and question uses, set once.
+// `himyc settings`: the models every story and question uses, set once, and
+// the folders whose exported pages the home page lists.
+import { homedir } from "node:os";
+import { resolve } from "node:path";
 import {
   EffortLevel,
   EngineError,
@@ -21,6 +24,9 @@ Options
   --questions-effort <level>     its effort, or "default"
   --explain-tests <on|off>       explain test code in stories (default off: tests are
                                  set aside under Other changes, and never sent)
+  --watch <folder>               list the offline pages in this folder on the home page
+                                 (the ones you export and the ones people send you)
+  --unwatch <folder>             stop listing that folder's pages
   --reset                        back to the defaults (Opus everywhere, Claude Code's effort)
 `;
 
@@ -32,7 +38,9 @@ type Flags = Partial<
     | "sorting-effort"
     | "questions-model"
     | "questions-effort"
-    | "explain-tests",
+    | "explain-tests"
+    | "watch"
+    | "unwatch",
     string
   >
 > & { reset?: boolean };
@@ -59,6 +67,15 @@ function effort(value: string, flag: string): EffortLevel | null {
       hint: `--${flag} is one of low, medium, high, xhigh, max, or default.`,
     });
   return e.data;
+}
+
+/** A folder as typed in a terminal: relative to here, `~` the home folder. */
+function folderPath(typed: string, flag: string): string {
+  if (!typed.trim())
+    throw new EngineError("INPUT_INVALID", `--${flag} takes a folder`, {
+      hint: `himyc settings --${flag} ~/Downloads`,
+    });
+  return resolve(typed.trim().replace(/^~(?=$|[\\/])/, homedir()));
 }
 
 /** Apply the flags to the saved settings; unset flags keep what is there. */
@@ -92,7 +109,7 @@ export function changedSettings(saved: ModelSettings, f: Flags): ModelSettings {
 }
 
 export function renderSettings(engine: Engine): string {
-  const { models, effective, explainTests } = engine.settings();
+  const { models, effective, explainTests, exportFolders } = engine.settings();
   const line = (
     name: string,
     e: { label: string; effort?: string },
@@ -108,13 +125,28 @@ export function renderSettings(engine: Engine): string {
     "",
     `Explain the tests     ${explainTests ? "on" : "off (tests are set aside under Other changes)"}`,
     "",
+    exportFolders.length
+      ? ["Exported pages from", ...exportFolders.map((f) => `  ${f}`)].join("\n")
+      : "Exported pages from   no folder (himyc settings --watch <folder>)",
+    "",
     "Change them with himyc settings --help, or on the Settings page of the reader.",
     "",
   ].join("\n");
 }
 
 export function settingsCommand(engine: Engine, f: Flags): number {
-  const { "explain-tests": tests, ...modelFlags } = f;
+  const { "explain-tests": tests, watch, unwatch, ...modelFlags } = f;
+  if (watch !== undefined)
+    engine.saveExportFolders([...engine.store.exportFolders(), folderPath(watch, "watch")]);
+  if (unwatch !== undefined) {
+    const saved = engine.store.exportFolders();
+    const path = folderPath(unwatch, "unwatch");
+    if (!saved.includes(path))
+      throw new EngineError("INPUT_INVALID", `${path} is not watched`, {
+        hint: "`himyc settings` lists the watched folders.",
+      });
+    engine.saveExportFolders(saved.filter((p) => p !== path));
+  }
   if (tests !== undefined) {
     if (tests !== "on" && tests !== "off")
       throw new EngineError("INPUT_INVALID", `--explain-tests is on or off, not ${tests}`);

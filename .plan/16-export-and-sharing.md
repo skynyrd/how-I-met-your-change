@@ -21,8 +21,9 @@ In scope:
 - Export bundling: story + diff bundle + needed file contents + saved Q&A +
   precomputed highlighting and diagram layouts + fonts, all inlined
 - Export options (what to include) and privacy warnings
-- An import path: drop an exported file back into the library (optional
-  stretch)
+- Exported pages in watched folders: the home page lists the offline pages
+  in folders the user chooses and opens one in the default browser (D16.7;
+  replaces importing a page back into the library)
 
 Out of scope: hosting or link-sharing services, live Q&A inside exported
 files (exports are read-only; no model access, no secrets), and
@@ -51,6 +52,18 @@ collaboration.
 - **D16.6** The library stores stories by `storyId` with an index (title,
   repo, source kind, date, status, profile, size). It's backed by the
   existing `stories/` directory (Epic 02). No database.
+- **D16.7** (owner, 2026-10-07) Exported pages are **listed, not
+  imported**. The user picks folders to watch (Settings, `himyc settings
+  --watch`); the home page lists the pages himyc exported that sit directly
+  in them, and a click asks the engine to open the file with the system's
+  default app, like a double-click. Each page keeps its own reader, so
+  pages from any version open and no schema migration is needed; nothing is
+  copied into the library, so there are no duplicate ids. The engine reads
+  only `.html` files in watched folders (a 4 KB head check for the
+  generator line first), caches one card per file in `pages-index.json`, and
+  opens a page only by the id it listed, after checking the file is still a
+  page from himyc in a watched folder. It never serves the page from its own
+  origin: the page would share the tab's launch token.
 
 ## Dependencies
 
@@ -70,8 +83,8 @@ collaboration.
   default above a threshold, and gzip+base64 the data blob
   (`DecompressionStream`) if needed.
 - Old exports opened in future versions don't matter (each file carries its
-  own renderer). Importing old exports needs schema migration (Epic 03
-  D3.7).
+  own renderer). Importing old exports would need schema migration (Epic 03
+  D3.7); D16.7 lists and opens them instead.
 
 ## TODO
 
@@ -198,10 +211,30 @@ collaboration.
       apps/web may import only @himyc/schema; move `storyToMarkdown` there or
       render it in the reader)
 
-### Import (stretch)
-- [ ] Drop an exported `.html` onto the home page → extract the envelope →
-      validate/migrate → add to the library as read-only
-      _`himyc export page.html --format json` already reads one back_
+### Exported pages in watched folders (D16.7, replaces import)
+- [x] Watched folders in `settings.json` (`exportFolders`): the Settings
+      page card "Exported pages" (Browse… walks the folders in a dialog that
+      opens in Downloads — the New story page's folder browser, now the
+      shared `FolderBrowser` — or type a path; stop watching), `himyc
+      settings --watch/--unwatch <folder>`, `PUT /api/settings
+      {exportFolders}`; a new folder must exist, a saved one is kept while it
+      is gone (a drive may come back); at most 20
+- [x] `GET /api/pages`: the pages in the watched folders, newest first, as
+      library cards (`exportPageCard()`: in full for this version, headline,
+      repository, change and dates for pages from other versions), each file
+      read once while its mtime+size are unchanged (`pages-index.json`);
+      unreadable folders are reported; Downloads is offered while no folder
+      is watched
+- [x] `POST /api/pages/:id/open`: opens the file with `open` / `xdg-open` /
+      `explorer.exe` (no shell), only for an id from the listing whose file is
+      still a page from himyc in a watched folder (404 otherwise)
+- [x] Home page section "Exported pages" below the library: cards like the
+      library's (badges, headline, file name and size, counts, export date,
+      folder), the headline opens the page, "In your library" when the story
+      is there too; "Watch Downloads" while no folder is watched
+- [ ] Watch subfolders too, if exports end up organised in folders
+- [ ] Drop an exported `.html` onto the home page to copy it into a watched
+      folder
 
 ### Tests
 - [ ] Export of every fixture story opens in Playwright **with network

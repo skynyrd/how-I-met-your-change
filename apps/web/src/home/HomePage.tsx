@@ -31,6 +31,7 @@ import {
 import { TopBar } from "../shell/TopBar";
 import { EmptyState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/PageHeader";
+import { ExportedPages } from "./ExportedPages";
 import styles from "./HomePage.module.css";
 import { Library, ReferenceStories } from "./Library";
 
@@ -188,6 +189,10 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
 
   const stories = loaded?.items.filter((i) => i.kind === "story") ?? [];
   const fixtures = loaded?.items.filter((i) => i.kind === "fixture") ?? [];
+  const storyIds = useMemo(
+    () => new Set(loaded?.items.flatMap((i) => (i.kind === "story" ? [i.id] : [])) ?? []),
+    [loaded],
+  );
   return (
     <>
       <TopBar />
@@ -294,6 +299,8 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
               </div>
             </section>
           )}
+
+          {api.connected && loaded ? <ExportedPages api={api} libraryIds={storyIds} /> : null}
 
           {fixtures.length ? <ReferenceStories items={fixtures} /> : null}
         </Container>

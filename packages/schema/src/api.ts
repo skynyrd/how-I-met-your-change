@@ -84,6 +84,8 @@ export const SettingsResponse = z.object({
   models: ModelSettings,
   /** Explain test code in stories (default off: tests are set aside under Other changes). */
   explainTests: z.boolean(),
+  /** Folders whose exported pages the home page lists (absolute paths). */
+  exportFolders: z.array(z.string()),
   effective: z.object({
     main: EffectiveModel,
     light: EffectiveModel,
@@ -447,6 +449,40 @@ export function libraryItem(
     warnings: story.warnings.length,
   };
 }
+
+/** A folder whose exported pages the home page lists (Settings, `himyc settings --watch`). */
+export const WatchedFolder = z.object({
+  path: z.string(),
+  /** Its own name ("Downloads"). */
+  name: z.string(),
+  /** False when the folder is gone or can't be read. */
+  readable: z.boolean(),
+});
+export type WatchedFolder = z.infer<typeof WatchedFolder>;
+
+/** An offline page in a watched folder: the file, and the story it holds (Epic 16 D16.7). */
+export const ExportPage = z.object({
+  /** Names the file in `POST /api/pages/:id/open`: a page is opened by id, never by a path. */
+  id: z.string(),
+  fileName: z.string(),
+  /** The watched folder it is in. */
+  folder: z.string(),
+  size: z.number().int().nonnegative(),
+  modifiedAt: z.string(),
+  exportedAt: z.string().optional(),
+  /** The story as a library card; fewer facts for a page from another version of himyc. */
+  story: LibraryItem,
+});
+export type ExportPage = z.infer<typeof ExportPage>;
+
+/** `GET /api/pages`: the watched folders and the pages in them, newest first. */
+export const ExportPageList = z.object({
+  folders: z.array(WatchedFolder),
+  pages: z.array(ExportPage),
+  /** A folder to offer while none is watched: Downloads, where browsers save exports. */
+  suggested: z.string().optional(),
+});
+export type ExportPageList = z.infer<typeof ExportPageList>;
 
 /** `GET /api/stories/:id` while the story is still being generated. */
 export const StoryPending = z.object({ status: z.literal("running"), jobId: z.string() });

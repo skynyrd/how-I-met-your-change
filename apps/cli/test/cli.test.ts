@@ -191,6 +191,30 @@ describe.skipIf(process.platform === "win32")("himyc CLI end to end (smart fake 
     expect(reset.stdout).toContain("Explain the tests     off");
   });
 
+  it("watches folders for exported pages", () => {
+    const home = mkdtempSync(join(tmpdir(), "himyc-cli-watch-"));
+    const downloads = mkdtempSync(join(tmpdir(), "himyc-cli-downloads-"));
+    const none = himyc(["settings"], { HIMYC_DATA_DIR: home });
+    expect(none.stdout).toContain(
+      "Exported pages from   no folder (himyc settings --watch <folder>)",
+    );
+    const watch = himyc(["settings", "--watch", `${downloads}/`], { HIMYC_DATA_DIR: home });
+    expect(watch.status).toBe(0);
+    expect(watch.stdout).toContain(`Exported pages from\n  ${downloads}\n`);
+    const missing = himyc(["settings", "--watch", join(downloads, "nope")], {
+      HIMYC_DATA_DIR: home,
+    });
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toContain(`No folder at ${join(downloads, "nope")}`);
+    const other = himyc(["settings", "--unwatch", join(downloads, "nope")], {
+      HIMYC_DATA_DIR: home,
+    });
+    expect(other.stderr).toContain("is not watched");
+    const unwatch = himyc(["settings", "--unwatch", downloads], { HIMYC_DATA_DIR: home });
+    expect(unwatch.status).toBe(0);
+    expect(unwatch.stdout).toContain("Exported pages from   no folder");
+  });
+
   it("explains a missing Claude Code", () => {
     const r = himyc([repo.dir, "--yes"], {
       HIMYC_CLAUDE_BIN: "/nonexistent/claude",

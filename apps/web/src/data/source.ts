@@ -12,6 +12,7 @@ import {
   EXPORT_DATA_ID,
   EXPORT_GZIP_TYPE,
   ExportEnvelope,
+  type ExportPageList,
   JobEvent,
   type JobInfo,
   type LibraryItem,
@@ -206,13 +207,29 @@ export class ApiDataSource implements DataSource {
   }
 
   async saveSettings(
-    change: ModelSettings | { models?: ModelSettings; explainTests?: boolean },
+    change:
+      | ModelSettings
+      | { models?: ModelSettings; explainTests?: boolean; exportFolders?: string[] },
   ): Promise<SettingsResponse> {
     // a bare ModelSettings (the models form) or a partial change
-    const body = "models" in change || "explainTests" in change ? change : { models: change };
+    const body =
+      "models" in change || "explainTests" in change || "exportFolders" in change
+        ? change
+        : { models: change };
     return (await (
       await this.request("/api/settings", { method: "PUT", body: JSON.stringify(body) })
     ).json()) as SettingsResponse;
+  }
+
+  /** Offline pages in the folders the user watches (Epic 16 D16.7). */
+  async pages(): Promise<ExportPageList> {
+    if (!this.token) return { folders: [], pages: [] };
+    return (await (await this.request("/api/pages")).json()) as ExportPageList;
+  }
+
+  /** Opens an exported page in the default browser, as a double-click on the file would. */
+  async openPage(id: string): Promise<void> {
+    await this.request(`/api/pages/${encodeURIComponent(id)}/open`, { method: "POST" });
   }
 
   async browse(path?: string): Promise<DirListing> {

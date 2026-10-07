@@ -16,7 +16,7 @@ const STATUS_TITLE: Partial<Record<StoryListItem["status"], string>> = {
  * "a · b · c": the dot is drawn by CSS with a comma as its alternative text,
  * so screen readers hear "a, b, c" instead of the parts run together.
  */
-function Parts({
+export function Parts({
   parts,
   className,
   title,

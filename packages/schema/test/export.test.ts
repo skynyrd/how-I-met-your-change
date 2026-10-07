@@ -7,8 +7,10 @@ import {
   DiffBundle,
   describeExportChange,
   describeExportRepo,
+  EXPORT_FORMAT_VERSION,
   exportAlsoText,
   exportCodeText,
+  exportPageCard,
   fontFaceInfo,
   fontFacesIn,
   HOUSE_FONTS,
@@ -22,11 +24,10 @@ import {
   storyModelsText,
 } from "../src";
 
-const fixture = ChangeStory.parse(
-  JSON.parse(
-    readFileSync(join(import.meta.dirname, "../../fixtures/data/retry-idempotency.json"), "utf8"),
-  ).story,
+const raw = JSON.parse(
+  readFileSync(join(import.meta.dirname, "../../fixtures/data/retry-idempotency.json"), "utf8"),
 );
+const fixture = ChangeStory.parse(raw.story);
 
 const stage = (name: string, model: string, over: Partial<StageRecord> = {}): StageRecord => ({
   name,
@@ -202,5 +203,61 @@ describe("fonts inside an offline page", () => {
     expect(inlineFontRule(rule, "data:font/woff2;base64,AAAA")).toBe(
       '@font-face{font-family:"Inter Variable";font-style:normal;src: url(data:font/woff2;base64,AAAA) format("woff2-variations");unicode-range:U+??,U+131}',
     );
+  });
+});
+
+describe("pages in watched folders", () => {
+  const envelope = {
+    kind: "himyc-export",
+    formatVersion: EXPORT_FORMAT_VERSION,
+    exportedAt: "2026-10-06T09:00:00Z",
+    exportedBy: "reader",
+    story: fixture,
+    bundle: DiffBundle.parse(raw.bundle),
+    answers: [],
+  };
+
+  it("makes a full library card of a page this version reads", () => {
+    const card = exportPageCard(envelope)!;
+    expect(card.exportedAt).toBe("2026-10-06T09:00:00Z");
+    expect(card.story).toMatchObject({
+      id: fixture.id,
+      title: fixture.headline,
+      status: fixture.status,
+      repo: { name: "acme/shop" },
+    });
+    expect(card.story.files).toBeGreaterThan(0);
+    expect(card.story.steps).toBeGreaterThan(0);
+  });
+
+  it("still lists a page from another version: headline, repository, change and dates", () => {
+    const later = {
+      ...envelope,
+      formatVersion: EXPORT_FORMAT_VERSION + 1,
+      story: { ...fixture, schemaVersion: 99, steps: "a shape this version does not know" },
+    };
+    const card = exportPageCard(later)!;
+    expect(card.story).toEqual({
+      id: fixture.id,
+      title: fixture.headline,
+      source: "acme/shop#482",
+      generatedAt: fixture.provenance.generatedAt,
+      status: fixture.status,
+      repo: { name: "acme/shop", full: "github.com/acme/shop", kind: "github" },
+      sourceKind: "pr",
+      sourceLabel: "PR #482",
+    });
+    // even less: the headline is enough
+    expect(
+      exportPageCard({ kind: "himyc-export", story: { id: "x", headline: "Retry safely" } }),
+    ).toEqual({
+      story: { id: "x", title: "Retry safely", source: "", generatedAt: "", status: "complete" },
+    });
+  });
+
+  it("is null for anything that isn't a page from himyc", () => {
+    expect(exportPageCard(null)).toBeNull();
+    expect(exportPageCard({ kind: "something-else", story: fixture })).toBeNull();
+    expect(exportPageCard({ kind: "himyc-export", story: { id: "x" } })).toBeNull();
   });
 });

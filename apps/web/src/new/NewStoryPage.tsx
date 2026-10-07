@@ -9,7 +9,6 @@ import {
   Alert,
   Anchor,
   Badge,
-  Breadcrumbs,
   Button,
   Card,
   Checkbox,
@@ -25,11 +24,8 @@ import {
 } from "@mantine/core";
 import {
   IconAlertTriangle,
-  IconArrowUp,
   IconCheck,
-  IconChevronRight,
   IconClock,
-  IconFolder,
   IconGitBranch,
   IconGitCommit,
   IconSettings,
@@ -47,7 +43,8 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { type ApiDataSource, errorText, type StoryListItem } from "../data/source";
 import { TopBar } from "../shell/TopBar";
 import { PageHeader } from "../ui/PageHeader";
-import { baseName, crumbs, defaultRange, rel, toldCommits } from "./browse";
+import { baseName, defaultRange, rel, toldCommits } from "./browse";
+import { FolderBrowser } from "./FolderBrowser";
 import { modelsSummary } from "./ModelPicker";
 import styles from "./NewStory.module.css";
 
@@ -387,119 +384,34 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
                   <RecentList recent={listing?.recent ?? []} onPick={chooseRepo} title="Recent" />
                   {listing ? (
                     <div className={styles.browser}>
-                      <nav aria-label="Path">
-                        <Breadcrumbs
-                          separator={<IconChevronRight size={12} stroke={2} aria-hidden />}
-                          separatorMargin={2}
-                          className={styles.crumbs}
-                        >
-                          {crumbs(listing.path).map((c, i, all) =>
-                            i === all.length - 1 ? (
-                              <span
-                                key={c.path}
-                                className={styles.crumbHere}
-                                aria-current="location"
-                              >
-                                {c.name}
-                              </span>
-                            ) : (
-                              <button
-                                key={c.path}
-                                type="button"
-                                className={styles.crumb}
-                                onClick={() => open(c.path)}
-                              >
-                                {c.name}
-                              </button>
-                            ),
-                          )}
-                        </Breadcrumbs>
-                      </nav>
-                      {listing.isRepo ? (
-                        <Alert
-                          color="indigo"
-                          variant="light"
-                          p="xs"
-                          className={styles.thisRepo}
-                          role="note"
-                          icon={<IconGitBranch size={16} stroke={1.8} />}
-                        >
-                          <span>This folder is a git repository.</span>
-                          <Button
-                            color="indigo.7"
-                            size="compact-sm"
-                            onClick={() => chooseRepo(listing.path)}
-                          >
-                            Use it
-                          </Button>
-                        </Alert>
-                      ) : null}
-                      <ul className={styles.list} aria-label="Folders">
-                        {listing.parent ? (
-                          <li>
-                            <button
-                              type="button"
-                              className={styles.row}
-                              onClick={() => open(listing.parent!)}
+                      <FolderBrowser
+                        listing={listing}
+                        onOpen={open}
+                        onEntry={(d) => (d.isRepo ? chooseRepo(d.path) : open(d.path))}
+                        repos
+                        emptyHint="type a path above to open one"
+                        notice={
+                          listing.isRepo ? (
+                            <Alert
+                              color="indigo"
+                              variant="light"
+                              p="xs"
+                              className={styles.thisRepo}
+                              role="note"
+                              icon={<IconGitBranch size={16} stroke={1.8} />}
                             >
-                              <IconArrowUp
-                                size={16}
-                                stroke={1.8}
-                                className={styles.rowIcon}
-                                aria-hidden
-                              />
-                              <span className={styles.rowName}>
-                                ..<span className="visually-hidden"> (parent folder)</span>
-                              </span>
-                            </button>
-                          </li>
-                        ) : null}
-                        {listing.entries.map((d) => (
-                          <li key={d.path} data-repo={d.isRepo || undefined}>
-                            <button
-                              type="button"
-                              className={styles.row}
-                              onClick={() => (d.isRepo ? chooseRepo(d.path) : open(d.path))}
-                            >
-                              {d.isRepo ? (
-                                <IconGitBranch
-                                  size={16}
-                                  stroke={1.8}
-                                  className={styles.rowIconRepo}
-                                  aria-hidden
-                                />
-                              ) : (
-                                <IconFolder
-                                  size={16}
-                                  stroke={1.8}
-                                  className={styles.rowIcon}
-                                  aria-hidden
-                                />
-                              )}
-                              <span className={styles.rowName}>{d.name}</span>
-                              {d.isRepo ? (
-                                <Badge size="xs" variant="light" className={styles.rowBadge}>
-                                  git
-                                </Badge>
-                              ) : (
-                                <IconChevronRight
-                                  size={14}
-                                  stroke={1.8}
-                                  className={styles.rowChevron}
-                                  aria-hidden
-                                />
-                              )}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                      {listing.entries.length ? null : (
-                        <Text size="sm" c="dimmed" className={styles.empty}>
-                          No folders here. Hidden folders (their names start with a dot) and{" "}
-                          <Code>node_modules</Code> aren&rsquo;t listed; type a path above to open
-                          one.
-                        </Text>
-                      )}
+                              <span>This folder is a git repository.</span>
+                              <Button
+                                color="indigo.7"
+                                size="compact-sm"
+                                onClick={() => chooseRepo(listing.path)}
+                              >
+                                Use it
+                              </Button>
+                            </Alert>
+                          ) : null
+                        }
+                      />
                     </div>
                   ) : null}
                 </>

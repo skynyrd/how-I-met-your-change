@@ -46,6 +46,7 @@ import {
   TokenChain,
 } from "@himyc/sources";
 import type { Store } from "@himyc/store";
+import { checkFolders } from "./pages";
 
 /** A model name as Claude Code reports it ("claude-opus-5-5", "claude-opus-5-5[1m]"). */
 const SAFE_MODEL = /^[\w.:\-[\]@/]{1,100}$/;
@@ -216,6 +217,7 @@ export class Engine {
     return {
       models: this.store.modelSettings(),
       explainTests: this.store.explainTests(),
+      exportFolders: this.store.exportFolders(),
       effective: {
         main: of(p.roles.writing ?? p.default, p.effort?.writing),
         light: of(p.roles.light ?? p.default, p.effort?.light),
@@ -231,6 +233,11 @@ export class Engine {
           hint: "Choose Opus, Sonnet or Fable.",
         });
     this.store.saveModelSettings(models);
+  }
+
+  /** Folders whose exported pages the home page lists; a new one must be a folder. */
+  saveExportFolders(folders: string[]) {
+    this.store.saveExportFolders(checkFolders(this.store.exportFolders(), folders));
   }
 
   repoKeyOf(ref: SourceRef): string {

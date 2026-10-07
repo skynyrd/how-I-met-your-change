@@ -54,6 +54,8 @@ test("one set of models in Settings, named with their version, never Haiku", asy
     await route.fulfill({
       json: {
         models: { light: { model: "sonnet" } },
+        explainTests: false,
+        exportFolders: [],
         effective: {
           main: { model: "opus", label: "Opus 5.5" },
           light: { model: "sonnet", label: "Sonnet 5.5" },
