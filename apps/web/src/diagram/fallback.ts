@@ -1,16 +1,32 @@
-import type { DiagramSpec } from "@himyc/schema";
-import { type EdgePath, type Layout, type NodeBox, nodeSize } from "./layout";
+import { type DiagramSpec, diagramGroups } from "@himyc/schema";
+import {
+  type EdgePath,
+  GROUP_HEAD,
+  GROUP_PAD,
+  type GroupBox,
+  groupLabelWidth,
+  type Layout,
+  labelWidth,
+  type NodeBox,
+  nodeSize,
+} from "./layout";
+import { sequenceLayout } from "./sequence";
 
 const PAD = 12;
 const GAP_X = 28;
 const GAP_Y = 44;
 
+type SpecNode = DiagramSpec["nodes"][number];
+
 /**
  * A small layered layout without ELK, top to bottom: for offline pages made
  * without precomputed layouts (`himyc export`). Rows follow the longest path
- * from the sources; edges bend once, orthogonally.
+ * from the sources; edges bend once, orthogonally. Each application is a
+ * column of its own, inside its region; the nodes outside every application
+ * share one column.
  */
 export function simpleLayout(spec: DiagramSpec): Layout {
+  if (spec.kind === "sequence") return sequenceLayout(spec);
   const ids = new Set(spec.nodes.map((n) => n.id));
   const layer = new Map(spec.nodes.map((n) => [n.id, 0]));
   for (let round = 0; round < spec.nodes.length; round++) {
@@ -26,24 +42,73 @@ export function simpleLayout(spec: DiagramSpec): Layout {
     }
     if (!changed) break; // cycles stop growing after one round per node
   }
-  const rows = [...new Set(layer.values())]
-    .sort((a, b) => a - b)
-    .map((l) => spec.nodes.filter((n) => layer.get(n.id) === l));
-  const rowWidth = (row: typeof spec.nodes) =>
-    row.reduce((w, n) => w + nodeSize(n).w, 0) + GAP_X * Math.max(0, row.length - 1);
-  const inner = Math.max(0, ...rows.map(rowWidth));
-  const nodes = new Map<string, NodeBox>();
-  let y = PAD;
-  for (const row of rows) {
-    let x = PAD + (inner - rowWidth(row)) / 2;
-    const h = Math.max(...row.map((n) => nodeSize(n).h));
-    for (const n of row) {
-      const s = nodeSize(n);
-      nodes.set(n.id, { id: n.id, x, y: y + (h - s.h) / 2, w: s.w, h: s.h });
-      x += s.w + GAP_X;
+  const layers = [...new Set(layer.values())].sort((a, b) => a - b);
+
+  // columns: one per application, where its first node is; one for the rest
+  const groups = diagramGroups(spec);
+  const groupOf = new Map(groups.flatMap((g) => g.nodeIds.map((id) => [id, g] as const)));
+  const columns: { group?: (typeof groups)[number]; nodes: SpecNode[] }[] = [];
+  for (const n of spec.nodes) {
+    const g = groupOf.get(n.id);
+    let col = columns.find((c) => c.group === g);
+    if (!col) {
+      col = g ? { group: g, nodes: [] } : { nodes: [] };
+      columns.push(col);
     }
-    y += h + GAP_Y;
+    col.nodes.push(n);
   }
+  const rowsOf = (col: (typeof columns)[number]) =>
+    layers.map((l) => col.nodes.filter((n) => layer.get(n.id) === l));
+  const rowWidth = (row: SpecNode[]) =>
+    row.reduce((w, n) => w + nodeSize(n).w, 0) + GAP_X * Math.max(0, row.length - 1);
+  const rowHeight = layers.map((l) =>
+    Math.max(0, ...spec.nodes.filter((n) => layer.get(n.id) === l).map((n) => nodeSize(n).h)),
+  );
+  const top = PAD + (groups.length ? GROUP_HEAD : 0);
+
+  const nodes = new Map<string, NodeBox>();
+  const boxes: GroupBox[] = [];
+  let x = PAD;
+  let bottom = top;
+  for (const col of columns) {
+    const rows = rowsOf(col);
+    const pad = col.group ? GROUP_PAD : 0;
+    const inner = Math.max(
+      0,
+      ...rows.map(rowWidth),
+      col.group ? groupLabelWidth(col.group.label) - 2 * pad : 0,
+    );
+    let y = top;
+    rows.forEach((row, r) => {
+      const h = rowHeight[r]!;
+      if (!row.length) {
+        if (h) y += h + GAP_Y;
+        return;
+      }
+      let at = x + pad + (inner - rowWidth(row)) / 2;
+      for (const n of row) {
+        const s = nodeSize(n);
+        nodes.set(n.id, { id: n.id, x: at, y: y + (h - s.h) / 2, w: s.w, h: s.h });
+        at += s.w + GAP_X;
+      }
+      y += h + GAP_Y;
+    });
+    const end = y - GAP_Y;
+    bottom = Math.max(bottom, end);
+    if (col.group)
+      boxes.push({
+        id: col.group.id,
+        label: col.group.label,
+        x,
+        y: PAD,
+        w: inner + 2 * pad,
+        h: end + pad - PAD,
+      });
+    x += inner + 2 * pad + GAP_X;
+  }
+  // regions as tall as the tallest
+  for (const b of boxes) b.h = bottom + GROUP_PAD - PAD;
+
   const edges: EdgePath[] = spec.edges.flatMap((e, i) => {
     const a = nodes.get(e.from);
     const b = nodes.get(e.to);
@@ -68,7 +133,7 @@ export function simpleLayout(spec: DiagramSpec): Layout {
     const path: EdgePath = { key: `${e.from}>${e.to}#${i}`, from: e.from, to: e.to, points };
     if (e.label) {
       // on the last leg, just before the target: sibling edges don't share it
-      const w = e.label.length * 6.8 + 12;
+      const w = labelWidth(e.label, e.status === "failing");
       const at =
         points.length > 2
           ? { x: end.x, y: (mid + end.y) / 2 }
@@ -77,5 +142,7 @@ export function simpleLayout(spec: DiagramSpec): Layout {
     }
     return [path];
   });
-  return { width: inner + PAD * 2, height: Math.max(y - GAP_Y + PAD, PAD * 2), nodes, edges };
+  const width = x - GAP_X + PAD;
+  const height = Math.max(bottom + (groups.length ? GROUP_PAD : 0) + PAD, PAD * 2);
+  return { width: Math.max(width, PAD * 2), height, nodes, edges, groups: boxes };
 }

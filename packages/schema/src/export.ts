@@ -31,6 +31,19 @@ export const ExportLayout = z.object({
   nodes: z.array(
     z.object({ id: z.string(), x: z.number(), y: z.number(), w: z.number(), h: z.number() }),
   ),
+  /** The applications around their nodes. */
+  groups: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        x: z.number(),
+        y: z.number(),
+        w: z.number(),
+        h: z.number(),
+      }),
+    )
+    .optional(),
   edges: z.array(
     z.object({
       key: z.string(),

@@ -83,12 +83,20 @@ diagram editor.
 - [ ] `packages/diagram` (or `apps/web/src/diagram`): types re-exported
       from schema; layout worker; renderer
       _`apps/web/src/diagram`; layout runs on the main thread (ELK is lazy-loaded), no worker yet_
-- [ ] ELK.js layout adapter for `flow`, `architecture` (groups as
+- [x] ELK.js layout adapter for `flow`, `architecture` (groups as
       compound nodes) and `state`. Tuned defaults (direction, spacing,
       edge routing)
-      _`flow` and `state` tuned; `architecture` groups not rendered as compound nodes yet_
-- [ ] Custom layouts: `sequence` (lifelines + messages), `timeline`
-      (horizontal ticks + events)
+      _2026-10-08: groups (the application, service or library that owns
+      each node) are ELK compound nodes in every graph kind
+      (`INCLUDE_CHILDREN`, root coordinates), drawn as dashed regions with
+      their name; precomputed for offline pages (`ExportLayout.groups`); the
+      no-ELK fallback gives each group its own column_
+- [x] Custom layout: `sequence` (lifelines + messages)
+      _2026-10-08 (owner): `sequence.ts` — participants left to right, a
+      group's members side by side inside its region, lifelines, messages
+      numbered top to bottom, each label given room between its lifelines,
+      self-messages as loops; the same online and offline (never ELK)_
+- [ ] Custom layout: `timeline` (horizontal ticks + events)
 - [x] SVG renderer: nodes, edges, arrowheads, edge labels, groups, status
       styling (D10.2), light and dark
 - [ ] Text measurement for label sizing (canvas `measureText` with the
@@ -99,9 +107,17 @@ diagram editor.
 - [x] `<BeforeAfter>` with the morph (union-graph layout; shared IDs;
       draw-in/out), plus the reduced-motion static pair
 - [x] Text alternative generator and `<figure>`/`<figcaption>` semantics
-      _`textAlternative()`; `role="img"` with a label_
+      _`textAlternative()`; `role="img"` with a label; it names each
+      group's components first, and a sequence's messages in order_
+- [x] Stages give each node its owner (`group` in the diagram IR) and pick
+      `sequence` for end-to-end flows across applications (≥ 3
+      participants, ≥ 5 messages), never for short flows (PROMPT_VERSION 8);
+      Markdown export draws groups as Mermaid subgraphs and sequences as
+      `sequenceDiagram` with `box` per application
 - [ ] Validator (limits, dangling edges, duplicate IDs), shared with
       Epic 03, plus the fallback rendering path
+      _groups: missing nodes, a node in two groups, name ≤ 32; a sequence
+      has ≤ 8 participants_
 - [ ] Layout cache (spec hash → positions) in memory and in session
       storage
       _in-memory only_

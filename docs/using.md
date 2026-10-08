@@ -314,6 +314,16 @@ at its end the wheel goes on to the explanation below it.
   in their tooltip) open what a claim is based on.
 - **Big picture** has a flow diagram and the seven answers as cards, with a
   "Check yourself" mode that hides them until you reveal each one.
+- **Diagrams** say where each component runs: the components of one
+  application, service or library sit
+  inside a dashed region with its name, and hovering a component names it
+  too. A flow that crosses applications with calls and replies in order is a
+  **sequence diagram**: the participants side by side, grouped by
+  application, each with a lifeline, and the messages numbered from top to
+  bottom (a solid arrow is a call, a dashed one an event, a dotted one a
+  reply with data, a loop a step inside one participant). Short flows stay
+  flow diagrams. Screen readers hear the applications first, then the
+  messages in order.
 - **Other changes** lists everything set aside as cards with a category
   (Dependencies, Lockfile, Generated…) and the reason; every one expands to
   its diff.

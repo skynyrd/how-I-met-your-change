@@ -1,6 +1,8 @@
-import { IconGitCommit, IconSettings } from "@tabler/icons-react";
+import { IconSettings } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router";
+// inlined: the offline page is one file and allows no other request
+import logo from "../assets/logo.png?inline";
 import { api, type ClaudeStatus as ClaudeStatusInfo } from "../data/source";
 import { ThemeMenu } from "./ThemeMenu";
 import styles from "./TopBar.module.css";
@@ -12,9 +14,7 @@ export function TopBar({ source, basePath }: { source?: string; basePath?: strin
     <header className={styles.bar}>
       <div className={styles.left}>
         <Link to="/" className={styles.mark} aria-label="How I Met Your Change — home">
-          <span className={styles.logo} aria-hidden>
-            <IconGitCommit size={16} stroke={2.2} />
-          </span>
+          <img className={styles.logo} src={logo} alt="" width={38} height={38} />
           <span className={styles.brand}>How I Met Your Change</span>
         </Link>
         {api.connected ? (

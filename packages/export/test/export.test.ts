@@ -108,8 +108,16 @@ describe("Markdown export", () => {
   });
 
   it("draws diagrams as Mermaid and lists other changes with their reasons", () => {
-    expect(md).toContain("```mermaid\nflowchart");
-    expect(md).toContain('n2 -->|"retry = new charge ✕"| n3');
+    // each application is a subgraph around its nodes
+    expect(md).toContain(
+      '```mermaid\nflowchart TD\n  subgraph g0["shop"]\n    n0["Payment worker"]\n    n1["charge()"]\n  end\n  subgraph g1["Postgres"]\n    n3["payments table"]\n  end\n  n2["Stripe"]\n',
+    );
+    expect(md).toContain('n1 -->|"new charge ✕"| n2');
+    // a sequence: numbered, an application a box around its participants;
+    // a call, an event, a message to itself, a reply with data
+    expect(md).toContain(
+      "```mermaid\nsequenceDiagram\n  autonumber\n  actor n0 as Customer\n  box transparent shop\n    participant n1 as Checkout\n    participant n2 as Payment worker\n  end\n  participant n3 as Stripe\n  n0->>n1: pays\n  n1-)n2: payment job\n  n2->>n3: charge\n  n2->>n2: no answer in time ✕\n  n2->>n3: retry = new charge ✕\n  n3-->>n2: a second charge\n```",
+    );
     expect(md).toContain("| Change | Why it isn't in the story | Files | Lines |");
     expect(md).toContain("| 1 dependency bump | Bumps the Stripe SDK from 14.2 to 14.5");
     expect(md).toContain("`pnpm-lock.yaml` | +2 −2 |");

@@ -468,7 +468,7 @@ export async function retryIdempotency(): Promise<FixtureStory> {
           type: "diagram",
           diagram: {
             id: "problem-flow",
-            kind: "flow",
+            kind: "sequence",
             caption: "Before: a timeout looks like a failure, so the worker charges again.",
             nodes: [
               node("customer", "Customer", { role: "actor" }),
@@ -478,10 +478,13 @@ export async function retryIdempotency(): Promise<FixtureStory> {
             ],
             edges: [
               { from: "customer", to: "checkout", label: "pays" },
-              { from: "checkout", to: "worker", style: "async" },
+              { from: "checkout", to: "worker", label: "payment job", style: "async" },
               { from: "worker", to: "stripe", label: "charge" },
+              { from: "worker", to: "worker", label: "no answer in time", status: "failing" },
               { from: "worker", to: "stripe", label: "retry = new charge", status: "failing" },
+              { from: "stripe", to: "worker", label: "a second charge", style: "data" },
             ],
+            groups: [{ id: "g1", label: "shop", nodeIds: ["checkout", "worker"] }],
           },
         },
         {
@@ -551,6 +554,10 @@ export async function retryIdempotency(): Promise<FixtureStory> {
             { from: "charge", to: "stripe", label: "new charge", status: "failing" },
             { from: "charge", to: "payments", label: "insert" },
           ],
+          groups: [
+            { id: "g1", label: "shop", nodeIds: ["worker", "charge"] },
+            { id: "g2", label: "Postgres", nodeIds: ["payments"] },
+          ],
         },
         after: {
           id: "solution-after",
@@ -571,6 +578,10 @@ export async function retryIdempotency(): Promise<FixtureStory> {
             { from: "charge", to: "key", label: "same key", status: "added" },
             { from: "charge", to: "payments", label: "seen this key?", status: "added" },
             { from: "charge", to: "stripe", label: "charge + key", status: "changed" },
+          ],
+          groups: [
+            { id: "g1", label: "shop", nodeIds: ["worker", "charge", "key"] },
+            { id: "g2", label: "Postgres", nodeIds: ["payments"] },
           ],
         },
       },
@@ -816,6 +827,10 @@ export async function retryIdempotency(): Promise<FixtureStory> {
           { from: "charge", to: "table", label: "checks, then stores" },
           { from: "charge", to: "stripe", label: "sends key" },
           { from: "test", to: "charge", label: "proves", style: "data" },
+        ],
+        groups: [
+          { id: "g1", label: "shop", nodeIds: ["worker", "charge", "key", "test"] },
+          { id: "g2", label: "Postgres", nodeIds: ["table"] },
         ],
       },
       answers: {

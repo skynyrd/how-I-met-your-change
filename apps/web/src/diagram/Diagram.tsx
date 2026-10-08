@@ -1,20 +1,34 @@
-import type { BeforeAfter, DiagramSpec } from "@himyc/schema";
+import { type BeforeAfter, type DiagramSpec, groupOfNode } from "@himyc/schema";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { RichText } from "../richtext/RichText";
 import styles from "./Diagram.module.css";
-import { type EdgePath, type Layout, layoutDiagram, type NodeBox, useLayout } from "./layout";
+import {
+  type EdgePath,
+  type GroupBox,
+  type Layout,
+  type Lifeline,
+  layoutDiagram,
+  type NodeBox,
+  useLayout,
+} from "./layout";
+import { textAlternative } from "./text";
 
 type Spec = DiagramSpec;
 type SpecNode = Spec["nodes"][number];
 type SpecEdge = Spec["edges"][number];
 
-/** Plain-text alternative (D10.4): screen readers and invalid-spec fallback. */
-export function textAlternative(d: Spec): string {
-  const label = new Map(d.nodes.map((n) => [n.id, n.label]));
-  return d.edges
-    .map((e) => `${label.get(e.from)} → ${label.get(e.to)}${e.label ? ` (${e.label})` : ""}`)
-    .join("; ");
+/** What a diagram draws behind its nodes, per state (before / after). */
+interface Layer {
+  edges: EdgePath[];
+  groups: GroupBox[];
+  lifelines: Lifeline[];
 }
+
+const layerOf = (l: Layout): Layer => ({
+  edges: l.edges,
+  groups: l.groups,
+  lifelines: l.lifelines ?? [],
+});
 
 export function Diagram({
   spec,
@@ -129,7 +143,7 @@ function MorphSvg({
   const height = Math.max(layouts[0].height, layouts[1].height);
   // center each state horizontally within the shared box
   const offset = (l: Layout) => ({ dx: (width - l.width) / 2, dy: (height - l.height) / 2 });
-  const merged: Layout = { width, height, nodes: new Map(), edges: [] };
+  const merged: Layout = { width, height, nodes: new Map(), edges: [], groups: [] };
   const o = offset(layouts[idx]);
   const other = (idx === 0 ? 1 : 0) as 0 | 1;
   const oo = offset(layouts[other]);
@@ -142,15 +156,24 @@ function MorphSvg({
     points: e.points.map((p) => ({ x: p.x + d.dx, y: p.y + d.dy })),
     ...(e.label ? { label: { ...e.label, x: e.label.x + d.dx, y: e.label.y + d.dy } } : {}),
   });
-  const edgeSets = [
-    layouts[0].edges.map((e) => shift(e, offset(layouts[0]))),
-    layouts[1].edges.map((e) => shift(e, offset(layouts[1]))),
-  ];
+  const moved = (l: Layout): Layer => {
+    const d = offset(l);
+    return {
+      edges: l.edges.map((e) => shift(e, d)),
+      groups: l.groups.map((g) => ({ ...g, x: g.x + d.dx, y: g.y + d.dy })),
+      lifelines: (l.lifelines ?? []).map((v) => ({
+        ...v,
+        x: v.x + d.dx,
+        y1: v.y1 + d.dy,
+        y2: v.y2 + d.dy,
+      })),
+    };
+  };
   return (
     <Svg
       layout={merged}
       specs={specs}
-      edgeSets={edgeSets}
+      layers={[moved(layouts[0]), moved(layouts[1])]}
       visible={(id, s) => (s === undefined ? specs[idx].nodes.some((n) => n.id === id) : s === idx)}
       label={label}
       current={idx}
@@ -162,7 +185,7 @@ function MorphSvg({
 function Svg({
   layout,
   specs,
-  edgeSets,
+  layers,
   visible,
   label,
   current = 0,
@@ -170,7 +193,7 @@ function Svg({
 }: {
   layout: Layout;
   specs: Spec[];
-  edgeSets?: EdgePath[][];
+  layers?: Layer[];
   visible: (nodeId: string, specIndex?: number) => boolean;
   label: string;
   current?: number;
@@ -180,7 +203,10 @@ function Svg({
   const nodeSpec = (id: string): SpecNode | undefined =>
     specs[current]?.nodes.find((n) => n.id === id) ??
     specs.flatMap((s) => s.nodes).find((n) => n.id === id);
-  const sets = edgeSets ?? [layout.edges];
+  const owners = [specs[current], ...specs].flatMap((s) => (s ? [groupOfNode(s)] : []));
+  const ownerOf = (id: string) => owners.find((m) => m.has(id))?.get(id)?.label;
+  const sets = layers ?? [layerOf(layout)];
+  const shown = (si: number) => sets.length === 1 || si === current || undefined;
   return (
     <svg
       className={styles.svg}
@@ -213,13 +239,26 @@ function Svg({
           <path d="M1 1 L9 5 L1 9" className={styles.arrowMark} />
         </marker>
       </defs>
-      {sets.map((edges, si) => (
-        <g
-          key={si}
-          className={styles.edges}
-          data-visible={sets.length === 1 || si === current || undefined}
-        >
-          {edges.map((e, i) => {
+      {sets.map((l, si) =>
+        l.groups.length || l.lifelines.length ? (
+          <g key={`d${si}`} className={styles.decor} data-visible={shown(si)}>
+            {l.groups.map((g) => (
+              <g key={g.id} className={styles.group}>
+                <rect x={g.x} y={g.y} width={g.w} height={g.h} rx={6} className={styles.groupBox} />
+                <text x={g.x + 12} y={g.y + 18} className={styles.groupLabel}>
+                  {g.label}
+                </text>
+              </g>
+            ))}
+            {l.lifelines.map((v) => (
+              <line key={v.id} x1={v.x} x2={v.x} y1={v.y1} y2={v.y2} className={styles.lifeline} />
+            ))}
+          </g>
+        ) : null,
+      )}
+      {sets.map((l, si) => (
+        <g key={si} className={styles.edges} data-visible={shown(si)}>
+          {l.edges.map((e, i) => {
             const se = specs[si]?.edges[i] ?? specs[0]?.edges[i];
             return <Edge key={e.key} e={e} spec={se} uid={uid} />;
           })}
@@ -228,7 +267,16 @@ function Svg({
       {[...layout.nodes.values()].map((n) => {
         const s = nodeSpec(n.id);
         if (!s) return null;
-        return <Node key={n.id} box={n} spec={s} visible={visible(n.id)} onNode={onNode} />;
+        return (
+          <Node
+            key={n.id}
+            box={n}
+            spec={s}
+            owner={ownerOf(n.id)}
+            visible={visible(n.id)}
+            onNode={onNode}
+          />
+        );
       })}
     </svg>
   );
@@ -246,16 +294,27 @@ function Edge({ e, spec, uid }: { e: EdgePath; spec: SpecEdge | undefined; uid: 
     <g className={styles.edge} data-status={status} data-style={spec?.style ?? "sync"}>
       <path d={d} markerEnd={`url(#${marked ? "am" : "a"}-${uid})`} />
       {e.label ? (
-        <text
-          x={mid.x}
-          y={mid.y}
-          className={styles.edgeLabel}
-          textAnchor="middle"
-          dominantBaseline="central"
-        >
-          {status === "failing" ? "✕ " : ""}
-          {e.label.text}
-        </text>
+        <>
+          {/* the label hides what runs behind it: an application's boundary, a lifeline */}
+          <rect
+            x={mid.x - e.label.w / 2}
+            y={mid.y - e.label.h / 2}
+            width={e.label.w}
+            height={e.label.h}
+            rx={3}
+            className={styles.edgeLabelBg}
+          />
+          <text
+            x={mid.x}
+            y={mid.y}
+            className={styles.edgeLabel}
+            textAnchor="middle"
+            dominantBaseline="central"
+          >
+            {status === "failing" ? "✕ " : ""}
+            {e.label.text}
+          </text>
+        </>
       ) : status === "failing" ? (
         <text
           x={mid.x}
@@ -274,11 +333,14 @@ function Edge({ e, spec, uid }: { e: EdgePath; spec: SpecEdge | undefined; uid: 
 function Node({
   box,
   spec,
+  owner,
   visible,
   onNode,
 }: {
   box: NodeBox;
   spec: SpecNode;
+  /** The application it belongs to. */
+  owner: string | undefined;
   visible: boolean;
   onNode?: ((c: string) => void) | undefined;
 }) {
@@ -286,6 +348,7 @@ function Node({
   const clickable = !!(spec.conceptId && onNode);
   const content: ReactNode = (
     <>
+      <title>{owner ? `${spec.label} · in ${owner}` : spec.label}</title>
       <rect width={box.w} height={box.h} className={styles.box} rx={1.5} />
       {status === "changed" ? (
         <path d={`M${box.w - 9} 0 L${box.w} 0 L${box.w} 9`} className={styles.tick} />
@@ -324,7 +387,7 @@ function Node({
         ? {
             role: "link",
             tabIndex: 0,
-            "aria-label": `${spec.label} — go to the step`,
+            "aria-label": `${spec.label}${owner ? `, in ${owner}` : ""} — go to the step`,
             onClick: () => onNode!(spec.conceptId!),
             onKeyDown: (e: React.KeyboardEvent) => e.key === "Enter" && onNode!(spec.conceptId!),
           }

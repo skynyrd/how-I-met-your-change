@@ -2,7 +2,7 @@
  * Prompt assets (Epic 07 D7.6). Versioned: bump PROMPT_VERSION on any change
  * so stage caches invalidate and eval reports stay comparable.
  */
-export const PROMPT_VERSION = "7";
+export const PROMPT_VERSION = "8";
 
 /**
  * Lengths the prompts ask for, in visible characters. They sit clearly below
@@ -17,6 +17,7 @@ export const PROMPT_BUDGETS = {
   note: 180,
   diagramLabel: 24,
   diagramSublabel: 32,
+  diagramGroup: 24,
   proseWords: 110,
 } as const;
 const B = PROMPT_BUDGETS;
@@ -115,6 +116,16 @@ export const STRUCTURE = `TASK: design the story's structure.
    - rationale: one or two sentences on why this order.
    - bridges: for each concept, "learned" (one short sentence of at most ${B.bridge} characters: what the reader now knows) and "next" (the same length: why the next step matters; "" for the last).`;
 
+/**
+ * How every diagram is drawn (narrative, steps, synthesis): which application
+ * owns each node, and when a sequence explains the flow better than a flow.
+ */
+export const DIAGRAMS = `Diagrams:
+- Nodes are real components, actors, data or states from this change — never generic boxes like "Frontend → Backend → Database" unless those are literally the pieces involved.
+- "group" names the application, service or library that owns the node: what a developer deploys or opens as a project ("venu-app", "restaurant-service", "payments-lib"). The reader must see where each component runs. Find it in the file paths, the module and package names and the repository; for code outside this repository, in the client, URL, topic or queue the code uses to reach it. Write it as the code or the repository names it. Use the same group for the same application in every diagram of the story. Give a group also when all nodes are in one application. Use "" only for a person (role "actor") or when the owner is not known.
+- "kind": "flow" for a path through a few components (the default); "architecture" for the parts and their connections; "state" for states and their transitions; "sequence" for an end-to-end flow across applications or services, with calls and replies in a fixed order. Use "sequence" only for at least 3 participants and 5 messages. A short path of 2–4 steps is clearer as a "flow".
+- In a "sequence": the nodes are the participants (≤ 7), left to right in the order they first act — the person or the first application at the left. The edges are the messages (≤ 16) in time order, from top to bottom. Each label says what the message does ("GET /menus/published", "returns the published menu"). style "sync" is a call that waits for its reply, "async" is an event or a queue message that does not wait, "data" is a reply that returns data. A message from a node to itself is a step inside that node.`;
+
 export const NARRATIVE = `TASK: write the opening of the story — before any code.
 
 1. "headline": one sentence (≤ ${B.headline} characters) saying what this change does, for the title card.
@@ -130,7 +141,7 @@ export const NARRATIVE = `TASK: write the opening of the story — before any co
    - before/after: two diagrams of the same system before and after (same node ids for the same things), or null when a diagram would not help. ≤ 10 nodes each, labels ≤ ${B.diagramLabel} characters, sublabels ≤ ${B.diagramSublabel}, nodes linked to concepts via conceptId where they correspond.
    - whyItWorks: one or two sentences.
 
-Diagram nodes are real components, actors, data or states from this change — never generic boxes like "Frontend → Backend → Database" unless those are literally the pieces involved.`;
+${DIAGRAMS}`;
 
 export const PRESENT = `TASK: write ONE step of the walkthrough: the concept named below. Now the code appears — as evidence for the explanation, not as the protagonist.
 
@@ -152,14 +163,18 @@ export const PRESENT = `TASK: write ONE step of the walkthrough: the concept nam
   - If the body cites code from a hunk that is not listed, the reader shows that hunk too: give it a note as well.
   - Each note is at most ${B.note} characters: what that line or block does and why, building on the previous note. Together the notes explain the change without the reader needing the prose.
 - claims: evidence for the important statements; reference them with {{claim:P1}}.
-- suggestedQuestions: 0–3 questions a curious reader might ask about this step.`;
+- suggestedQuestions: 0–3 questions a curious reader might ask about this step.
+
+${DIAGRAMS}`;
 
 export const SYNTHESIS = `TASK: write "How it fits together" — the closing synthesis.
 
 - summary: one paragraph (≤ 120 words) a reader could repeat to a colleague.
-- flow: a diagram of how the pieces connect end to end (≤ 10 nodes, labels ≤ ${B.diagramLabel} characters), nodes linked to concepts via conceptId.
+- flow: a diagram of how the pieces connect end to end (≤ 10 nodes, labels ≤ ${B.diagramLabel} characters), nodes linked to concepts via conceptId. When the end-to-end path crosses applications or services with calls and replies in order, make it a "sequence", so the reader can follow one request from its start to its end.
 - answers — each ≤ 50 words, concrete, consistent with the story:
-  problem (what problem was solved), affected (who/what experienced it), solution (what the developers chose), whyItWorks, keyPieces (one line per concept, in teaching order), connections (how the pieces connect), otherChanges (what else changed that was not part of the main story).`;
+  problem (what problem was solved), affected (who/what experienced it), solution (what the developers chose), whyItWorks, keyPieces (one line per concept, in teaching order), connections (how the pieces connect), otherChanges (what else changed that was not part of the main story).
+
+${DIAGRAMS}`;
 
 // ── follow-ups: small calls that complete an answer instead of re-running a stage ──
 

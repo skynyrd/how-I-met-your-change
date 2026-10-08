@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -25,8 +26,8 @@ const csp = (scriptHash: string) =>
     "form-action 'none'",
   ].join("; ");
 
-const ICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F6F2EA'/%3E%3Cpath d='M9 22 L23 10' stroke='%23D2461B' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E";
+/** The logo as the page's icon (a data: URL: the page makes no other request). */
+const ICON = `data:image/png;base64,${readFileSync(here("public/favicon.png")).toString("base64")}`;
 
 function offlinePage(): Plugin {
   return {

@@ -68,6 +68,10 @@ export class Checker {
         out.push(
           `${where}: sublabel of ${n.id} is ${n.sublabel.length} characters; keep sublabels under ${PROMPT_BUDGETS.diagramSublabel}`,
         );
+      if (n.group.length > LIMITS.diagramGroupLabel)
+        out.push(
+          `${where}: group of ${n.id} is ${n.group.length} characters; keep group names under ${PROMPT_BUDGETS.diagramGroup}`,
+        );
     }
     return out;
   }
@@ -156,6 +160,10 @@ export class Checker {
       );
     if (d.edges.length > LIMITS.diagramEdgesMax)
       out.push(`${where}: more than ${LIMITS.diagramEdgesMax} edges`);
+    if (d.kind === "sequence" && d.nodes.length > LIMITS.sequenceParticipantsMax)
+      out.push(
+        `${where}: a sequence diagram has at most ${LIMITS.sequenceParticipantsMax} participants (has ${d.nodes.length}); keep the ones the flow needs, or make it a flow`,
+      );
     for (const e of d.edges)
       if (!ids.has(e.from) || !ids.has(e.to))
         out.push(`${where}: edge ${e.from}→${e.to} points to a missing node`);

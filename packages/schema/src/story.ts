@@ -123,6 +123,12 @@ export type Claim = z.infer<typeof Claim>;
 
 export const DiagramStatus = z.enum(["unchanged", "added", "removed", "changed", "failing"]);
 
+/**
+ * A diagram. In a `sequence` the nodes are the participants (left to right)
+ * and the edges are the messages in time order; a message to itself is a
+ * step inside one participant. `groups` are the applications, services or
+ * libraries that own the nodes, drawn as labelled regions.
+ */
 export const DiagramSpec = z.object({
   id: z.string(),
   kind: z.enum(["flow", "architecture", "sequence", "state", "timeline"]),

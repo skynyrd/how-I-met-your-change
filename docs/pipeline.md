@@ -110,6 +110,17 @@ verbatim.
 7. **Synthesis** — a summary, a flow diagram of how the pieces connect, and
    seven answers (problem, who was affected, solution, why it works, key
    pieces, how they connect, what else changed).
+
+   Every stage that draws a diagram (problem, solution, steps, synthesis)
+   gives each node its **group**: the application, service or library that
+   owns it, taken from the file paths, module and package names, the
+   repository, or — for code elsewhere — the client, URL, topic or queue it
+   is reached through, and named the same in every diagram. The reader draws
+   each group as a region around its nodes. An end-to-end flow across
+   applications with calls and replies in order (at least 3 participants and
+   5 messages) is drawn as a **sequence**: participants left to right, the
+   messages in time order (≤ 8 participants are accepted); a short flow stays
+   a flow.
 8. **Check (assemble)** — text over a length cap is first rewritten in one
    small **shorten** call for the whole story (see [Lengths](#lengths)).
    Then the story is assembled and validated: total
@@ -166,6 +177,7 @@ Prompts ask for clearly less than the reader's caps (`PROMPT_BUDGETS` in
 | bridge (learned / next) | ≤ 160 | 240 |
 | walkthrough note | ≤ 180 | 240 |
 | diagram label / sublabel | ≤ 24 / 32 | 28 / 40 |
+| diagram group (application) | ≤ 24 | 32 |
 | prose block | 40–110 words | 1200 |
 
 Text over a cap is collected from every stage and sent in one small

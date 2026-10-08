@@ -142,8 +142,12 @@ export function SpecimenPage() {
           <CodeExcerpt model={model} resolved={model.resolve("R1")!} />
         </Section>
 
-        <Section title="Diagram — problem flow with a failing edge">
+        <Section title="Diagram — a sequence across applications, failing messages marked">
           <Diagram spec={problemDiagram ?? s.synthesis!.flow} />
+        </Section>
+
+        <Section title="Diagram — a flow, each application a region around its parts">
+          <Diagram spec={s.synthesis!.flow} />
         </Section>
 
         <Section title="Before → after">

@@ -55,6 +55,9 @@ const DiagramIR = z.object({
       id: Str,
       label: Str,
       sublabel: Str,
+      group: Str.describe(
+        "The application, service or library that owns this node, as the code names it; empty for a person or when unknown",
+      ),
       role: z.enum(["actor", "component", "data", "external", "state", "step"]),
       status: z.enum(["unchanged", "added", "removed", "changed", "failing"]),
       conceptId: Str.describe("C… or empty"),

@@ -104,6 +104,7 @@ export function fitStory(story: ChangeStory): Partial<Record<FitKind, number>> {
       n.label = fit("label", n.label, LIMITS.diagramLabel);
       if (n.sublabel) n.sublabel = fit("label", n.sublabel, LIMITS.diagramSublabel);
     }
+    for (const g of d.groups ?? []) g.label = fit("label", g.label, LIMITS.diagramGroupLabel);
   };
   const blocks = (bs: Block[]) => {
     for (const b of bs) {

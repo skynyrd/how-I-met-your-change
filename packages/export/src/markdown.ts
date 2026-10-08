@@ -9,10 +9,13 @@ import {
   type CodeRef,
   type Concept,
   changeRevs,
+  type DiagramGroup,
   type DiagramSpec,
   type DiffBundle,
   type DiffLine,
   describeSource,
+  diagramGroups,
+  groupOfNode,
   type Hunk,
   type Inline,
   type InventoryIndex,
@@ -22,6 +25,7 @@ import {
   parseRichText,
   type ResolvedRef,
   resolveRef,
+  sequenceParticipants,
   storyModelNames,
   storyModelsText,
 } from "@himyc/schema";
@@ -455,22 +459,7 @@ class Writer {
   // ── diagrams ────────────────────────────────────────────────────
 
   mermaid(d: DiagramSpec, title?: string) {
-    const id = new Map(d.nodes.map((n, i) => [n.id, `n${i}`]));
-    const q = (s: string) => s.replace(/"/g, "#quot;").replace(/[<>]/g, " ");
-    const mark: Record<string, string> = { added: " (new)", removed: " (removed)", failing: " ✕" };
-    const lines = [d.kind === "state" || d.nodes.length <= 3 ? "flowchart LR" : "flowchart TD"];
-    for (const n of d.nodes)
-      lines.push(
-        `  ${id.get(n.id)}["${q(n.label)}${n.sublabel ? `<br/><small>${q(n.sublabel)}</small>` : ""}${mark[n.status ?? ""] ?? ""}"]`,
-      );
-    for (const e of d.edges) {
-      const a = id.get(e.from);
-      const b = id.get(e.to);
-      if (!a || !b) continue;
-      const arrow = e.style === "async" || e.status === "removed" ? "-.->" : "-->";
-      const label = [e.label, mark[e.status ?? ""]?.trim()].filter(Boolean).join(" ");
-      lines.push(`  ${a} ${arrow}${label ? `|"${q(label)}"|` : ""} ${b}`);
-    }
+    const lines = d.kind === "sequence" ? sequenceMermaid(d) : flowMermaid(d);
     const head = title ?? d.title;
     this.push(...(head ? [`*${head}*`, ""] : []), "```mermaid", ...lines, "```");
     if (d.caption) this.push(this.rich(d.caption));
@@ -957,4 +946,70 @@ export function storyToMarkdown(
   opts: MarkdownOptions = {},
 ): string {
   return markdownInfo(story, bundle, opts).markdown;
+}
+
+// ── Mermaid ─────────────────────────────────────────────────────────
+
+const MARK: Record<string, string> = { added: " (new)", removed: " (removed)", failing: " ✕" };
+
+/** A flowchart; each application is a subgraph around its nodes. */
+function flowMermaid(d: DiagramSpec): string[] {
+  const id = new Map(d.nodes.map((n, i) => [n.id, `n${i}`]));
+  const q = (s: string) => s.replace(/"/g, "#quot;").replace(/[<>]/g, " ");
+  const node = (n: DiagramSpec["nodes"][number]) =>
+    `${id.get(n.id)}["${q(n.label)}${n.sublabel ? `<br/><small>${q(n.sublabel)}</small>` : ""}${MARK[n.status ?? ""] ?? ""}"]`;
+  const lines = [d.kind === "state" || d.nodes.length <= 3 ? "flowchart LR" : "flowchart TD"];
+  const groups = diagramGroups(d);
+  const owned = groupOfNode(d);
+  groups.forEach((g, i) => {
+    lines.push(`  subgraph g${i}["${q(g.label)}"]`);
+    for (const n of d.nodes) if (owned.get(n.id)?.id === g.id) lines.push(`    ${node(n)}`);
+    lines.push("  end");
+  });
+  for (const n of d.nodes) if (!owned.has(n.id)) lines.push(`  ${node(n)}`);
+  for (const e of d.edges) {
+    const a = id.get(e.from);
+    const b = id.get(e.to);
+    if (!a || !b) continue;
+    const arrow = e.style === "async" || e.status === "removed" ? "-.->" : "-->";
+    const label = [e.label, MARK[e.status ?? ""]?.trim()].filter(Boolean).join(" ");
+    lines.push(`  ${a} ${arrow}${label ? `|"${q(label)}"|` : ""} ${b}`);
+  }
+  return lines;
+}
+
+/**
+ * A sequence diagram, numbered like the reader's: each application is a box
+ * around its participants; a call is a solid arrow, a reply with data a
+ * dashed one, an event an open arrow.
+ */
+function sequenceMermaid(d: DiagramSpec): string[] {
+  const id = new Map(d.nodes.map((n, i) => [n.id, `n${i}`]));
+  // `;` and `#` end a statement or start an entity; `<`, `>` read as markup
+  const t = (s: string) => s.replace(/[;#<>\n]/g, " ").trim();
+  const lines = ["sequenceDiagram", "  autonumber"];
+  const owned = groupOfNode(d);
+  let box: DiagramGroup | undefined;
+  for (const n of sequenceParticipants(d)) {
+    const g = owned.get(n.id);
+    if (g !== box) {
+      if (box) lines.push("  end");
+      // "transparent" first, so a name that starts with a color stays a name
+      if (g) lines.push(`  box transparent ${t(g.label)}`);
+      box = g;
+    }
+    lines.push(
+      `${box ? "    " : "  "}${n.role === "actor" ? "actor" : "participant"} ${id.get(n.id)} as ${t(n.label)}${MARK[n.status ?? ""] ?? ""}`,
+    );
+  }
+  if (box) lines.push("  end");
+  for (const e of d.edges) {
+    const a = id.get(e.from);
+    const b = id.get(e.to);
+    if (!a || !b) continue;
+    const arrow = e.style === "async" ? "-)" : e.style === "data" ? "-->>" : "->>";
+    const label = [e.label, MARK[e.status ?? ""]?.trim()].filter(Boolean).join(" ");
+    lines.push(`  ${a}${arrow}${b}: ${t(label) || "·"}`);
+  }
+  return lines;
 }

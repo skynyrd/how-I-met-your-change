@@ -65,7 +65,7 @@
      "type": "diagram",
      "diagram": {
       "id": "problem-flow",
-      "kind": "flow",
+      "kind": "sequence",
       "caption": "Before: a timeout looks like a failure, so the worker charges again.",
       "nodes": [
        {
@@ -103,6 +103,7 @@
        {
         "from": "checkout",
         "to": "worker",
+        "label": "payment job",
         "style": "async"
        },
        {
@@ -112,9 +113,31 @@
        },
        {
         "from": "worker",
+        "to": "worker",
+        "label": "no answer in time",
+        "status": "failing"
+       },
+       {
+        "from": "worker",
         "to": "stripe",
         "label": "retry = new charge",
         "status": "failing"
+       },
+       {
+        "from": "stripe",
+        "to": "worker",
+        "label": "a second charge",
+        "style": "data"
+       }
+      ],
+      "groups": [
+       {
+        "id": "g1",
+        "label": "shop",
+        "nodeIds": [
+         "checkout",
+         "worker"
+        ]
        }
       ]
      }
@@ -217,6 +240,23 @@
        "to": "payments",
        "label": "insert"
       }
+     ],
+     "groups": [
+      {
+       "id": "g1",
+       "label": "shop",
+       "nodeIds": [
+        "worker",
+        "charge"
+       ]
+      },
+      {
+       "id": "g2",
+       "label": "Postgres",
+       "nodeIds": [
+        "payments"
+       ]
+      }
      ]
     },
     "after": {
@@ -280,6 +320,24 @@
        "to": "stripe",
        "label": "charge + key",
        "status": "changed"
+      }
+     ],
+     "groups": [
+      {
+       "id": "g1",
+       "label": "shop",
+       "nodeIds": [
+        "worker",
+        "charge",
+        "key"
+       ]
+      },
+      {
+       "id": "g2",
+       "label": "Postgres",
+       "nodeIds": [
+        "payments"
+       ]
       }
      ]
     }

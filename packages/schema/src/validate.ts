@@ -35,6 +35,10 @@ export const LIMITS = {
   diagramEdgesMax: 20,
   diagramLabel: 28,
   diagramSublabel: 40,
+  /** The name of an application or service around its nodes. */
+  diagramGroupLabel: 32,
+  /** A sequence diagram's participants, side by side. */
+  sequenceParticipantsMax: 8,
   emphasisPerRef: 12,
 } as const;
 
@@ -176,9 +180,29 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
       );
     if (d.edges.length > LIMITS.diagramEdgesMax)
       push("DIAGRAM", path, `diagram has more than ${LIMITS.diagramEdgesMax} edges`);
+    if (d.kind === "sequence" && d.nodes.length > LIMITS.sequenceParticipantsMax)
+      push(
+        "DIAGRAM",
+        path,
+        `a sequence diagram has at most ${LIMITS.sequenceParticipantsMax} participants`,
+      );
     for (const e of d.edges) {
       if (!ids.has(e.from) || !ids.has(e.to))
         push("DIAGRAM", path, `edge ${e.from}→${e.to} references a missing node`);
+    }
+    const grouped = new Set<string>();
+    for (const g of d.groups ?? []) {
+      if (g.label.length > LIMITS.diagramGroupLabel)
+        push(
+          "LENGTH",
+          path,
+          `group "${g.label}" is longer than ${LIMITS.diagramGroupLabel} characters`,
+        );
+      for (const id of g.nodeIds) {
+        if (!ids.has(id)) push("DIAGRAM", path, `group ${g.id} names a missing node ${id}`);
+        else if (grouped.has(id)) push("DIAGRAM", path, `node ${id} is in two groups`);
+        grouped.add(id);
+      }
     }
     for (const g of d.groups ?? [])
       for (const n of g.nodeIds)
