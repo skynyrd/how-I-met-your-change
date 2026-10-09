@@ -18,6 +18,8 @@ import {
   isEngineError,
   type JobEvent,
   type LibraryItem,
+  type LocatedChange,
+  LocateRequest,
   ModelSettings,
   QuestionRequest,
   type SourceRef,
@@ -176,6 +178,21 @@ export function createApp(opts: AppOptions) {
     return c.json({ jobId: job.id }, 202);
   });
 
+  // a GitHub change looked for in a repository the user already has, by its
+  // commit ids (nothing is cloned or fetched); the browser confirms, then starts a run
+  app.post("/api/locate", async (c) => {
+    const body = LocateRequest.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(error("INPUT_INVALID", "Expected {source, folder}"), 400);
+    try {
+      return c.json(
+        (await engine.locate(body.data.source, body.data.folder)) satisfies LocatedChange,
+      );
+    } catch (e) {
+      if (!isEngineError(e)) throw e;
+      return c.json(toApiError(e), e.code === "INPUT_INVALID" ? 400 : 404);
+    }
+  });
+
   // offline pages in the folders the user watches (Epic 16 D16.7): listed, and
   // opened in the default browser by the id they were listed with
   app.get("/api/pages", async (c) =>
@@ -329,10 +346,13 @@ export function createApp(opts: AppOptions) {
   app.post("/api/jobs/:id/retry", async (c) => {
     const id = c.req.param("id");
     const body = z
-      .object({ allowLarge: z.boolean().optional() })
+      .object({ allowLarge: z.boolean().optional(), cloneLarge: z.boolean().optional() })
       .safeParse(await c.req.json().catch(() => ({})));
     if (!body.success)
-      return c.json(error("INPUT_INVALID", "Expected {allowLarge?: boolean}"), 400);
+      return c.json(
+        error("INPUT_INVALID", "Expected {allowLarge?: boolean, cloneLarge?: boolean}"),
+        400,
+      );
     const job = JOB_ID.test(id) ? jobs.retry(id, body.data) : undefined;
     if (job === undefined)
       return c.json(

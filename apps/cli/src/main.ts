@@ -57,6 +57,7 @@ Options
   --no-investigation      don't let the model read the repository beyond the diff
   --yes                   don't ask before sending code to the model provider
   --allow-large           continue even when the change is very large
+  --clone-large           clone a repository over 1 GB (otherwise: use a local copy of it)
   --no-open               don't open the browser; print the reader's address
   --port <n>              serve the reader on this port (default: a free one)
   -h, --help              show this help
@@ -89,6 +90,7 @@ async function main(argv: string[]): Promise<number> {
       "no-investigation": { type: "boolean" },
       yes: { type: "boolean", short: "y" },
       "allow-large": { type: "boolean" },
+      "clone-large": { type: "boolean" },
       "no-open": { type: "boolean" },
       port: { type: "string" },
       dev: { type: "boolean" },
@@ -185,7 +187,11 @@ async function main(argv: string[]): Promise<number> {
   const input = positionals.join(" ");
   const narrator = new StageNarrator(process.stderr);
   narrator.line(`Reading ${describeSource(parseInput(input))}`);
-  const prepared = await engine.prepare(input, (phase, detail) => narrator.progress(phase, detail));
+  const prepared = await engine.prepare(
+    input,
+    (phase, detail) => narrator.progress(phase, detail),
+    values["clone-large"] ? { allowLargeClone: true } : {},
+  );
   for (const w of prepared.raw.warnings) narrator.warn(w.message);
   const status = await engine.checkRunner();
 

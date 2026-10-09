@@ -119,13 +119,24 @@ export class JobRunner {
    * per repository, and the stages already answered come from the cache.
    * `undefined` for an unknown job, `null` for one the CLI started or one still running.
    */
-  retry(id: string, opts: { allowLarge?: boolean } = {}): Job | null | undefined {
+  retry(
+    id: string,
+    opts: { allowLarge?: boolean; cloneLarge?: boolean } = {},
+  ): Job | null | undefined {
     const job = this.jobs.get(id);
     if (!job) return undefined;
     if (!job.request || (job.status !== "done" && job.status !== "failed")) return null;
-    const { allowLarge: _, ...req } = job.request;
+    const { allowLarge: _, cloneLarge: __, ...req } = job.request;
     const allowLarge = opts.allowLarge ?? job.request.allowLarge;
-    return this.start({ ...req, ...(allowLarge ? { allowLarge: true } : {}) }, job.source);
+    const cloneLarge = opts.cloneLarge ?? job.request.cloneLarge;
+    return this.start(
+      {
+        ...req,
+        ...(allowLarge ? { allowLarge: true } : {}),
+        ...(cloneLarge ? { cloneLarge: true } : {}),
+      },
+      job.source,
+    );
   }
 
   /** Forgets a finished run (its card leaves the library). False while it runs. */
@@ -138,8 +149,10 @@ export class JobRunner {
   }
 
   private async run(job: JobState, req: CreateStoryRequest) {
-    const prepared = await this.engine.prepare(job.source ?? req.input, (phase, detail) =>
-      this.emit(job, { type: "source", phase, ...(detail ? { detail } : {}) }),
+    const prepared = await this.engine.prepare(
+      job.source ?? req.input,
+      (phase, detail) => this.emit(job, { type: "source", phase, ...(detail ? { detail } : {}) }),
+      req.cloneLarge ? { allowLargeClone: true } : {},
     );
     this.resolved(job, prepared);
     const status = await this.engine.checkRunner();

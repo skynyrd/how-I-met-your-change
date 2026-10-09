@@ -85,6 +85,15 @@ it. The preview's **Size** row warns you first. The stop gives the size and
 two ways on: **Tell it anyway — takes longer and uses more of your plan**, or
 **Pick a smaller range**. In the terminal, add `--allow-large`.
 
+### A repository that is too big to clone
+
+For a GitHub link, himyc first asks GitHub how big the repository is. Above 1 GB it does not clone it
+on its own. A dialog asks whether to **clone it anyway** or to **use a copy on this computer**. For
+a copy, browse to the folder where you cloned the repository. himyc finds the change there by its
+commit ids (it reads the folder and changes nothing in it), shows the commits it found, and asks
+whether to get a story from them. If a commit is missing, it tells you what to fetch, for example
+`git fetch origin pull/12/head`. In the terminal, add `--clone-large`, or give the folder of your copy.
+
 ### Settings
 
 The models and effort are chosen once, for every story and every question:
@@ -133,6 +142,7 @@ the folder you are in. You can also type a path. Remove a folder with ×.
 | `--no-investigation` | Don't let the model read files beyond the diff |
 | `--yes` | Accept the egress preview without asking |
 | `--allow-large` | Tell a change above the size limit (> 8,000 relevant lines) anyway |
+| `--clone-large` | Clone a GitHub repository over 1 GB (otherwise: use a local copy of it) |
 | `--no-open` | Don't open the browser; print the reader's address |
 | `--port <n>` | Serve the reader on this port |
 | `--json`, `--out <file>` | Print the story JSON / also write `{story, bundle}` to a file |

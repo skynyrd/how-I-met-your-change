@@ -16,6 +16,7 @@ import {
   JobEvent,
   type JobInfo,
   type LibraryItem,
+  type LocatedChange,
   libraryItem,
   type ModelOption,
   type ModelSettings,
@@ -271,12 +272,24 @@ export class ApiDataSource implements DataSource {
    * Starts a browser-started run again (consent is remembered, finished stages
    * come from the cache); `allowLarge` tells a change above the size limit anyway.
    */
-  async retry(jobId: string, opts: { allowLarge?: boolean } = {}): Promise<string> {
+  async retry(
+    jobId: string,
+    opts: { allowLarge?: boolean; cloneLarge?: boolean } = {},
+  ): Promise<string> {
     const res = await this.request(`/api/jobs/${jobId}/retry`, {
       method: "POST",
       body: JSON.stringify(opts),
     });
     return ((await res.json()) as { jobId: string }).jobId;
+  }
+
+  /** Looks for a GitHub change in a repository on this computer, by its commit ids. */
+  async locate(source: SourceRef, folder: string): Promise<LocatedChange> {
+    const res = await this.request("/api/locate", {
+      method: "POST",
+      body: JSON.stringify({ source, folder }),
+    });
+    return (await res.json()) as LocatedChange;
   }
 
   /** Forgets a failed run, so its card leaves the library. */

@@ -122,8 +122,29 @@ export const CreateStoryRequest = z.object({
   models: ModelChoice.optional(),
   investigation: z.boolean().optional(),
   allowLarge: z.boolean().optional(),
+  /** Clone a repository above the clone size limit anyway (REPO_TOO_LARGE). */
+  cloneLarge: z.boolean().optional(),
 });
 export type CreateStoryRequest = z.infer<typeof CreateStoryRequest>;
+
+/** Looks for a GitHub change in a repository the user already has (REPO_TOO_LARGE). */
+export const LocateRequest = z.object({
+  source: SourceRef,
+  folder: z.string().min(1).max(4096),
+});
+export type LocateRequest = z.infer<typeof LocateRequest>;
+
+/** A GitHub change found in a local repository, to confirm before it is told. */
+export const LocatedChange = z.object({
+  /** The change as the local repository reads it (a range between commit ids). */
+  source: SourceRef,
+  repoPath: z.string(),
+  title: z.string(),
+  commitCount: z.number().int(),
+  /** The latest commits of the change, newest last; at most 5. */
+  commits: z.array(z.object({ sha: z.string(), subject: z.string(), author: z.string() })),
+});
+export type LocatedChange = z.infer<typeof LocatedChange>;
 
 export const JobStatus = z.enum(["preparing", "needs-consent", "running", "done", "failed"]);
 export type JobStatus = z.infer<typeof JobStatus>;

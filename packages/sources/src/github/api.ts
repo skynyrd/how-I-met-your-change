@@ -15,6 +15,16 @@ export interface PullInfo {
   state: string;
   base: { sha: string; ref: string };
   head: { sha: string; ref: string };
+  /** The commit a merged pull request became on its base branch. */
+  merge_commit_sha?: string | null;
+  /** How many commits the pull request has. */
+  commits?: number;
+}
+
+export interface RepoInfo {
+  /** The size of the whole repository on GitHub, in KB. */
+  size: number;
+  default_branch: string;
 }
 
 export interface CommitApiInfo {
@@ -99,6 +109,9 @@ export class GitHubApi {
     });
   }
 
+  repo(owner: string, repo: string, signal?: AbortSignal) {
+    return this.get<RepoInfo>(`/repos/${owner}/${repo}`, signal);
+  }
   pull(owner: string, repo: string, n: number, signal?: AbortSignal) {
     return this.get<PullInfo>(`/repos/${owner}/${repo}/pulls/${n}`, signal);
   }

@@ -40,6 +40,7 @@ import { Link, useNavigate } from "react-router";
 import { type ApiDataSource, ApiRequestError, errorText, type JobDetail } from "../data/source";
 import { usePageTitle } from "../ui/hooks";
 import { PageHeader } from "../ui/PageHeader";
+import { BigRepoDialog } from "./LocalCopy";
 import { ModelsPanel, type SeenCall } from "./ModelsPanel";
 import styles from "./RunningStory.module.css";
 
@@ -97,10 +98,11 @@ const initial = (): RunState => ({
 type Action = JobEvent | { type: "consent-answered" };
 
 /** How a run ended, when it didn't end with a story. */
-export type Ending = "too-large" | "declined" | "stopped" | "failed";
+export type Ending = "too-large" | "repo-too-large" | "declined" | "stopped" | "failed";
 
 export function endingOf(error: ApiError): Ending {
   if (error.code === "CHANGE_TOO_LARGE") return "too-large";
+  if (error.code === "REPO_TOO_LARGE") return "repo-too-large";
   if (error.code === "CANCELLED") return error.details?.declined ? "declined" : "stopped";
   return "failed";
 }
@@ -269,6 +271,7 @@ export function RunningStory({
   const navigate = useNavigate();
   const [s, dispatch] = useReducer(reduce, undefined, initial);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [mountedAt] = useState(() => Date.now());
@@ -346,11 +349,11 @@ export function RunningStory({
     api.cancel(jobId).catch(() => setStopping(false));
   };
 
-  const retry = async (allowLarge?: boolean) => {
+  const retry = async (opts: { allowLarge?: boolean; cloneLarge?: boolean } = {}) => {
     setBusy(true);
     setRetryError(null);
     try {
-      const next = await api.retry(jobId, allowLarge ? { allowLarge } : {});
+      const next = await api.retry(jobId, opts);
       navigate(`/run/${next}`, {
         replace: true,
         state: { input: job?.change?.label ?? job?.input ?? input },
@@ -368,6 +371,10 @@ export function RunningStory({
     (st) => st.state === "current" && st.activity === "silent",
   );
   const ending = s.error ? endingOf(s.error) : null;
+  // a repository too big to clone asks at once, in a dialog (the note stays to ask again)
+  useEffect(() => {
+    if (ending === "repo-too-large") setAsking(true);
+  }, [ending]);
   const change = job?.change ?? s.consent?.change;
   // the tab says what this run is doing, and to which change
   const named = s.headline
@@ -518,6 +525,28 @@ export function RunningStory({
               busy={busy}
               retryError={retryError}
               onRetry={retry}
+              onChoose={() => setAsking(true)}
+            />
+          ) : null}
+          {ending === "repo-too-large" && s.error ? (
+            <BigRepoDialog
+              api={api}
+              opened={asking}
+              onClose={() => setAsking(false)}
+              source={job?.source}
+              label={job?.change?.label ?? job?.input ?? input ?? ""}
+              repo={`${s.error.details?.owner ?? ""}/${s.error.details?.repo ?? ""}`}
+              sizeKb={
+                typeof s.error.details?.sizeKb === "number" ? s.error.details.sizeKb : undefined
+              }
+              busy={busy}
+              onClone={() => retry({ cloneLarge: true })}
+              onStarted={(next) =>
+                navigate(`/run/${next}`, {
+                  replace: true,
+                  state: { input: job?.change?.label ?? job?.input ?? input },
+                })
+              }
             />
           ) : null}
 
@@ -739,13 +768,16 @@ function EndingNote({
   busy,
   retryError,
   onRetry,
+  onChoose,
 }: {
   ending: Ending;
   error: ApiError;
   job: JobDetail | null;
   busy: boolean;
   retryError: string | null;
-  onRetry: (allowLarge?: boolean) => void;
+  onRetry: (opts?: { allowLarge?: boolean; cloneLarge?: boolean }) => void;
+  /** Opens the question of a repository too big to clone. */
+  onChoose: () => void;
 }) {
   // a run started in a terminal is started again there
   const canRetry = job?.retryable !== false;
@@ -795,7 +827,7 @@ function EndingNote({
             {canRetry ? (
               <Button
                 disabled={busy}
-                onClick={() => onRetry(true)}
+                onClick={() => onRetry({ allowLarge: true })}
                 classNames={{ root: styles.wrapRoot, label: styles.wrapLabel }}
               >
                 {busy ? "Starting…" : "Tell it anyway — takes longer and uses more of your plan"}
@@ -808,6 +840,32 @@ function EndingNote({
               leftSection={<IconFolderOpen size={16} stroke={1.8} aria-hidden />}
             >
               Pick a smaller range
+            </Button>
+            <HomeButton />
+          </Group>
+          {after}
+        </Stack>
+      </Alert>
+    );
+
+  if (ending === "repo-too-large")
+    return (
+      <Alert
+        data-tone="yellow"
+        role="region"
+        data-ending={ending}
+        title={heading("This repository is big")}
+        icon={<IconAlertTriangle size={20} stroke={1.8} />}
+        classNames={alertClasses}
+      >
+        <Stack gap="md">
+          <Text size="sm">{error.message}</Text>
+          <Group gap="sm">
+            <Button
+              onClick={onChoose}
+              leftSection={<IconFolderOpen size={16} stroke={1.8} aria-hidden />}
+            >
+              Choose what to do
             </Button>
             <HomeButton />
           </Group>

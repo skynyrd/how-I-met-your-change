@@ -44,6 +44,8 @@ export type ProgressEvent = {
 export interface ResolveOptions {
   signal?: AbortSignal;
   onProgress?: (e: ProgressEvent) => void;
+  /** Clone a repository above the clone size limit anyway. */
+  allowLargeClone?: boolean;
 }
 
 export interface ChangeSource {

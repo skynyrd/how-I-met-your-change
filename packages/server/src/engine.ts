@@ -29,6 +29,7 @@ import {
   EngineError,
   isExcludedModel,
   isModelAlias,
+  type LocateRequest,
   type ModelChoice,
   type ModelOption,
   type ModelSetting,
@@ -39,8 +40,10 @@ import {
 } from "@himyc/schema";
 import {
   assertSafeRevs,
+  GitHubApi,
   GitHubSource,
   LocalGitSource,
+  locateChange,
   parseInput,
   type RawChange,
   TokenChain,
@@ -119,6 +122,7 @@ export class Engine {
   async prepare(
     input: string | SourceRef,
     onProgress?: (phase: string, detail?: string) => void,
+    opts: { allowLargeClone?: boolean } = {},
   ): Promise<PreparedChange> {
     const ref = typeof input === "string" ? parseInput(input) : input;
     assertSafeRevs(ref);
@@ -128,7 +132,7 @@ export class Engine {
         ? await new LocalGitSource().resolve(ref, { onProgress: progress })
         : await new GitHubSource({ cacheDir: this.store.reposDir, auth: new TokenChain() }).resolve(
             ref,
-            { onProgress: progress },
+            { onProgress: progress, ...(opts.allowLargeClone ? { allowLargeClone: true } : {}) },
           );
     onProgress?.("Listing the changes");
     const inventory = await buildInventory(raw.unifiedDiff, {
@@ -138,6 +142,13 @@ export class Engine {
     const repoKey = this.repoKeyOf(ref);
     if ("repoPath" in ref) this.store.addRecentRepo(ref.repoPath);
     return { ref, raw, inventory, repoKey };
+  }
+
+  /** Finds a GitHub change in a repository on this computer, by its commit ids. */
+  locate(ref: LocateRequest["source"], folder: string) {
+    if (ref.kind !== "github-pr" && ref.kind !== "github-commit" && ref.kind !== "github-compare")
+      throw new EngineError("INPUT_INVALID", "Only a GitHub change can be looked for locally");
+    return locateChange(new GitHubApi(new TokenChain()), ref, folder);
   }
 
   /** Fails with a typed error when the model provider can't be used. */

@@ -1,0 +1,12 @@
+.commits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.by {
+  color: var(--mantine-color-dimmed);
+}

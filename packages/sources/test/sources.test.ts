@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FixtureRepo } from "@himyc/fixtures";
@@ -10,6 +10,7 @@ import {
   GitHubSource,
   issueRefs,
   LocalGitSource,
+  locateChange,
   parseInput,
   pollDeviceFlow,
   redact,
@@ -273,7 +274,8 @@ describe("GitHubSource (against a local fixture remote)", () => {
     expect(raw.unifiedDiff).toContain("retry();");
     expect(raw.unifiedDiff).not.toContain("docs.md");
     expect(await raw.files.read("src/pay.ts", "new")).toContain("retry");
-    expect(calls).toEqual(["/repos/o/r/pulls/7", "/repos/o/r/issues/3"]);
+    // (the repository's size is asked before the first clone; no answer means clone)
+    expect(calls).toEqual(["/repos/o/r/pulls/7", "/repos/o/r/issues/3", "/repos/o/r"]);
   });
 
   it("reuses the clone and resolves a commit", async () => {
@@ -404,5 +406,114 @@ describe("device flow", () => {
         { fetch, sleep: async () => {} },
       ),
     ).rejects.toMatchObject({ code: "SOURCE_AUTH_REQUIRED" });
+  });
+});
+
+describe("a repository above the clone limit", () => {
+  let remote: FixtureRepo;
+  let base: string;
+  let prHead: string;
+  let cache: string;
+  const pr = { kind: "github-pr", host: "github.com", owner: "o", repo: "r", number: 7 } as const;
+
+  beforeAll(() => {
+    remote = new FixtureRepo();
+    base = remote.commit("base", { "a.ts": "export const a = 1;\n" });
+    remote.git("checkout", "-q", "-b", "feat");
+    prHead = remote.commit("Add b", { "b.ts": "export const b = 2;\n" });
+    remote.git("checkout", "-q", "main");
+    remote.git("update-ref", "refs/pull/7/head", prHead);
+    cache = mkdtempSync(join(tmpdir(), "himyc-big-"));
+  });
+  afterAll(() => {
+    remote.dispose();
+    rmSync(cache, { recursive: true, force: true });
+  });
+
+  const routes = (sizeKb: number) => ({
+    "/repos/o/r": { size: sizeKb, default_branch: "main" },
+    "/repos/o/r/pulls/7": {
+      number: 7,
+      title: "Add b",
+      body: null,
+      html_url: "https://github.com/o/r/pull/7",
+      user: { login: "ada" },
+      labels: [],
+      created_at: "2026-01-01T00:00:00Z",
+      merged_at: null,
+      state: "open",
+      base: { sha: base, ref: "main" },
+      head: { sha: prHead, ref: "feat" },
+      commits: 1,
+    },
+  });
+  const auth = new TokenChain({ env: {}, ghCli: async () => null });
+  const api = (sizeKb: number) => new GitHubApi(auth, { fetch: fakeGitHub(routes(sizeKb)) });
+  const source = (sizeKb: number) =>
+    new GitHubSource({ cacheDir: cache, auth, api: api(sizeKb), remoteUrl: () => remote.dir });
+
+  it("stops before the clone, with the size", async () => {
+    const err = await source(2 * 1024 * 1024)
+      .resolve(pr)
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      code: "REPO_TOO_LARGE",
+      message: expect.stringContaining("2.0 GB"),
+      details: { owner: "o", repo: "r", sizeKb: 2 * 1024 * 1024 },
+    });
+    expect(existsSync(join(cache, "github.com", "o", "r.git"))).toBe(false);
+  });
+
+  it("clones a repository at the limit, or above it when asked to", async () => {
+    await expect(source(1024 * 1024).resolve(pr)).resolves.toMatchObject({
+      meta: { mergeBaseSha: base },
+    });
+    rmSync(join(cache, "github.com"), { recursive: true, force: true });
+    await expect(
+      source(5 * 1024 * 1024).resolve(pr, { allowLargeClone: true }),
+    ).resolves.toMatchObject({ meta: { mergeBaseSha: base } });
+  });
+
+  it("does not ask again for a repository that is cloned already", async () => {
+    await expect(source(9 * 1024 * 1024).resolve(pr)).resolves.toBeDefined();
+  });
+
+  describe("locateChange", () => {
+    it("finds a pull request in a local copy by its commit ids", async () => {
+      const found = await locateChange(api(1), pr, remote.dir);
+      expect(found.source).toMatchObject({
+        kind: "local-range",
+        base,
+        head: prHead,
+        enrichedFrom: { owner: "o", repo: "r", number: 7 },
+      });
+      expect(found).toMatchObject({ title: "Add b", commitCount: 1 });
+      expect(found.commits).toMatchObject([{ sha: prHead, subject: "Add b" }]);
+    });
+
+    it("says what to fetch when the commit is not in the folder", async () => {
+      const other = new FixtureRepo();
+      other.commit("something else", { "z.ts": "z\n" });
+      try {
+        await expect(locateChange(api(1), pr, other.dir)).rejects.toMatchObject({
+          code: "SOURCE_NOT_FOUND",
+          hint: expect.stringContaining("git fetch origin pull/7/head"),
+        });
+      } finally {
+        other.dispose();
+      }
+    });
+
+    it("refuses a folder that is not a repository", async () => {
+      const dir = mkdtempSync(join(tmpdir(), "himyc-plain-"));
+      try {
+        await expect(locateChange(api(1), pr, dir)).rejects.toMatchObject({
+          code: "SOURCE_NOT_FOUND",
+          message: expect.stringContaining("isn't a git repository"),
+        });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
   });
 });
