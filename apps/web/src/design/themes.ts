@@ -1,8 +1,7 @@
 /**
- * The two UI color schemes, light and dark (Mantine follows them, see
- * design/mantine.ts). One sans for the UI and the prose (Inter), one mono for
- * code (JetBrains Mono). Text colors are checked — and nudged if needed — so
- * both keep WCAG AA (4.5:1) on their backgrounds, diff tints included.
+ * The light and dark color schemes (Mantine follows them, see design/mantine.tsx).
+ * Text colors are checked and nudged where needed so both keep WCAG AA (4.5:1)
+ * on their backgrounds, diff tints included.
  */
 
 import { HOUSE_FONTS } from "@himyc/schema";
@@ -13,7 +12,6 @@ type Rgba = [number, number, number, number];
 export interface ThemeDef {
   id: string;
   name: string;
-  /** Where the palette comes from (open-source editor themes). */
   credit: string;
   dark: boolean;
   fonts: { serif: string; sans: string; mono: string };
@@ -121,8 +119,6 @@ export const THEMES: ThemeDef[] = [
   },
 ];
 
-// ── color math ──────────────────────────────────────────────────
-
 const rgb = (h: Hex): [number, number, number] => [
   Number.parseInt(h.slice(1, 3), 16),
   Number.parseInt(h.slice(3, 5), 16),
@@ -186,7 +182,6 @@ export function backgroundsOf(t: ThemeDef) {
   };
 }
 
-/** The theme's final colors (contrast-checked) as CSS custom properties. */
 export function themeVars(t: ThemeDef): Record<string, string> {
   const bg = backgroundsOf(t);
   // secondary text also sits on diff rows (line numbers, +/− signs, labels)
@@ -218,7 +213,6 @@ export function themeVars(t: ThemeDef): Record<string, string> {
     "--diff-add-ink": text(c.addInk),
     "--diff-del": rgba(c.del),
     "--diff-del-ink": text(c.delInk),
-    // the focus ring: the accent, nudged to 3:1 on the page's backgrounds
     "--focus": ensureContrast(c.mark, bg.plain, t.dark, 3),
     // markers drawn on code (note numbers, the active line's edge): 3:1 on every code row
     "--mark-ui": markUi,
@@ -228,7 +222,6 @@ export function themeVars(t: ThemeDef): Record<string, string> {
   for (const [k, v] of Object.entries(t.syntax)) vars[`--syn-${k}`] = code(v);
   return vars;
 
-  // white or the paper on the accent, whichever reads better
   function dark(fg: Hex, bgc: Hex) {
     return contrast(fg, bgc) >= 4.5
       ? fg
@@ -244,7 +237,6 @@ export function themeVars(t: ThemeDef): Record<string, string> {
   }
 }
 
-/** A theme's three font families, by first name ("Newsreader Variable", …). */
 export function themeFamilies(t: ThemeDef): string[] {
   return [t.fonts.serif, t.fonts.sans, t.fonts.mono].map(
     (stack) => /^"([^"]+)"/.exec(stack)?.[1] ?? stack,
@@ -268,7 +260,7 @@ const block = (sel: string, t: ThemeDef) =>
     .map(([k, v]) => `${k}:${v}`)
     .join(";")};color-scheme:${t.dark ? "dark" : "light"}}`;
 
-/** All theme CSS: "Auto" follows the system between Paper and Ink. */
+/** "Auto" follows the system between Paper and Ink. */
 export function themesCss(): string {
   const day = THEMES.find((t) => t.id === "light")!;
   const night = THEMES.find((t) => t.id === "dark")!;

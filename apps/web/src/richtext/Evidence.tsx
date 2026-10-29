@@ -23,7 +23,7 @@ function sourceLabel(s: EvidenceSource, refLabel: (id: string) => string): strin
   }
 }
 
-/** Evidence for one claim, set as a marginal note under its paragraph (D3.6). */
+/** Evidence for one claim, shown under its paragraph. */
 export function EvidenceNote({ claimId, onClose }: { claimId: string; onClose: () => void }) {
   const { model, focusRef } = useStory();
   const claim = model.claims.get(claimId);

@@ -34,7 +34,7 @@ import styles from "./SettingsPage.module.css";
 
 const SAVED = "Saved. The next story uses these models.";
 
-/** The models every story and question uses, chosen once. Saved as soon as they change. */
+/** Saved as soon as they change. */
 export function SettingsPage({ api }: { api: ApiDataSource }) {
   usePageTitle("Settings");
   const [models, setModels] = useState<ModelOption[]>([]);
@@ -166,7 +166,6 @@ export function SettingsPage({ api }: { api: ApiDataSource }) {
 
 const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
-/** Folders whose exported pages the home page lists (Epic 16 D16.7). */
 function WatchedFolders({
   api,
   folders,
@@ -174,7 +173,7 @@ function WatchedFolders({
 }: {
   api: ApiDataSource;
   folders: string[];
-  /** Saves the folders; the error to show, or null. */
+  /** Resolves to the error to show, or null. */
   onSave: (folders: string[]) => Promise<string | null>;
 }) {
   const [path, setPath] = useState("");
@@ -199,9 +198,9 @@ function WatchedFolders({
         Exported pages
       </Title>
       <Text size="sm" c="dimmed" mt={4} maw="44rem">
-        The home page lists the offline pages in these folders &mdash; the ones you export and the
-        ones people send you &mdash; and opens them in your browser. Only the <Code>.html</Code>{" "}
-        files directly in a folder are read.
+        The home page lists the offline pages in these folders (the ones you export and the ones
+        people send you) and opens them in your browser. Only the <Code>.html</Code> files directly
+        in a folder are read.
       </Text>
       {folders.length ? (
         <ul className={styles.folders} aria-label="Watched folders">
@@ -274,7 +273,6 @@ function WatchedFolders({
   );
 }
 
-/** A folder to watch, picked by walking the folders instead of typing its path. */
 function FolderPicker({
   api,
   opened,
@@ -286,7 +284,7 @@ function FolderPicker({
   opened: boolean;
   onClose: () => void;
   watched: string[];
-  /** Watches the folder; the error to show, or null. */
+  /** Resolves to the error to show, or null. */
   onPick: (folder: string) => Promise<string | null>;
 }) {
   const [listing, setListing] = useState<DirListing | null>(null);
@@ -299,8 +297,7 @@ function FolderPicker({
     },
     [api],
   );
-  // opens in Downloads the first time (where browsers save exports), else the
-  // home folder; then where it was left
+  // first open starts in Downloads (where browsers save exports), else the home folder
   useEffect(() => {
     if (!opened || listing) return;
     api.browse().then(

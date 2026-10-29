@@ -1,10 +1,4 @@
-/**
- * Laying out code in a narrow column (pure helpers for SplitDiff): strip the
- * indentation a block's lines share, measure each line's own indentation for
- * a hanging indent, and find token boundaries where a long line may wrap.
- */
-
-/** Columns per tab — matches `tab-size` in SplitDiff.module.css. */
+/** Matches `tab-size` in SplitDiff.module.css. */
 export const TAB_SIZE = 2;
 
 /** Width of a line's leading whitespace in columns (a tab runs to the next stop). */
@@ -36,7 +30,6 @@ export function stripIndent(text: string, cols: number, tab = TAB_SIZE): string 
   return " ".repeat(Math.max(0, width - cols)) + text.slice(lead.length);
 }
 
-/** Strips the indentation all non-blank lines share; returns the lines and the amount. */
 export function dedent(texts: string[], tab = TAB_SIZE): { lines: string[]; removed: number } {
   const removed = commonIndent(texts, tab);
   return { lines: texts.map((t) => stripIndent(t, removed, tab)), removed };
@@ -47,9 +40,8 @@ const START = /[A-Za-z_$]/;
 
 /**
  * Offsets where a line may wrap besides its spaces: before a member access
- * (`.name`, `?.name`, `::name`) and after an opening bracket, a comma or a
- * slash that is directly followed by more code. Wrapping prefers these to
- * breaking inside a name.
+ * (`.name`, `?.name`, `::name`) and after an opening bracket, comma or slash
+ * that is directly followed by more code.
  */
 export function breakOffsets(text: string): number[] {
   const out: number[] = [];

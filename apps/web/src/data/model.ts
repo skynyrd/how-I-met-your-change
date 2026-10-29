@@ -23,7 +23,7 @@ export interface Chapter {
   concept?: Concept;
 }
 
-/** Everything the UI derives from a story + bundle, computed once (pure). */
+/** Everything the UI derives from a story and its bundle, computed once. */
 export class StoryModel {
   readonly idx: InventoryIndex;
   readonly refs = new Map<string, CodeRef>();
@@ -167,7 +167,6 @@ export class StoryModel {
     };
   }
 
-  /** Unit owning a diff line. */
   unitOfLine(lineId: string): string | undefined {
     return this.bundle.inventory.units.find((u) => u.lineIds.includes(lineId))?.id;
   }

@@ -115,7 +115,7 @@ describe("library cards", () => {
         stage("synthesis", "opus", { servedModel: "claude-opus-5-1" }),
       ]).map((m) => m.label),
     ).toEqual(["Opus", "Opus 5.5", "Opus 5.1"]);
-    expect(libraryModels([{ ...stage("hand-written", "—"), runner: "human" }])[0]!.label).toBe(
+    expect(libraryModels([{ ...stage("hand-written", "-"), runner: "human" }])[0]!.label).toBe(
       "Hand-written",
     );
   });

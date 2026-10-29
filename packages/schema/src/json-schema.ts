@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Keywords outside the portable subset (Epic 03 "Portability"). */
+/** Keywords that not every model provider accepts in a structured-output schema. */
 const NON_PORTABLE = new Set([
   "pattern",
   "format",
@@ -28,14 +28,13 @@ const NON_PORTABLE = new Set([
 
 export type JsonSchema = Record<string, unknown>;
 
-/** Convert a Zod schema to JSON Schema (draft 2020-12), inlining everything. */
 export function toJsonSchema(schema: z.ZodType): JsonSchema {
   const out = z.toJSONSchema(schema, { target: "draft-2020-12", reused: "inline", io: "output" });
   const { $schema: _ignored, ...rest } = out as JsonSchema;
   return rest;
 }
 
-/** Returns the JSON paths of every non-portable construct (empty = portable). */
+/** JSON paths of every non-portable construct. */
 export function portabilityIssues(schema: JsonSchema): string[] {
   const issues: string[] = [];
   const walk = (node: unknown, path: string) => {

@@ -14,11 +14,9 @@ import type { StoryModel } from "../data/model";
 import { precomputeLayouts } from "../diagram/layout";
 import { themeFontCss } from "./fonts";
 
-// Building an offline page in the browser (Epic 16): this reader computes
-// highlighting and diagram layouts with its own code (D16.3), takes the
-// current theme's fonts, and fills the offline reader template with all of it.
+// The offline page is built here in the browser: highlighting and diagram layouts
+// are precomputed, and the current theme's fonts are embedded.
 
-/** Every diagram the story can show. */
 export function storyDiagrams(story: ChangeStory): DiagramSpec[] {
   const fromBlocks = (blocks: Block[] = []) =>
     blocks.flatMap((b) =>
@@ -39,7 +37,7 @@ export function storyDiagrams(story: ChangeStory): DiagramSpec[] {
   ];
 }
 
-/** Every hunk, each side as one block (so multi-line comments and strings color right). */
+/** Each side of a hunk as one block, so multi-line comments and strings highlight correctly. */
 export function codeBlocks(model: StoryModel): { language: string; lines: string[] }[] {
   const inv = model.bundle.inventory;
   const lang = new Map(inv.files.map((f) => [f.id, f.language ?? ""]));
@@ -53,7 +51,7 @@ export function codeBlocks(model: StoryModel): { language: string; lines: string
   });
 }
 
-/** The theme on screen now, resolving "Auto" to day or night. */
+/** Resolves "Auto" to day or night. */
 export function currentTheme(): string {
   return (
     document.documentElement.getAttribute("data-theme") ??
@@ -92,7 +90,6 @@ export interface OfflineOptions {
   onProgress?: (what: string) => void;
 }
 
-/** One self-contained HTML file with the story, its code and the current theme. */
 export async function offlinePage(model: StoryModel, opts: OfflineOptions): Promise<Blob> {
   const say = opts.onProgress ?? (() => {});
   const template = await fetchTemplate();
@@ -107,7 +104,7 @@ export async function offlinePage(model: StoryModel, opts: OfflineOptions): Prom
     formatVersion: EXPORT_FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     exportedBy: "reader",
-    // the repository by its folder name, no costs: the file is for a teammate (D16.5)
+    // the file is for a teammate: repository by folder name only, no costs
     story: shareableStory(model.story),
     bundle: model.bundle,
     answers: opts.answers.filter((a) => a.storyId === model.story.id && a.status === "done"),
@@ -121,7 +118,7 @@ export async function offlinePage(model: StoryModel, opts: OfflineOptions): Prom
   const html = fillExportTemplate(template, {
     data: gzip ? await gzipBase64(json) : json,
     encoding: gzip ? "gzip-base64" : "json",
-    title: `${model.story.meta.title} — How I Met Your Change`,
+    title: `${model.story.meta.title} · How I Met Your Change`,
     theme: opts.theme,
     ...(fontCss ? { fontCss } : {}),
   });
@@ -135,7 +132,6 @@ export function storyData(model: StoryModel): Blob {
   });
 }
 
-/** Saves a file through the browser's download. */
 export function download(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

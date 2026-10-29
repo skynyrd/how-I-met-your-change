@@ -11,7 +11,7 @@ import { libraryId } from "./export";
 
 /** 1234 → "1.2k", 123456 → "123k". */
 export function tokens(n: number | undefined): string {
-  if (n === undefined) return "–";
+  if (n === undefined) return "-";
   if (n < 1000) return String(n);
   return n < 100_000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n / 1000)}k`;
 }

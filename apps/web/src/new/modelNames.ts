@@ -1,11 +1,10 @@
 import { type Answer, type ModelOption, modelLabel } from "@himyc/schema";
 
-/** A model's readable name with its version: an alias as the engine resolves it today. */
+/** For an alias, the name of the model it resolves to today. */
 export function labelFor(id: string, models: ModelOption[]): string {
   return models.find((m) => m.id === id)?.label ?? modelLabel(id);
 }
 
-/** The order model families are offered in, in every group of the picker. */
 const FAMILIES = ["opus", "sonnet", "haiku", "fable"];
 
 function familyRank(id: string): number {
@@ -13,7 +12,7 @@ function familyRank(id: string): number {
   return i === -1 ? FAMILIES.length : i;
 }
 
-/** Models in the picker's order: Opus, Sonnet, Haiku, Fable, then anything else (stable). */
+/** Stable sort: Opus, Sonnet, Haiku, Fable, then anything else. */
 export function byFamily<T extends { id: string }>(models: T[]): T[] {
   return models
     .map((m, i) => ({ m, i, rank: familyRank(m.id) }))
@@ -22,16 +21,15 @@ export function byFamily<T extends { id: string }>(models: T[]): T[] {
 }
 
 /**
- * An option's text: an alias says it follows new versions ("Opus 5.5 · always
- * the latest"); a pinned version shows its exact id ("Opus 5.5 — claude-opus-5-5"),
- * so the two never look alike.
+ * "Opus 5.5 · always the latest" for an alias, "Opus 5.5 (claude-opus-5-5)" for
+ * a pinned version, so the two never look alike.
  */
 export function optionLabel(m: ModelOption, pinned: boolean): string {
-  if (pinned) return m.label === m.id ? m.id : `${m.label} — ${m.id}`;
+  if (pinned) return m.label === m.id ? m.id : `${m.label} (${m.id})`;
   return m.note ? `${m.label} · ${m.note}` : m.label;
 }
 
-/** "Sonnet 5.5 · low effort · 12s · read src/a.ts": who answered a question, and how. */
+/** "Sonnet 5.5 · low effort · 12s · read src/a.ts" */
 export function answerMeta(a: Answer): string {
   return [
     modelLabel(a.servedModel ?? a.model),
@@ -43,9 +41,9 @@ export function answerMeta(a: Answer): string {
     .join(" · ");
 }
 
-/** "Haiku 4.5 at high" for a recent call: the model that answered, else the one asked for. */
+/** "Haiku 4.5 at high": the model that answered, else the one asked for. */
 export function callModel(c: { model?: string; servedModel?: string; effort?: string }): string {
   const m = c.servedModel ?? c.model;
-  if (!m) return "—";
+  if (!m) return "-";
   return `${modelLabel(m)}${c.effort ? ` at ${c.effort}` : ""}`;
 }

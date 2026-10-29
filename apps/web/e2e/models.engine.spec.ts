@@ -33,7 +33,7 @@ test("one set of models in Settings, named with their version, never Haiku", asy
   await expect(main.locator('option[value="opus"]')).toHaveText("Opus 5.5 · always the latest");
   // a pinned version shows its exact id, so it never looks like an alias
   await expect(main.locator('option[value="claude-sonnet-5-5"]')).toHaveText(
-    "Sonnet 5.5 — claude-sonnet-5-5",
+    "Sonnet 5.5 (claude-sonnet-5-5)",
   );
   expect(await main.locator("optgroup").nth(0).locator("option").allTextContents()).toEqual([
     "Opus 5.5 · always the latest",

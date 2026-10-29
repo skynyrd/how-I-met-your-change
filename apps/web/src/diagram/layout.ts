@@ -117,7 +117,7 @@ export function layoutDiagram(spec: DiagramSpec): Promise<Layout> {
   const hit = cache.get(key);
   if (hit) return hit;
   if (spec.kind === "sequence") {
-    // our own layout (D10.1): no ELK, the same online and offline
+    // our own layout: no ELK, the same online and offline
     const p = Promise.resolve(sequenceLayout(spec));
     cache.set(key, p);
     return p;
@@ -251,13 +251,12 @@ export function useLayout(spec: DiagramSpec | null): Layout | null {
   return layout;
 }
 
-// ── precomputed layouts (Epic 16, D16.3) ───────────────────────────
-// The offline page ships no ELK: the exporting reader lays out every diagram
-// with the code above and embeds the positions.
+// Precomputed layouts. The offline page ships no ELK: the exporting reader lays
+// out every diagram with the code above and embeds the positions.
 
 let precomputed: Map<string, Layout> | null = null;
 
-/** The offline page: use these layouts and never load ELK. */
+/** For the offline page: use these layouts and never load ELK. */
 export function installPrecomputedLayouts(layouts: ExportLayout[]) {
   precomputed = new Map(
     layouts.map((l) => [

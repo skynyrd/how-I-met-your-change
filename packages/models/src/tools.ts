@@ -3,8 +3,8 @@ import { zodIssues } from "./structured";
 import type { ToolBudget, ToolCallRecord, ToolDef } from "./types";
 
 /**
- * Runs ToolDefs with budget enforcement and call recording (Epic 06 RepoTools).
- * Both runners use it: in-process for the API runner, behind MCP for Claude Code.
+ * Runs ToolDefs with budget enforcement and call recording: in-process for
+ * the fake runner, behind MCP (mcp-http.ts) for Claude Code.
  */
 export class ToolExecutor {
   readonly trace: ToolCallRecord[] = [];

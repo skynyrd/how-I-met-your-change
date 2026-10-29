@@ -2,8 +2,8 @@ import type { ChangeStory } from "@himyc/schema";
 import { type FixtureStory, StoryKit } from "../story-kit";
 
 /**
- * Reference story #2 — a one-line fix with no stated motivation
- * (Epic 01 "Small bug fix" + the undocumented-evidence path + scale-down).
+ * Reference story #2: a one-line fix with no stated motivation. Covers the
+ * undocumented-evidence path and a scaled-down story.
  */
 export async function paginationFix(): Promise<FixtureStory> {
   const P = "src/api/pagination.ts";
@@ -116,7 +116,7 @@ test("a partial last page still counts", () => {
           },
           {
             type: "prose",
-            text: "The new test uses 21 items {{ref:R3}} — the smallest case where the old code was wrong.",
+            text: "The new test uses 21 items {{ref:R3}}, the smallest case where the old code was wrong.",
           },
         ],
         why: "Rounding up is the standard way to count containers for items; rounding down silently drops the remainder.",
@@ -202,7 +202,7 @@ test("a partial last page still counts", () => {
     provenance: {
       pipelineVersion: "fixture",
       generatedAt: "2026-10-03T00:00:00Z",
-      stages: [{ name: "hand-written", runner: "human", model: "—", durationMs: 0, cached: false }],
+      stages: [{ name: "hand-written", runner: "human", model: "-", durationMs: 0, cached: false }],
     },
     warnings: [],
   };

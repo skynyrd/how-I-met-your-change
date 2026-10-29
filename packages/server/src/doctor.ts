@@ -41,7 +41,7 @@ export async function doctor(engine: Engine): Promise<DoctorReport> {
     ok: true,
     detail: gh
       ? `token from ${gh.source}`
-      : "no token — public repositories only, with a low rate limit",
+      : "no token (public repositories only, with a low rate limit)",
   });
   return {
     checks,
@@ -100,7 +100,7 @@ export function recentCalls(dir: string, limit = 40): RecentCall[] {
         end && end.end !== "ok"
           ? String(end.end)
           : !init && silent
-            ? `Claude Code never started answering (quiet for ${Math.round(Number(silent.silentForMs) / 1000)}s)${silent.stderrTail ? ` — ${String(silent.stderrTail)}` : ""}`
+            ? `Claude Code never started answering (quiet for ${Math.round(Number(silent.silentForMs) / 1000)}s)${silent.stderrTail ? `: ${String(silent.stderrTail)}` : ""}`
             : undefined;
       if (detail) call.detail = detail.slice(0, 400);
       return [call];

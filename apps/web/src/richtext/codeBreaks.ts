@@ -2,9 +2,8 @@
 export const CODE_BREAK_MIN = 24;
 
 /**
- * Where long inline code may wrap (pure): before a member access
- * (`.orderStatusPath`) and after an opening bracket, a comma or a slash.
- * The pieces join back to the code; short code stays one piece.
+ * Splits long inline code before a member access (`.orderStatusPath`) and
+ * after an opening bracket, comma or slash. Short code stays one piece.
  */
 export function codeBreakParts(code: string): string[] {
   if (code.length < CODE_BREAK_MIN) return [code];

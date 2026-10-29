@@ -2,11 +2,10 @@ import { z } from "zod";
 import { OTHER_CATEGORIES, SIGNIFICANCE_CATEGORIES } from "./story";
 
 /**
- * Stage IRs (Epic 03 "Stage IRs", Epic 07). These are the schemas models are
- * asked to fill, so they stay inside the PORTABLE subset:
- *   objects, arrays, strings, numbers, booleans, enums — every property
- *   required (use "" / [] / null for absence), no regex patterns, no recursion.
- * IDs are plain strings here; semantic validation resolves them afterwards.
+ * Schemas the models fill, so they stay inside the portable subset: objects,
+ * arrays, strings, numbers, booleans and enums; every property required ("" / []
+ * / null for absence), no regex patterns, no recursion. Ids are plain strings
+ * here and are resolved by semantic validation afterwards.
  */
 
 const Str = z.string();
@@ -38,8 +37,8 @@ const CodeRefIR = z.object({
   id: Str.describe("R1, R2, … unique within your output"),
   fileId: Str.describe("F… for changed files, X… for context files"),
   side: z.enum(["old", "new"]),
-  from: Str.describe("First line id (e.g. F3.H2.L4) — or for X files the start line number"),
-  to: Str.describe("Last line id — or for X files the end line number"),
+  from: Str.describe("First line id (e.g. F3.H2.L4), or the start line number for X files"),
+  to: Str.describe("Last line id, or the end line number for X files"),
   emphasis: Ids.describe("Line ids to highlight; empty for none"),
   role: z.enum(["primary", "supporting", "context", "test"]),
   label: Str,
@@ -82,7 +81,6 @@ const BlockIR = z.object({
   diagram: DiagramIR.nullable(),
 });
 
-// S1 ─ classify
 export const ClassifyOutput = z.object({
   units: z.array(
     z.object({
@@ -97,7 +95,6 @@ export const ClassifyOutput = z.object({
 });
 export type ClassifyOutput = z.infer<typeof ClassifyOutput>;
 
-// S2 ─ context brief
 export const BriefOutput = z.object({
   statedProblem: Str.describe("What the humans say was wrong/missing; empty if not stated"),
   statedIntent: Str.describe("What the humans say the change does; empty if not stated"),
@@ -113,7 +110,6 @@ export const BriefOutput = z.object({
 });
 export type BriefOutput = z.infer<typeof BriefOutput>;
 
-// S2b ─ investigation
 export const InvestigationOutput = z.object({
   findings: z.array(
     z.object({ question: Str, answer: Str, refs: z.array(CodeRefIR), evidence: EvidenceIR }),
@@ -124,7 +120,6 @@ export const InvestigationOutput = z.object({
 });
 export type InvestigationOutput = z.infer<typeof InvestigationOutput>;
 
-// S3 ─ concepts
 export const ConceptsOutput = z.object({
   concepts: z.array(
     z.object({
@@ -156,7 +151,6 @@ export const ConceptsOutput = z.object({
 });
 export type ConceptsOutput = z.infer<typeof ConceptsOutput>;
 
-// S4 ─ problem
 export const ProblemOutput = z.object({
   headline: Str,
   perspective: z.enum(["end-user", "developer", "operator", "system", "unknown"]),
@@ -168,7 +162,6 @@ export const ProblemOutput = z.object({
 });
 export type ProblemOutput = z.infer<typeof ProblemOutput>;
 
-// S5 ─ solution
 export const SolutionOutput = z.object({
   headline: Str,
   body: z.array(BlockIR),
@@ -180,7 +173,6 @@ export const SolutionOutput = z.object({
 });
 export type SolutionOutput = z.infer<typeof SolutionOutput>;
 
-// S6 ─ teaching order
 export const OrderOutput = z.object({
   teachingOrder: Ids,
   rationale: Str,
@@ -188,7 +180,7 @@ export const OrderOutput = z.object({
 });
 export type OrderOutput = z.infer<typeof OrderOutput>;
 
-// S7 ─ concept presentation (one concept per call)
+// One concept per call
 export const PresentOutput = z.object({
   conceptId: Str,
   body: z.array(BlockIR),
@@ -209,7 +201,6 @@ export const PresentOutput = z.object({
 });
 export type PresentOutput = z.infer<typeof PresentOutput>;
 
-// S8 ─ synthesis
 export const SynthesisOutput = z.object({
   summary: Str,
   flow: DiagramIR,
@@ -225,8 +216,7 @@ export const SynthesisOutput = z.object({
 });
 export type SynthesisOutput = z.infer<typeof SynthesisOutput>;
 
-// Follow-ups (D7.x): small calls that complete a stage's answer, instead of a
-// second full call of the stage.
+// Follow-ups: small calls that complete a stage's answer instead of rerunning the stage.
 
 /** Notes for the diff blocks a step's walkthrough left without one. */
 export const NotesOutput = z.object({

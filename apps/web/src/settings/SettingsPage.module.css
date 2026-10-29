@@ -1,5 +1,3 @@
-/* Settings (DESIGN.md "Settings, Doctor"): one card per group of model calls. */
-
 .container {
   padding-top: var(--s-6);
   padding-bottom: var(--s-8);
@@ -137,7 +135,7 @@
   }
 }
 
-/* ── exported pages: the watched folders ───────────────────── */
+/* Exported pages: the watched folders */
 .folders {
   display: flex;
   flex-direction: column;

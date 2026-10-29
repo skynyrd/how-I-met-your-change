@@ -10,3 +10,8 @@ test-results/
 .env
 .env.*
 .claude/worktrees/
+
+# local planning notes and agent instructions
+.plan/
+AGENTS.md
+CLAUDE.md

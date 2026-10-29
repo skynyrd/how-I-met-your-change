@@ -1,5 +1,3 @@
-/* Home (DESIGN.md "Library"): the page header, the start card, then the library. */
-
 .page {
   min-width: 0;
 }
@@ -9,7 +7,7 @@
   padding-bottom: var(--s-8);
 }
 
-/* ── the start card ───────────────────────────────────────── */
+/* The start card */
 
 .cardTitle {
   margin-bottom: var(--s-3);
@@ -93,7 +91,6 @@
   color: var(--mantine-color-dimmed);
 }
 
-/* where bare revisions are read */
 .where {
   min-width: 0;
   max-width: 100%;
@@ -127,7 +124,7 @@
   min-width: 0;
 }
 
-/* ── the library's states ─────────────────────────────────── */
+/* The library's states */
 .section {
   margin-top: var(--s-6);
 }

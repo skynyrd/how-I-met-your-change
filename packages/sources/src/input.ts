@@ -31,7 +31,6 @@ export function parseInput(rawInput: string, cwd: string = process.cwd()): Sourc
   const input = rawInput.trim();
   if (!input) throw invalid(rawInput, "the input is empty");
 
-  // ── GitHub URLs ────────────────────────────────────────────────
   if (/^https?:\/\//i.test(input)) {
     let url: URL;
     try {
@@ -62,7 +61,7 @@ export function parseInput(rawInput: string, cwd: string = process.cwd()): Sourc
     throw invalid(input, "link to a pull request, a commit or a compare view");
   }
 
-  // ── GitHub short forms ─────────────────────────────────────────
+  // owner/repo#123, owner/repo@<sha>
   const short = /^([\w.-]+)\/([\w.-]+)(#(\d+)|@([0-9a-f]{7,40}))$/i.exec(input);
   if (short && !existsSync(resolvePath(cwd, short[1]!))) {
     const base = { host: "github.com", owner: short[1]!, repo: short[2]! };
@@ -70,23 +69,23 @@ export function parseInput(rawInput: string, cwd: string = process.cwd()): Sourc
     return { kind: "github-commit", ...base, sha: short[5]! };
   }
 
-  // ── Local: "<path> <rev-or-range>" ────────────────────────────
+  // "<path> <rev-or-range>"
   const spaced = /^(\S+)\s+(\S+)$/.exec(input);
   if (spaced && isDir(resolvePath(cwd, expandHome(spaced[1]!)))) {
     return localFrom(resolvePath(cwd, expandHome(spaced[1]!)), spaced[2]!);
   }
 
-  // ── Local: "<path>@<rev>" ─────────────────────────────────────
+  // "<path>@<rev>"
   const at = /^(.+)@([^@/\s][^@\s]*)$/.exec(input);
   if (at && isDir(resolvePath(cwd, expandHome(at[1]!)))) {
     return localFrom(resolvePath(cwd, expandHome(at[1]!)), at[2]!);
   }
 
-  // ── Local: "<path>" → its HEAD commit ──────────────────────────
+  // "<path>": its HEAD commit
   const asPath = resolvePath(cwd, expandHome(input));
   if (isDir(asPath)) return { kind: "local-commit", repoPath: asPath, rev: "HEAD" };
 
-  // ── Local: rev or range in cwd ─────────────────────────────────
+  // a revision or range in cwd
   if (/^[\w./~^@{}-]+$/.test(input)) return localFrom(cwd, input);
 
   throw invalid(input, "it is neither a GitHub link nor a local repository/revision");

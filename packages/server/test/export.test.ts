@@ -86,7 +86,7 @@ function setup(withReader: boolean) {
     );
 }
 
-describe("story export over HTTP (Epic 16)", () => {
+describe("story export over HTTP", () => {
   const get = setup(true);
 
   it("writes Markdown with the saved questions, as a download", async () => {

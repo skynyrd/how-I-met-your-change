@@ -2,8 +2,8 @@ import { Fragment, type ReactNode } from "react";
 
 /**
  * A small, safe Markdown subset for model answers: paragraphs, "- " lists,
- * fenced code, `inline code` and **bold**. Rendered as React nodes — never
- * HTML strings (Epic 13).
+ * fenced code, `inline code` and **bold**. Rendered as React nodes, never as
+ * HTML strings.
  */
 export function Markdown({ text, className }: { text: string; className?: string }) {
   const blocks: ReactNode[] = [];

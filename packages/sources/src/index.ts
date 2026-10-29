@@ -1,4 +1,3 @@
-// @himyc/sources — ChangeSource implementations (Epic 04).
 export { EMPTY_TREE, GitRunner, redact } from "./git";
 export {
   type CommitApiInfo,

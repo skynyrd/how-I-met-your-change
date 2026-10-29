@@ -1,4 +1,3 @@
-// @himyc/schema — the Change Story contract (Epic 03).
 export * from "./api";
 export * from "./diagram";
 export * from "./errors";

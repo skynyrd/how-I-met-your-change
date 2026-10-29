@@ -5,11 +5,7 @@ import type { ReactNode } from "react";
 import { crumbs } from "./browse";
 import styles from "./FolderBrowser.module.css";
 
-/**
- * One folder's subfolders, to walk through: its path as breadcrumbs, `..`,
- * then the folders (names only; hidden ones and node_modules aren't listed).
- * Shared by the New story page (repositories) and Settings (folders to watch).
- */
+/** Used by the New story page (repositories) and Settings (folders to watch). */
 export function FolderBrowser({
   listing,
   onOpen,
@@ -19,15 +15,11 @@ export function FolderBrowser({
   emptyHint,
 }: {
   listing: DirListing;
-  /** Opens a folder: a breadcrumb, `..`, or a row. */
   onOpen: (path: string) => void;
-  /** What a row does (default: open the folder). */
   onEntry?: (entry: DirEntry) => void;
-  /** Marks git repositories with their own icon and a badge. */
   repos?: boolean;
-  /** Shown between the path and the folders. */
   notice?: ReactNode;
-  /** Said after "No folders here" (how to reach a hidden one). */
+  /** Shown after "No folders here", e.g. how to reach a hidden one. */
   emptyHint?: string;
 }) {
   return (

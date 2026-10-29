@@ -13,10 +13,10 @@ import type { ContextRegistry } from "./repo-tools";
 import type { BlockIR, ClaimIR, CodeRefIR, DiagramIR } from "./schemas";
 
 /**
- * Semantic checks for stage outputs (Epic 07 "semantic validation"). They
- * return human-readable problems that go back to the model in the single
- * repair round, so phrase them as instructions. Structural problems fail the
- * stage if the repair doesn't fix them; advisory ones (lengths) are accepted.
+ * Semantic checks for stage outputs. They return human-readable problems that
+ * go back to the model in the single repair round, so phrase them as
+ * instructions. Structural problems fail the stage if the repair doesn't fix
+ * them; advisory ones (lengths) are accepted.
  */
 export class Checker {
   constructor(
@@ -39,7 +39,7 @@ export class Checker {
     return out;
   }
 
-  // ── advisory checks: cosmetic, asked for once, then fitted at assembly ──
+  // Advisory checks: cosmetic, asked for once, then fitted at assembly.
 
   /** "headline is 152 characters; keep it under 110" when text passes the reader's cap. */
   length(where: string, text: string, limit: number, budget: number): string[] {

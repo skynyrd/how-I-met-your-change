@@ -1,4 +1,3 @@
-/** Typed engine errors (Epic 02 "Error model"). Every code has user copy in Epic 15. */
 export type ErrorCode =
   | "INPUT_INVALID"
   | "SOURCE_NOT_FOUND"

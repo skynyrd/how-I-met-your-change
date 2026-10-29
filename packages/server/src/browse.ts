@@ -1,6 +1,6 @@
 // Repository browser (local, read-only): directories, branches and commits, so
-// a story can be started from the browser. Directory names only — never file
-// contents — and git runs with hooks disabled (GitRunner's fixed config).
+// a story can be started from the browser. Only directory names are listed,
+// never file contents, and git runs with hooks disabled (GitRunner's fixed config).
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";

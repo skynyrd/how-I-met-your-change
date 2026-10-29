@@ -31,15 +31,14 @@ import styles from "./DoctorPage.module.css";
 import { stageName } from "./stageName";
 
 const secs = (ms?: number) =>
-  ms === undefined ? "—" : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
+  ms === undefined ? "-" : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
 
-/** Recent calls shown before "Show all". */
 const FIRST_CALLS = 12;
 
-/** When a call started, relative to now: "just now", "12 min ago", "3 h ago", "Oct 2". */
+/** "just now", "12 min ago", "3 h ago", "Oct 2" */
 function ago(iso: string, now: number): string {
   const t = Date.parse(iso);
-  if (Number.isNaN(t)) return "—";
+  if (Number.isNaN(t)) return "-";
   const min = Math.round(Math.max(0, now - t) / 60_000);
   if (min < 1) return "just now";
   if (min < 60) return `${min} min ago`;
@@ -51,11 +50,11 @@ const fullTime = (iso: string) => {
   return Number.isNaN(t) ? undefined : new Date(t).toLocaleString();
 };
 
-/** A call ended because its run was stopped ("Stop", "Cancel"): nothing went wrong. */
+/** The run was stopped by the user, so nothing went wrong. */
 const stoppedByYou = (c: DoctorReport["recentCalls"][number]) =>
   c.outcome === "error" && /^(error: )?cancell?ed\b/i.test(c.detail ?? "");
 
-/** `himyc doctor` in the browser: local checks only, none uses model quota. */
+/** `himyc doctor` in the browser. Local checks only; none uses model quota. */
 export function DoctorPage({ api }: { api: ApiDataSource }) {
   const [report, setReport] = useState<DoctorReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -285,8 +284,8 @@ export function DoctorPage({ api }: { api: ApiDataSource }) {
                   </Button>
                 ) : null}
                 <Text size="sm" c="dimmed" mt="md">
-                  One log per call in <Code className={styles.path}>{report.logDir}</Code> —
-                  timings, event types and errors; never your code or Claude&rsquo;s answers.
+                  One log per call in <Code className={styles.path}>{report.logDir}</Code>: timings,
+                  event types and errors, never your code or Claude&rsquo;s answers.
                 </Text>
               </section>
             </>

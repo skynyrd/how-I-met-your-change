@@ -5,8 +5,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 import { ENGINE_TOKEN } from "./e2e/engine-env";
 
-// Fixture-mode end-to-end tests (Epic 09–11). Locally the sandbox ships its own
-// Chromium; set CHROMIUM to its path. CI installs Playwright's browser instead.
+// Set CHROMIUM to use a local Chromium; CI installs Playwright's browser instead.
 const PORT = Number(process.env.E2E_PORT ?? 5197);
 // the real engine (`himyc open`) with a fake `claude`; needs `pnpm build:web` first
 const ENGINE_PORT = Number(process.env.E2E_ENGINE_PORT ?? 5196);

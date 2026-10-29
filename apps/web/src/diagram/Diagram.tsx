@@ -64,8 +64,8 @@ export function Diagram({
 }
 
 /**
- * Before → after (D10.3): both layouts are computed; shared node ids move to
- * their new place, new nodes draw in, removed ones ghost out.
+ * Before/after: both layouts are computed; shared node ids move to their new
+ * place, new nodes draw in, removed ones ghost out.
  */
 export function Morph({
   value,
@@ -339,7 +339,6 @@ function Node({
 }: {
   box: NodeBox;
   spec: SpecNode;
-  /** The application it belongs to. */
   owner: string | undefined;
   visible: boolean;
   onNode?: ((c: string) => void) | undefined;
@@ -387,7 +386,7 @@ function Node({
         ? {
             role: "link",
             tabIndex: 0,
-            "aria-label": `${spec.label}${owner ? `, in ${owner}` : ""} — go to the step`,
+            "aria-label": `${spec.label}${owner ? `, in ${owner}` : ""}, go to the step`,
             onClick: () => onNode!(spec.conceptId!),
             onKeyDown: (e: React.KeyboardEvent) => e.key === "Enter" && onNode!(spec.conceptId!),
           }

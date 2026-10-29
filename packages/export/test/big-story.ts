@@ -1,6 +1,5 @@
 // A big change for the Markdown size tests: Kotlin services with deep
-// indentation and long lines (like the owner's 255-change commit), every block
-// with a note, spread over a few steps.
+// indentation and long lines, every block with a note, spread over a few steps.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ChangeStory, DiffBundle } from "@himyc/schema";

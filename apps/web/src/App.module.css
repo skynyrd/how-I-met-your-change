@@ -3,7 +3,6 @@
   color: var(--ink-2);
 }
 
-/* a page that only says something (not found, expired link): one card */
 .message {
   padding-top: var(--s-7);
   padding-bottom: var(--s-8);

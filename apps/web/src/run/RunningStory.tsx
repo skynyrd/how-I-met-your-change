@@ -44,7 +44,7 @@ import { BigRepoDialog } from "./LocalCopy";
 import { ModelsPanel, type SeenCall } from "./ModelsPanel";
 import styles from "./RunningStory.module.css";
 
-/** Stages as sentences (Epic 15 "waiting is part of the story"); same copy as the CLI. */
+/** Same copy as the CLI. */
 const STAGES: [id: string, text: string, weight: number][] = [
   ["source", "Reading the change", 0.04],
   ["pretriage", "Setting aside mechanical changes", 0.01],
@@ -66,7 +66,7 @@ interface Step {
   summary?: string;
   fraction?: number;
   activity?: Activity;
-  /** The model answering this stage, as Claude Code reported it. */
+  /** As Claude Code reported it. */
   model?: string;
   startedAt?: number;
   endedAt?: number;
@@ -82,7 +82,6 @@ interface RunState {
   warnings: string[];
   error?: ApiError;
   doneStoryId?: string;
-  /** Every model call of the run, by name, in the order they started. */
   calls: Record<string, SeenCall>;
   callOrder: string[];
 }
@@ -97,7 +96,6 @@ const initial = (): RunState => ({
 
 type Action = JobEvent | { type: "consent-answered" };
 
-/** How a run ended, when it didn't end with a story. */
 export type Ending = "too-large" | "repo-too-large" | "declined" | "stopped" | "failed";
 
 export function endingOf(error: ApiError): Ending {
@@ -107,7 +105,7 @@ export function endingOf(error: ApiError): Ending {
   return "failed";
 }
 
-/** Errors about the change itself (where it is, what it is): browsing finds another. */
+/** Errors about the change itself, where the fix is to pick another one. */
 const SOURCE_ERRORS = new Set([
   "INPUT_INVALID",
   "SOURCE_NOT_FOUND",
@@ -126,7 +124,7 @@ function reduce(s: RunState, e: Action): RunState {
     if (next.state === "current" && !next.startedAt) next.startedAt = now;
     return { ...s.steps, [id]: next };
   };
-  // the change has been read: nothing is current while the run waits (consent) or ends
+  // nothing is current while the run waits for consent or ends
   const sourceDone = (steps: RunState["steps"]) =>
     steps.source?.state === "current"
       ? { ...steps, source: { ...steps.source, state: "done" as const, endedAt: now } }
@@ -192,7 +190,6 @@ function reduce(s: RunState, e: Action): RunState {
     case "warning":
       return { ...s, warnings: [...s.warnings, e.message] };
     case "error": {
-      // the stage that was running failed (or was stopped): no bar, no activity line
       const ending = endingOf(e.error);
       const steps = Object.fromEntries(
         Object.entries(s.steps).map(([id, st]) => {
@@ -218,7 +215,7 @@ function reduce(s: RunState, e: Action): RunState {
   }
 }
 
-/** An honest overall estimate: counted fractions where known, an easing guess elsewhere. */
+/** Counted fractions where known, an easing guess elsewhere. */
 function overall(s: RunState, now: number): number {
   let total = 0;
   for (const [id, , weight] of STAGES) {
@@ -237,14 +234,13 @@ const secs = (ms: number) => {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 };
 
-/** "with Opus 5.5 · " — unless the live summary already names the model ("Opus 5.5 is thinking"). */
+/** "with Opus 5.5 · ", unless the live summary already names the model. */
 function withModel(st: Step): string {
   if (!st.model) return "";
   const label = modelLabel(st.model);
   return st.summary?.includes(label) ? "" : `with ${label} · `;
 }
 
-/** The repository folder of a local change, to browse it again. */
 const repoPathOf = (job: JobDetail | null) =>
   job?.source && "repoPath" in job.source ? job.source.repoPath : undefined;
 
@@ -253,10 +249,9 @@ const newHref = (job: JobDetail | null) => {
   return path ? `/new?path=${encodeURIComponent(path)}` : "/new";
 };
 
-/** Mantine's Timeline draws `div`s; the stages stay an ordered list (`list "Progress"`, `li[data-state]`). */
+/** Mantine's Timeline renders `div`s; keep the stages an ordered list. */
 const as = (component: "ol" | "li") => ({ component }) as unknown as Record<string, never>;
 
-/** Shown while the engine writes a story (Epic 09 "Progressive generation UX"). */
 export function RunningStory({
   api,
   jobId,
@@ -276,7 +271,7 @@ export function RunningStory({
   const [now, setNow] = useState(() => Date.now());
   const [mountedAt] = useState(() => Date.now());
   const [job, setJob] = useState<JobDetail | null>(null);
-  /** The engine doesn't know this run (an earlier launch), or this page's link is stale. */
+  /** "gone": the run is from an earlier launch; "stale": this page's link is old. */
   const [lost, setLost] = useState<"gone" | "stale" | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
 
@@ -297,7 +292,7 @@ export function RunningStory({
     return () => ac.abort();
   }, [api, jobId, lose]);
 
-  // when it started (elapsed time is the run's, not this page's) and, once read, the change
+  // elapsed time counts from the run's start, not this page's
   // biome-ignore lint/correctness/useExhaustiveDependencies: the story id arrives once the change is read
   useEffect(() => {
     let alive = true;
@@ -321,7 +316,7 @@ export function RunningStory({
     if (s.doneStoryId) onDone(s.doneStoryId);
   }, [s.doneStoryId, onDone]);
 
-  // the run has ended (a declined consent keeps its buttons off until here): its own buttons work
+  // a declined consent keeps its buttons disabled until the run has ended
   useEffect(() => {
     if (s.error) setBusy(false);
   }, [s.error]);
@@ -336,8 +331,8 @@ export function RunningStory({
       setBusy(false);
       return;
     }
-    // Cancel: the preview stays (its buttons off) until the calm "Not sent" replaces
-    // it, so no progress bar shows in between
+    // on Cancel the preview stays until "Not sent" replaces it, so no progress bar
+    // flashes in between
     if (accept) {
       dispatch({ type: "consent-answered" });
       setBusy(false);
@@ -371,12 +366,10 @@ export function RunningStory({
     (st) => st.state === "current" && st.activity === "silent",
   );
   const ending = s.error ? endingOf(s.error) : null;
-  // a repository too big to clone asks at once, in a dialog (the note stays to ask again)
   useEffect(() => {
     if (ending === "repo-too-large") setAsking(true);
   }, [ending]);
   const change = job?.change ?? s.consent?.change;
-  // the tab says what this run is doing, and to which change
   const named = s.headline
     ? stripTicks(s.headline)
     : (change?.subject ?? change?.label ?? input ?? job?.input ?? "a change");
@@ -454,7 +447,6 @@ export function RunningStory({
   ) : (
     <span className={styles.inputTitle}>{input ?? job?.input ?? "a change"}</span>
   );
-  // the change, by its label; its subject too when the headline says something else
   const changeLine = change ? (
     <>
       <Code className={styles.changeLabel}>{change.label}</Code>
@@ -625,7 +617,6 @@ const alertClasses = {
   message: styles.alertMessage,
 };
 
-/** The stages as a timeline: done, the one answering now (with what it reads), the rest to come. */
 function Stages({ steps, now }: { steps: RunState["steps"]; now: number }) {
   return (
     <Timeline
@@ -760,7 +751,6 @@ function HomeButton({ primary }: { primary?: boolean }) {
   );
 }
 
-/** How a run ended without a story, and every way on from there. */
 function EndingNote({
   ending,
   error,
@@ -776,7 +766,6 @@ function EndingNote({
   busy: boolean;
   retryError: string | null;
   onRetry: (opts?: { allowLarge?: boolean; cloneLarge?: boolean }) => void;
-  /** Opens the question of a repository too big to clone. */
   onChoose: () => void;
 }) {
   // a run started in a terminal is started again there
@@ -830,7 +819,7 @@ function EndingNote({
                 onClick={() => onRetry({ allowLarge: true })}
                 classNames={{ root: styles.wrapRoot, label: styles.wrapLabel }}
               >
-                {busy ? "Starting…" : "Tell it anyway — takes longer and uses more of your plan"}
+                {busy ? "Starting…" : "Tell it anyway (takes longer and uses more of your plan)"}
               </Button>
             ) : null}
             <Button
@@ -881,7 +870,7 @@ function EndingNote({
         role="region"
         data-ending={ending}
         title={heading(
-          ending === "declined" ? "Not sent — nothing left this computer" : "Stopped by you",
+          ending === "declined" ? "Not sent. Nothing left this computer" : "Stopped by you",
         )}
         icon={
           ending === "declined" ? (
@@ -1074,6 +1063,6 @@ function Consent({
 const plural = (n: number, w: string) => `${n.toLocaleString("en")} ${w}${n === 1 ? "" : "s"}`;
 const stripTicks = (s: string) => s.replace(/`/g, "");
 
-/** The last few reads, without the latest when it is the live summary (it is shown once). */
+/** The latest read is skipped when it is also the live summary. */
 const earlierReads = (st: { reads: string[]; summary?: string | undefined }) =>
   (st.reads.at(-1) === st.summary ? st.reads.slice(0, -1) : st.reads).slice(-5);

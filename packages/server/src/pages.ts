@@ -1,4 +1,4 @@
-// Offline pages in watched folders (Epic 16 D16.7): the home page lists the
+// Offline pages in watched folders: the home page lists the
 // pages himyc exported that sit in folders the user chose, and opens one in
 // the default browser as a double-click would. Each page keeps its own
 // reader, so pages from any version open. Only the folders the user added are
@@ -28,7 +28,6 @@ import { absolute } from "./browse";
 
 const unzip = promisify(gunzip);
 
-/** At most this many folders are watched. */
 export const MAX_WATCHED_FOLDERS = 20;
 /** Bigger files are not read (a 255-change story exports to a few MB). */
 const MAX_PAGE_BYTES = 64 * 1024 * 1024;
@@ -50,7 +49,6 @@ interface PagesIndex {
   items: Record<string, { stamp: string; card: Card | null }>;
 }
 
-/** The id a page is listed and opened with. */
 export const pageId = (path: string) =>
   createHash("sha256").update(path).digest("hex").slice(0, 16);
 
@@ -136,7 +134,6 @@ export function checkFolders(saved: string[], wanted: string[]): string[] {
 
 export class ExportPages {
   private readonly indexPath: string;
-  /** Where each id of the last listing points. */
   private paths = new Map<string, string>();
 
   constructor(
@@ -146,7 +143,7 @@ export class ExportPages {
     this.indexPath = join(dataDir, "pages-index.json");
   }
 
-  /** The pages in the watched folders, newest first. */
+  /** Newest first. */
   async list(folders: string[]): Promise<ExportPageList> {
     const index = this.readIndex();
     const next: PagesIndex = { version: INDEX_VERSION, items: {} };

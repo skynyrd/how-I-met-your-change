@@ -1,10 +1,6 @@
 import { Group, Stack, Text, Title } from "@mantine/core";
 import type { ReactNode } from "react";
 
-/**
- * The top of every page (DESIGN.md "Page header"): a small label, the h1, an
- * optional one-line description, and the page's actions on the right.
- */
 export function PageHeader({
   kicker,
   title,

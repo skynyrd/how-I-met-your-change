@@ -12,7 +12,7 @@ const isSha = (s: string) => /^[0-9a-f]{7,40}$/i.test(s);
 type GitHubRef = Extract<SourceRef, { kind: "github-pr" | "github-commit" | "github-compare" }>;
 
 export interface GitHubSourceOptions {
-  /** Directory holding cached blobless clones (Epic 02 data dir `repos/`). */
+  /** Directory holding cached blobless clones (`repos/` in the data dir). */
   cacheDir: string;
   auth: GitHubTokenProvider;
   api?: GitHubApi;
@@ -30,7 +30,7 @@ const formatSize = (kb: number) =>
   kb >= 1024 * 1024 ? `${(kb / 1024 / 1024).toFixed(1)} GB` : `${Math.round(kb / 1024)} MB`;
 
 /**
- * GitHub source (D4.1–D4.8): metadata from the REST API, code from a cached
+ * GitHub source: metadata from the REST API, code from a cached
  * blobless bare clone. Tokens are passed per git command, never stored.
  */
 export class GitHubSource implements ChangeSource {

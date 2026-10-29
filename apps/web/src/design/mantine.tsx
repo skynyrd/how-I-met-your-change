@@ -1,5 +1,4 @@
-// The component system (Mantine, owner decision 2026-10-05): one theme for the
-// whole app, light and dark following the theme choice (ui/hooks.ts useTheme).
+// One Mantine theme for the whole app; light or dark follows useTheme (ui/hooks.ts).
 import {
   ActionIcon,
   Anchor,
@@ -95,7 +94,6 @@ export function readableOnWash(shades: readonly string[]): string {
   return "#000000";
 }
 
-/** Mantine's surfaces in the app's palette (design/themes.ts). */
 const resolver: CSSVariablesResolver = (theme) => ({
   variables: {},
   light: {
@@ -118,7 +116,6 @@ const resolver: CSSVariablesResolver = (theme) => ({
   },
 });
 
-/** Mantine for the live app and the offline page, in the chosen light or dark. */
 export function AppProviders({ children }: { children: ReactNode }) {
   const scheme = useResolvedScheme();
   return (

@@ -12,10 +12,7 @@ const STATUS_TITLE: Partial<Record<StoryListItem["status"], string>> = {
   failed: "This story could not be told",
 };
 
-/**
- * "a · b · c": the dot is drawn by CSS with a comma as its alternative text,
- * so screen readers hear "a, b, c" instead of the parts run together.
- */
+/** "a · b · c": CSS draws the dot with a comma as alt text, so screen readers hear "a, b, c". */
 export function Parts({
   parts,
   className,
@@ -38,10 +35,6 @@ export function Parts({
   );
 }
 
-/**
- * One story in the library: a card that is a single link to the story (its
- * name is the headline), with badges for the repository and the change.
- */
 export function StoryCard({
   item,
   href,
@@ -53,7 +46,7 @@ export function StoryCard({
   href: string;
   now: Date;
   onDelete?: (item: StoryListItem) => Promise<void>;
-  /** The repository's name as the library tells it apart ("work/catalog-api"). */
+  /** e.g. "work/catalog-api" when two repositories share a name */
   repoLabel?: string | undefined;
 }) {
   const id = useId();
@@ -68,9 +61,8 @@ export function StoryCard({
     else if (asked.current) del.current?.focus();
   }, [confirming]);
 
-  // a run of this session (being told, or failed before a story was saved)
   const live = !!item.jobId;
-  // stopped for its size before any model read it: a decision to make, not a fault
+  // stopped for its size: a decision for the reader, not a failure
   const waiting = item.status === "failed" && !!item.waitingForSize;
   const status = waiting || item.needsConsent ? "waiting" : item.status;
   const telling = item.status === "running" && !item.needsConsent;

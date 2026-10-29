@@ -11,20 +11,18 @@ import styles from "./StoryStepper.module.css";
 const MIN_PX = 272;
 const MAX = 0.62;
 /**
- * Above this many code lines a live resize re-wraps too much text per frame
- * (hundreds of ms on a big step): the divider then moves alone while dragged
- * or stepped with the keys, and the panes follow on release.
+ * Above this many code lines a live resize re-wraps too much text per frame,
+ * so the divider moves alone and the panes follow on release.
  */
 const LIVE_MAX_LINES = 1200;
 /** Keyboard resizing commits this long after the last key. */
 const KEY_COMMIT_MS = 250;
 
 /**
- * The divider between the explanation and the code: drag it, or focus it and
- * use the arrow keys (Shift for bigger steps, Home/End for the limits);
- * double-click resets. `value` is the explanation's share of the width.
- * While it moves it carries `data-dragging`: the code pane decides its diff
- * layout again only once it is let go.
+ * Drag, or focus and use the arrow keys (Shift for bigger steps, Home/End for
+ * the limits); double-click resets. `value` is the explanation's share of the
+ * width. While moving it carries `data-dragging`, and the code pane only
+ * re-decides its layout on release.
  */
 export function Divider({
   panes,
@@ -60,8 +58,7 @@ export function Divider({
     setNow(f);
   };
 
-  // the width comes from CSS (which also clamps a remembered one): measure it,
-  // again whenever the window (and so the panes) changes size
+  // CSS sets (and clamps) the width, so measure it, and again on resize
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the stored value changes
   useEffect(() => {
     const el = panes.current;

@@ -1,8 +1,4 @@
-/*
- * One changed file: a card with a sticky header (path, counts, the step it
- * belongs to) over its hunks. Code rows are plain elements styled here, so
- * a diff of hundreds of files stays fast (DESIGN.md "Keep while redesigning").
- */
+/* Code rows are plain elements styled here so a diff of hundreds of files stays fast. */
 .file {
   /* the right gutter for "part of …" labels: the code never runs under them */
   --label-w: clamp(4.5rem, 16vw, 13rem);
@@ -24,10 +20,9 @@
 }
 
 /*
- * Files far from the viewport are neither laid out nor painted (D11.5); the
- * estimated height comes inline from the line count, and "auto" keeps the
- * real one once a file has been shown. A file a link points at renders in
- * full, so it lands exactly.
+ * Files far from the viewport are neither laid out nor painted. The estimated
+ * height comes inline from the line count; "auto" keeps the real one once a
+ * file has been shown. A linked file renders in full so it lands exactly.
  */
 .file:not([data-compact], [data-target]) {
   content-visibility: auto;
@@ -286,13 +281,10 @@
 }
 
 /*
- * Wrapped lines hang: continuation lines start two columns right of the
- * line's own indentation (--indent), so they read as a continuation. The
- * first row starts at --indent through text-indent (the indentation's own
- * spaces are hidden, see .lead): spaces or a box there would be a wrap
- * opportunity and could leave the first row empty. Breaks prefer spaces and
- * the <wbr> offered at member accesses, brackets and commas; splitting a
- * name is the last resort.
+ * Wrapped lines hang two columns right of the line's own indentation
+ * (--indent). The first row gets --indent through text-indent and the real
+ * spaces are hidden (.lead), because they would be a wrap opportunity and
+ * could leave the first row empty.
  */
 .file[data-wrap] .text {
   --indent: calc(var(--cols, 0) * var(--indent-scale, 1) * 1ch);
@@ -314,7 +306,6 @@
   white-space: pre;
 }
 
-/* ColumnProbe: one invisible line, measured for the columns that fit */
 .file.probe {
   position: absolute;
   inset: 0 0 auto;

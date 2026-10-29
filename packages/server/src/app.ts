@@ -1,4 +1,4 @@
-// HTTP API (Epic 02 routes). Bound to 127.0.0.1; every /api call needs the launch token.
+// The HTTP API. Bound to 127.0.0.1; every /api call needs the launch token.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -82,7 +82,6 @@ export function createApp(opts: AppOptions) {
 
   app.get("/api/models", async (c) => c.json(await engine.models()));
 
-  // the models for every story and question, set once
   app.get("/api/settings", (c) => c.json(engine.settings()));
   app.put("/api/settings", async (c) => {
     const body = z
@@ -109,7 +108,6 @@ export function createApp(opts: AppOptions) {
     return c.json(engine.settings());
   });
 
-  // repository browser (read-only)
   app.get("/api/browse", async (c) =>
     c.json({
       ...listDir(c.req.query("path"), engine.store.recentRepos()),
@@ -136,7 +134,6 @@ export function createApp(opts: AppOptions) {
     return c.json([{ ...r.info, status: await r.status() }]);
   });
 
-  // the library: saved stories plus the ones being told right now
   app.get("/api/stories", (c) => c.json(library(engine, jobs) satisfies LibraryItem[]));
 
   app.get("/api/stories/:id", (c) => {
@@ -193,8 +190,7 @@ export function createApp(opts: AppOptions) {
     }
   });
 
-  // offline pages in the folders the user watches (Epic 16 D16.7): listed, and
-  // opened in the default browser by the id they were listed with
+  // exported pages in watched folders, opened by the id they were listed with
   app.get("/api/pages", async (c) =>
     c.json((await pages.list(engine.store.exportFolders())) satisfies ExportPageList),
   );
@@ -226,15 +222,13 @@ export function createApp(opts: AppOptions) {
     return c.body(null, 204);
   });
 
-  // contextual questions (Epic 12)
   app.get("/api/stories/:id/questions", (c) => {
     const id = c.req.param("id");
     if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
     return c.json(engine.store.answers(id));
   });
 
-  // story export (Epic 16): Markdown, {story, bundle} JSON, or an offline page
-  // (made here without precomputed highlighting; the reader's Export adds it)
+  // the offline page made here has no precomputed highlighting; the reader's Export adds it
   app.get("/api/stories/:id/export", (c) => {
     const id = c.req.param("id");
     if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
@@ -336,13 +330,13 @@ export function createApp(opts: AppOptions) {
       ...(job.source ? { source: job.source } : {}),
       ...(job.change ? { change: job.change } : {}),
       models: engine.runModels(job.models),
-      /** Started from the browser: "Try again" can start it again. */
+      // started from the browser, so "Try again" can start it again
       retryable: !!job.request,
       events: job.events,
     });
   });
 
-  /** Tells a browser-started run again from its request (consent and cached stages are kept). */
+  // consent and cached stages are kept
   app.post("/api/jobs/:id/retry", async (c) => {
     const id = c.req.param("id");
     const body = z
@@ -375,7 +369,6 @@ export function createApp(opts: AppOptions) {
     return c.json({ jobId: job.id }, 202);
   });
 
-  /** Forgets a finished or failed run, so its card leaves the library. */
   app.delete("/api/jobs/:id", (c) => {
     const id = c.req.param("id");
     const gone = JOB_ID.test(id) ? jobs.dismiss(id) : undefined;
@@ -399,7 +392,7 @@ export function createApp(opts: AppOptions) {
       : c.json(error("CONFLICT", "This job isn't running"), 409),
   );
 
-  /** Server-sent events: past events first, then live ones, until done or error. */
+  // SSE: past events first, then live ones, until done or error
   app.get("/api/jobs/:id/events", (c) => {
     const id = c.req.param("id");
     const job = JOB_ID.test(id) ? jobs.get(id) : undefined;

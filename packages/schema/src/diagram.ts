@@ -1,19 +1,15 @@
-// Diagram helpers shared by the reader and the Markdown export (Epic 10).
+// Diagram helpers shared by the reader and the Markdown export.
 import type { DiagramSpec } from "./story";
 
 type DiagramNode = DiagramSpec["nodes"][number];
 
-/** An application, service or library, and the nodes it owns. */
 export interface DiagramGroup {
   id: string;
   label: string;
   nodeIds: string[];
 }
 
-/**
- * The groups of a diagram as they can be drawn: only nodes that exist, each
- * in the first group that names it, and no empty groups.
- */
+/** Only nodes that exist, each in the first group that names it, no empty groups. */
 export function diagramGroups(spec: DiagramSpec): DiagramGroup[] {
   const ids = new Set(spec.nodes.map((n) => n.id));
   const seen = new Set<string>();
@@ -26,15 +22,11 @@ export function diagramGroups(spec: DiagramSpec): DiagramGroup[] {
   return out;
 }
 
-/** The group each node is in (nodes outside every group are not in the map). */
 export function groupOfNode(spec: DiagramSpec): Map<string, DiagramGroup> {
   return new Map(diagramGroups(spec).flatMap((g) => g.nodeIds.map((id) => [id, g] as const)));
 }
 
-/**
- * A sequence diagram's participants, left to right: the order of the spec,
- * with the members of a group side by side where its first member is.
- */
+/** Participants left to right, keeping each group's members together at its first member. */
 export function sequenceParticipants(spec: DiagramSpec): DiagramNode[] {
   const of = groupOfNode(spec);
   const out: DiagramNode[] = [];

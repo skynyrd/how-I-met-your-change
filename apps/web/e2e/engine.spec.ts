@@ -49,12 +49,10 @@ test("tell a story from the browser: consent, progress, then the story", async (
   const consent = page.getByRole("region", { name: "Before anything is sent" });
   await expect(consent).toBeVisible();
   await expect(consent).toContainText("1 generated, lock, vendored or binary file");
-  // the change (resolved to its commit) and the models that will read it come first
   const head = execFileSync("git", ["rev-parse", "--short=7", "HEAD"], {
     cwd: repo,
     encoding: "utf8",
   }).trim();
-  // the facts are a two-column table: the term heads its row
   const terms = consent.locator("th");
   await expect(terms.nth(0)).toHaveText("Change");
   await expect(terms.nth(1)).toHaveText("Sent to");
@@ -90,10 +88,10 @@ test("tell a story from the browser: consent, progress, then the story", async (
   await page.reload(); // the token survives a reload of this tab
   await expect(page.locator("main[data-kind='other']")).toBeVisible();
 
-  // ask about a step; the answer streams in under the step, from the model in Settings
+  // the answer streams in under the step, from the model in Settings
   await page.getByRole("navigation", { name: "Steps" }).getByRole("button").nth(2).click();
   await page.getByRole("button", { name: "Ask about this note →" }).click();
-  // the note being asked about is quoted as plain words, without its markup
+  // the quoted note is plain words, without its markup
   const about = page.getByText(/^About note 1:/);
   await expect(about).toContainText("a.ts");
   await expect(about).not.toContainText("`");
@@ -128,14 +126,13 @@ test("declining consent sends nothing, calmly", async ({ page }) => {
   // no progress bar flashes between the preview and the calm ending
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "Not sent — nothing left this computer" }),
+    page.getByRole("heading", { name: "Not sent. Nothing left this computer" }),
   ).toBeVisible();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
-  // nothing went wrong: no alert, and ways on
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
   await expect(page.getByRole("link", { name: "Your stories" })).toBeVisible();
-  // nothing was agreed to: trying again asks again
+  // nothing was agreed to, so trying again asks again
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("region", { name: "Before anything is sent" })).toBeVisible();
 });
@@ -150,7 +147,7 @@ const cwdRepo = () =>
 test("a bad input is explained on the home page, before any run starts", async ({ page }) => {
   await withToken(page);
   const input = page.getByLabel(/A pull request or commit URL/);
-  // where bare revisions are read: the repository himyc started in
+  // bare revisions are read in the repository himyc started in
   const root = cwdRepo();
   await expect(page.getByText(/Revisions and ranges are read in/)).toContainText(
     `${basename(root)} (${root})`,
@@ -159,8 +156,8 @@ test("a bad input is explained on the home page, before any run starts", async (
   await input.fill("/tmp/nope");
   await page.getByRole("button", { name: /Tell the story/ }).click();
   await expect(page.getByRole("alert")).toHaveText("No folder at /tmp/nope");
-  await expect(page).toHaveURL(/\/$/); // still home
-  await expect(input).toHaveValue("/tmp/nope"); // what was typed is kept
+  await expect(page).toHaveURL(/\/$/);
+  await expect(input).toHaveValue("/tmp/nope");
   await input.press("End");
   await input.press("Backspace"); // editing it puts the old message away
   await expect(input).toHaveValue("/tmp/nop");
@@ -178,7 +175,7 @@ test("a bad input is explained on the home page, before any run starts", async (
   await input.fill(plain);
   await page.getByRole("button", { name: /Tell the story/ }).click();
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("This folder isn't a git repository — browse to pick one");
+  await expect(alert).toContainText("This folder isn't a git repository. Browse to pick one.");
   await alert.getByRole("link", { name: /Browse from/ }).click();
   await expect(page).toHaveURL(/\/new\?path=/);
   await expect(page.getByRole("textbox", { name: "Folder" })).toHaveValue(plain);

@@ -30,7 +30,7 @@ const STAGE_TEXT: Record<string, string> = {
   assemble: "Checking every reference",
 };
 
-/** Typographic progress on stderr (Epic 15 "waiting is part of the story"). */
+/** Progress on stderr while a story is being told. */
 export class StageNarrator {
   private readonly started = Date.now();
   private status = false;
@@ -39,7 +39,7 @@ export class StageNarrator {
   private readonly models = new Map<string, string>();
   constructor(private readonly out: NodeJS.WriteStream) {}
 
-  /** Clear the live status line before printing a permanent one. */
+  // clears the live status line before printing a permanent one
   private write(s: string) {
     if (this.status) {
       this.out.write("\r\x1b[2K");
@@ -93,8 +93,8 @@ export class StageNarrator {
             dim(`  ${e.detail ? `${e.detail}${model ? ` · ${model}` : ""}` : `by ${model}`}\n`),
           );
         else if (e.status === "skipped")
-          this.write(dim(`  ${text} — skipped (${e.detail ?? "not needed"})\n`));
-        else if (e.status === "failed") this.write(`${mark("!")} ${text} — failed\n`);
+          this.write(dim(`  ${text}: skipped (${e.detail ?? "not needed"})\n`));
+        else if (e.status === "failed") this.write(`${mark("!")} ${text}: failed\n`);
         break;
       }
       case "tool": {
@@ -102,7 +102,7 @@ export class StageNarrator {
         const what = a.path ?? a.name ?? a.pattern ?? "";
         this.write(
           dim(
-            `    ${e.call.tool.replace("_", " ")} ${what}${a.side ? ` (${a.side})` : ""}${e.call.error ? ` — ${e.call.error}` : ""}\n`,
+            `    ${e.call.tool.replace("_", " ")} ${what}${a.side ? ` (${a.side})` : ""}${e.call.error ? `: ${e.call.error}` : ""}\n`,
           ),
         );
         break;
@@ -145,7 +145,7 @@ function wrap(text: string, width = 76, indent = "  "): string {
   return lines.map((l) => indent + l).join("\n");
 }
 
-/** A readable text rendering of the story until the UI exists (M2). */
+/** A plain-text rendering of the story for the terminal. */
 export function renderSummary(story: ChangeStory, dir: string, inv: ChangeInventory): string {
   const out: string[] = [];
   out.push(bold(story.headline), dim(`${describeSource(story.source)} · ${story.meta.title}`), "");
@@ -200,7 +200,7 @@ export function renderSummary(story: ChangeStory, dir: string, inv: ChangeInvent
       `  ${otherFiles.size} file${otherFiles.size === 1 ? "" : "s"} · ${otherLines} lines not part of the main story`,
     ),
   );
-  for (const g of story.otherChanges) out.push(`  • ${g.label} ${dim(`— ${g.reason}`)}`);
+  for (const g of story.otherChanges) out.push(`  • ${g.label} ${dim(`(${g.reason})`)}`);
   if (story.otherChanges.length === 0)
     out.push("  Everything in this change is part of the story.");
   out.push("");
@@ -243,7 +243,7 @@ export function writtenBy(stages: StageRecord[]): string {
     .replace(/^sorted/, "Sorted");
 }
 
-/** The egress preview shown before consent (Epic 13 D13.1). */
+/** What will leave the machine, shown before asking for consent. */
 export function renderPreview(p: EgressPreview, opts: { allowLarge?: boolean } = {}): string {
   const plural = (n: number, w: string) => `${n.toLocaleString("en")} ${w}${n === 1 ? "" : "s"}`;
   const models = sentToText(p.models ?? []);

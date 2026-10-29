@@ -5,15 +5,15 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
 /**
- * The offline reader (Epic 16, D16.1–D16.3): the same components as the live
- * reader, built into ONE html template — script and styles inline, no fonts
- * (the exporting reader embeds the current theme's), no Shiki and no ELK
- * (highlighting and diagram layouts are precomputed into the file).
- * Output: dist/export/reader.html, which the engine serves at /export/reader.html.
+ * The offline reader: the live reader's components built into a single HTML
+ * template with script and styles inline. No fonts (the exporting reader embeds
+ * the current theme's), no Shiki and no ELK (highlighting and diagram layouts
+ * are precomputed into the file). Output: dist/export/reader.html, served by
+ * the engine at /export/reader.html.
  */
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
-/** Nothing leaves the file and only its own script runs (D16.2). */
+/** Nothing leaves the file and only its own script runs. */
 const csp = (scriptHash: string) =>
   [
     "default-src 'none'",
@@ -26,7 +26,7 @@ const csp = (scriptHash: string) =>
     "form-action 'none'",
   ].join("; ");
 
-/** The logo as the page's icon (a data: URL: the page makes no other request). */
+/** A data: URL, so the page makes no other request. */
 const ICON = `data:image/png;base64,${readFileSync(here("public/favicon.png")).toString("base64")}`;
 
 function offlinePage(): Plugin {

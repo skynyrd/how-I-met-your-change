@@ -16,8 +16,8 @@ export interface RepoReader {
 const MAX_READ_LINES = 400;
 
 /**
- * Unchanged files read for context (Q8). Every window a model sees gets an
- * X id so it can be cited and rendered later (Epic 03 ContextFile).
+ * Unchanged files read for context. Every window a model sees gets an X id so
+ * it can be cited and rendered later as a ContextFile.
  */
 export class ContextRegistry {
   private readonly files = new Map<string, ContextFile>();
@@ -121,8 +121,8 @@ const Side = z.enum(["base", "head"]).describe("base = before the change, head =
 const toSide = (s: "base" | "head") => (s === "base" ? "old" : "new");
 
 /**
- * Read-only investigation tools (Epic 06 RepoTools, Q8). Backed only by git
- * objects at the change's base and head: no filesystem, shell or network.
+ * Read-only investigation tools, backed only by git objects at the change's
+ * base and head: no filesystem, shell or network.
  */
 export function repoTools(reader: RepoReader, registry: ContextRegistry): ToolDef[] {
   const readFile: ToolDef = {

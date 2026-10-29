@@ -44,10 +44,11 @@ matter, or the effort you chose for analysis and writing.
 | **Reasons only where they are shown** | Sorting writes a reason only for changes set aside under *Other changes* |
 | **Nothing is done twice** | Finished stages are cached. Telling the same change again, or resuming after a usage limit, only calls the model for what changed |
 
-Measured on the same change: only the calls that differ are shown, and the
-totals cover everything sent.
+Measured on the same change, with a full second call compared to the
+follow-up. Only the calls that differ are shown; the story totals cover
+everything sent.
 
-| What happened | Before | Now |
+| What happened | Second full call | Follow-up |
 |---|---|---|
 | A step left 3 blocks without a note | a second step call, 24.1k (story: 131k) | a follow-up, 3.5k (story: 111k) |
 | The headline was too long | a second narrative call, 22.1k (story: 129k) | one shortening call, 0.9k (story: 108k) |

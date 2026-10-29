@@ -6,10 +6,8 @@ export function stripTokens(t: string): string {
 }
 
 /**
- * The first sentence of a note, still as RichText (inline code stays code),
- * for the notes list: tokens dropped (no buttons inside its buttons), the
- * space a dropped token leaves before a word-ending stop closed up, at most
- * about 140 characters.
+ * A note's first sentence for the notes list, still as RichText. Tokens are
+ * dropped (no buttons inside its buttons); about 140 characters at most.
  */
 export function firstSentence(t: string): string {
   const line = stripTokens(t.split("\n")[0]!)
@@ -37,7 +35,7 @@ export function firstSentence(t: string): string {
   return line;
 }
 
-/** The first sentence as plain words (for announcements and tooltips). */
+/** For announcements and tooltips. */
 export function plainSentence(t: string): string {
   return richTextToPlain(firstSentence(t)).replace(/\s+/g, " ").trim();
 }

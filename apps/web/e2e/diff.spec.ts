@@ -3,9 +3,6 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { blankFirstRows, syntheticStory } from "./diff-fixtures";
 import { serveStory } from "./story-fixtures";
 
-// The Diff page (Epic 11): deep links land, `d` goes back, long lines wrap,
-// and a big diff renders and highlights only what is near the viewport.
-
 const STORY = "/fixture/retry-idempotency";
 
 function trackErrors(page: Page) {
@@ -47,7 +44,6 @@ test.describe("deep links", () => {
     const top = await settledTop(section);
     expect(top).toBeGreaterThanOrEqual(0);
     expect(top).toBeLessThanOrEqual(120);
-    // the file is marked in the tree
     await expect(
       page.getByRole("navigation", { name: "Changed files" }).locator('[aria-current="location"]'),
     ).toContainText("service.test.ts");
@@ -144,13 +140,11 @@ test.describe("the file list", () => {
     await expect(filters.getByRole("radio", { name: "All" })).toBeChecked();
     await expect(tree.getByRole("link", { name: /pnpm-lock\.yaml/ })).toBeVisible();
     await expect(page.locator("#file-F4")).toHaveCount(1);
-    // Story: the story's and supporting files only, in the list and on the page
     await filters.getByText("Story", { exact: true }).click();
     await expect(filters.getByRole("radio", { name: "Story" })).toBeChecked();
     await expect(tree.getByRole("link", { name: /pnpm-lock\.yaml/ })).toHaveCount(0);
     await expect(tree.getByRole("link", { name: /keys\.ts/ })).toBeVisible();
     await expect(page.locator("#file-F4")).toHaveCount(0);
-    // Other: only what the story set aside
     await filters.getByText("Other", { exact: true }).click();
     await expect(tree.getByRole("link", { name: /keys\.ts/ })).toHaveCount(0);
     await expect(tree.getByRole("link", { name: /pnpm-lock\.yaml/ })).toBeVisible();
@@ -168,7 +162,6 @@ test.describe("the file list", () => {
 });
 
 test.describe("long lines", () => {
-  // Kotlin indented 12–16 columns with lines of 120+ characters
   test("wrap by default below 1600 px: no sideways scroll, labels clear of the code", async ({
     page,
   }) => {
@@ -180,7 +173,6 @@ test.describe("long lines", () => {
     await expect(wrap).toBeChecked();
     const scroller = kotlin.locator('[id^="L-"]').first().locator("xpath=../..");
     expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-    // the shared indentation is hidden, and said so
     await expect(kotlin.getByText(/^indent −\d+$/).first()).toBeVisible();
 
     const overlaps = await kotlin.evaluate((file) => {
@@ -200,7 +192,6 @@ test.describe("long lines", () => {
     expect(overlaps.labels).toBeGreaterThan(0);
     expect(overlaps.hits).toBe(0);
 
-    // off: lines scroll sideways again, and the choice is remembered
     await wrap.click();
     await expect(wrap).not.toBeChecked();
     await expect
@@ -212,9 +203,8 @@ test.describe("long lines", () => {
 });
 
 test.describe("long lines in a narrow column", () => {
-  // ~52 columns of code beside the file list (it folds away at 900 px): well
-  // under the 60-column hint; at 1024 px the column sits right at it, and the
-  // browser's font metrics tipped it either way
+  // ~52 columns of code beside the file list (it folds away at 900 px). At
+  // 1024 px the column sits right at the 60-column hint and font metrics decide.
   test.use({ viewport: { width: 960, height: 800 } });
 
   test("a wrapped line starts beside its indent, and breaks between names", async ({ page }) => {
@@ -223,12 +213,11 @@ test.describe("long lines in a narrow column", () => {
     const kotlin = page.locator("#file-F3");
     await expect(kotlin.locator(".syn-kw").first()).toBeVisible();
     // `.setStatementDescriptor(restaurant.statementName())` does not fit beside
-    // its 8 columns of indentation here: it used to leave its first row empty
+    // its 8 columns of indentation here
     expect(await blankFirstRows(kotlin)).toEqual([]);
-    // the column holds fewer than 60 columns, so shorter lines get break points too
+    // under 60 columns, so shorter lines get break points too
     const line = kotlin.locator('[id^="L-"]', { hasText: "setStatementDescriptor" }).first();
     expect(await line.locator("wbr").count()).toBeGreaterThan(0);
-    // the indentation is still in the text
     expect(await line.evaluate((el) => el.children[4]!.textContent)).toMatch(
       /^ {8}\.setStatementDescriptor\(/,
     );
@@ -267,8 +256,6 @@ for (const theme of ["light", "dark"] as const)
     expect(violations.map((v) => v.id)).toEqual([]);
   });
 
-// every theme keeps AA on the Diff page: syntax colors on the add/del tints,
-// the label column, a highlighted reference, the wrap toggle
 const THEME_IDS = ["light", "dark"];
 for (const id of THEME_IDS)
   test(`the Diff page meets WCAG AA in ${id}`, async ({ page }) => {

@@ -8,10 +8,6 @@ import {
   SYNTH_STEP,
 } from "./story-fixtures";
 
-// The story reader on a phone (Pixel 7): nothing widens the page, the code
-// comes before the list of notes, the header stays compact, questions about
-// a note are asked in place.
-
 const STORY = "/fixture/retry-idempotency";
 const tooltip = (page: Page) => page.getByRole("note", { name: /^Note \d+ of \d+$/ });
 const overflow = (page: Page) =>

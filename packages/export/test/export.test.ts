@@ -93,8 +93,8 @@ describe("Markdown export", () => {
     expect(step).toContain('```diff\n import { db } from "../db/client";');
     expect(step).toContain('+import { idempotencyKey } from "./keys";');
     expect(step).toContain("-  const result = await stripe.charges.create({");
-    expect(step).toMatch(/1\. \*\*line \d+\*\* — our side: already recorded\?/);
-    expect(step).toMatch(/2\. \*\*line \d+\*\* — Stripe's side: same key, same charge/);
+    expect(step).toMatch(/1\. \*\*line \d+\*\*: our side: already recorded\?/);
+    expect(step).toMatch(/2\. \*\*line \d+\*\*: Stripe's side: same key, same charge/);
     expect(step.indexOf("```diff")).toBeLessThan(step.indexOf("1. **line"));
   });
 
@@ -102,7 +102,7 @@ describe("Markdown export", () => {
     expect(md).toContain("`keys.ts:7–9`"); // {{ref:…}} → file:lines
     expect(md).toContain("*One key per payment attempt* (step 03)"); // {{concept:…}}
     expect(md).toMatch(
-      /\[\^P2\]: 14 double charges were reported in one week\. \*Observed\* — issue #212/,
+      /\[\^P2\]: 14 double charges were reported in one week\. \*Observed\* · issue #212/,
     );
     expect(md).not.toMatch(/\{\{(ref|concept|claim):/);
   });
@@ -256,12 +256,12 @@ describe("Markdown export", () => {
     const step4 = tight.slice(tight.indexOf("## 04 ·"), tight.indexOf("## 05 ·"));
     expect(step4).not.toContain("```diff");
     expect(step4).toContain(
-      "*Also in this step, not shown here: 2 more changes in 2 files — `db/migrations/0007_payment_idempotency_key.sql` +3 −0, `src/db/client.ts` +3 −0.*",
+      "*Also in this step, not shown here: 2 more changes in 2 files (`db/migrations/0007_payment_idempotency_key.sql` +3 −0, `src/db/client.ts` +3 −0).*",
     );
     // step 05's notes still sit under the code they explain
     const step5 = tight.slice(tight.indexOf("## 05 ·"), tight.indexOf("## 06 ·"));
     expect(step5).toContain("`src/payments/service.ts`");
-    expect(step5).toMatch(/1\. \*\*line \d+\*\* — our side: already recorded\?/);
+    expect(step5).toMatch(/1\. \*\*line \d+\*\*: our side: already recorded\?/);
     expect(tight).toContain(
       "Some steps list changes instead of showing them, so this fits a pull request description; the offline page (.html) has the whole story.",
     );
@@ -298,20 +298,20 @@ describe("Markdown export", () => {
       "Steps show only the lines their notes point at, so this fits",
     );
 
-    // the notes as `path:line` — note, without code
+    // the notes as `path:line: note`, without code
     const list = at(Math.round(whole.length * 0.4));
     expect(list.level).toBe("note-list");
     expect(step(list.markdown)).not.toContain("```");
     expect(step(list.markdown)).toContain(
-      "- `services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service/order/PaymentIntentService1.kt:24` — In `PaymentIntentService1.kt`, a lunch paid at the counter",
+      "- `services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service/order/PaymentIntentService1.kt:24`: In `PaymentIntentService1.kt`, a lunch paid at the counter",
     );
-    expect(step(list.markdown)).toContain("*The code isn't shown here: 40 changes in 10 files — ");
+    expect(step(list.markdown)).toContain("*The code isn't shown here: 40 changes in 10 files (");
 
     // the first notes, then how many more
     const capped = at(Math.round(whole.length * 0.2));
     expect(capped.level).toBe("capped-notes");
     expect(step(capped.markdown)).toMatch(
-      /\*…and \d+ more notes — the offline page \(\.html\) has them all\.\*/,
+      /\*…and \d+ more notes; the offline page \(\.html\) has them all\.\*/,
     );
     for (const info of [shorter, lines, list, capped]) {
       expect(info.fits).toBe(true);
@@ -472,7 +472,7 @@ describe("offline page and story data", () => {
     // only the template's own script tag remains
     expect(html.match(/<script/g)).toHaveLength(2);
     expect(html).toContain(
-      "<title>A &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &quot;title&quot; — How I Met Your Change</title>",
+      "<title>A &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &quot;title&quot; · How I Met Your Change</title>",
     );
     expect(html).toContain('<html lang="en" data-theme="dark">');
     expect(html).toContain('<style id="himyc-fonts">@font-face{font-family:X}</style>');

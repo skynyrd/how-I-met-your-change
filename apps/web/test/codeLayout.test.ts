@@ -111,6 +111,6 @@ describe("modelsLine", () => {
     expect(modelsLine([stage("narrative", "opus"), stage("synthesis", "claude-sonnet-5-5")])).toBe(
       "Written by Opus and Sonnet 5.5",
     );
-    expect(modelsLine([stage("hand-written", "—", { runner: "human" })])).toBe("");
+    expect(modelsLine([stage("hand-written", "-", { runner: "human" })])).toBe("");
   });
 });

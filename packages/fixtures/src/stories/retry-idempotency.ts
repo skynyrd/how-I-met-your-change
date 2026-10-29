@@ -2,9 +2,9 @@ import type { ChangeStory, DiagramSpec } from "@himyc/schema";
 import { type FixtureStory, StoryKit } from "../story-kit";
 
 /**
- * Reference story #1 — a medium, cross-layer change with mechanical noise
- * (Epic 01 "Medium feature across layers"). Synthetic repository, realistic
- * shape. Every id below is looked up from the real diff.
+ * Reference story #1: a medium, cross-layer change with mechanical noise.
+ * Synthetic repository, realistic shape. Every id below is looked up from the
+ * real diff.
  */
 
 const SERVICE_BASE = `import { db } from "../db/client";
@@ -116,7 +116,7 @@ const KEYS = `import type { Order } from "./types";
 
 /**
  * One key per payment attempt. Retries of the same attempt reuse the key, so
- * Stripe — and our own payments table — can recognise a repeated request.
+ * Stripe (and our own payments table) can recognise a repeated request.
  */
 export function idempotencyKey(order: Order): string {
   return \`order:\${order.id}:attempt:\${order.paymentAttempt}\`;
@@ -458,11 +458,11 @@ export async function retryIdempotency(): Promise<FixtureStory> {
       headline: "A retried payment could charge the customer twice.",
       perspective: "end-user",
       affected:
-        "Customers whose checkout timed out while Stripe was still processing — {{claim:P2}} — and the support team handling the refunds.",
+        "Customers whose checkout timed out while Stripe was still processing {{claim:P2}}, and the support team handling the refunds.",
       body: [
         {
           type: "prose",
-          text: "When checkout times out, the payment worker doesn't know whether Stripe charged the card. It retries — up to three times {{ref:R1}} — and each retry is a brand-new charge request. If the first one actually went through, the customer pays twice. {{claim:P1}}",
+          text: "When checkout times out, the payment worker doesn't know whether Stripe charged the card. It retries up to three times {{ref:R1}}, and each retry is a brand-new charge request. If the first one actually went through, the customer pays twice. {{claim:P1}}",
         },
         {
           type: "diagram",
@@ -599,7 +599,7 @@ export async function retryIdempotency(): Promise<FixtureStory> {
         body: [
           {
             type: "prose",
-            text: "Everything in this change rests on a small function {{ref:R3}}. It builds a key from the order id and the payment *attempt* — not from the time, and not from a random number. Calling it twice for the same attempt gives the same key; that's the whole point.",
+            text: "Everything in this change rests on a small function {{ref:R3}}. It builds a key from the order id and the payment *attempt*, not from the time and not from a random number. Calling it twice for the same attempt gives the same key; that's the whole point.",
           },
           {
             type: "prose",
@@ -854,7 +854,7 @@ export async function retryIdempotency(): Promise<FixtureStory> {
         connections:
           "The worker calls charge(); charge() derives the key, asks the table, and only then charges Stripe with the same key.",
         otherChanges:
-          "A Stripe SDK bump and its lockfile, a regenerated schema file, a reformatted helper and a docs section — none change behavior.",
+          "A Stripe SDK bump and its lockfile, a regenerated schema file, a reformatted helper and a docs section. None of them change behavior.",
       },
     },
     otherChanges: [
@@ -921,7 +921,7 @@ export async function retryIdempotency(): Promise<FixtureStory> {
     provenance: {
       pipelineVersion: "fixture",
       generatedAt: "2026-10-03T00:00:00Z",
-      stages: [{ name: "hand-written", runner: "human", model: "—", durationMs: 0, cached: false }],
+      stages: [{ name: "hand-written", runner: "human", model: "-", durationMs: 0, cached: false }],
     },
     warnings: [],
   };

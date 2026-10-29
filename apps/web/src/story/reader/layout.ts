@@ -2,11 +2,9 @@ import { breakOffsets, dedent, indentWidth, TAB_SIZE } from "../codeLayout";
 import type { DiffBlock } from "../walkthrough";
 
 /**
- * Split or unified, decided per file (pure). The code pane is measured in
- * columns of the code font; each line's wrapping is simulated the way
- * SplitDiff sets it (pre-wrap, breaks at spaces and at the offered break
- * points, the first row beside the line's own indentation and continuation
- * rows two columns further in).
+ * Split or unified, decided per file. The code pane is measured in columns of
+ * the code font, and each line's wrapping is simulated the way SplitDiff sets
+ * it (pre-wrap, continuation rows two columns past the line's indentation).
  */
 
 /** Lines longer than this get break points (`<wbr>`) at member accesses, brackets and commas. */
@@ -14,10 +12,7 @@ export const WBR_MIN = 60;
 /** Below this many columns per side, a split block reads as unified even when Split is chosen. */
 export const MIN_SPLIT_COLS = 30;
 
-/**
- * Lines longer than this offer break points: at most WBR_MIN, fewer in a
- * narrow column (a 56-character line in 33 columns needs them too).
- */
+/** Narrow columns need break points sooner (a 56-char line in 33 columns, say). */
 export const breakAfterFor = (cols: number) => Math.min(WBR_MIN, Math.max(16, cols));
 
 export type ViewPref = "auto" | "split" | "unified";
@@ -26,11 +21,10 @@ export const parseViewPref = (raw: string): ViewPref | null =>
 
 /** Columns of code the pane offers, before the line-number digits are taken off. */
 export interface Columns {
-  /** per side of a split block */
+  /** per side */
   split: number;
-  /** in a unified block */
   unified: number;
-  /** Indentation is drawn at this share of its width (half on phones, see SplitDiff.module.css). */
+  /** Indentation is drawn at this share of its width (half on phones). */
   indentScale?: number;
 }
 
@@ -40,11 +34,10 @@ export interface BlockLayout {
   reason?: "long lines" | "narrow" | "new file" | "deleted" | "added lines" | "removed lines";
   /** One column of line numbers: a new or deleted file, or unchanged context. */
   oneSide: "new" | "old" | null;
-  /** Rows of code the block takes in its layout (wrapped lines counted). */
+  /** Wrapped rows included. */
   rows: number;
-  /** Width of its line numbers, in digits (at least 2). */
+  /** Line number width in digits, at least 2. */
   digits: number;
-  /** Lines longer than this offer break points (breakAfterFor the block's columns). */
   breakAfter: number;
 }
 
@@ -57,9 +50,8 @@ function expandTabs(text: string): string {
 }
 
 /**
- * The rows one line of code takes at `cols` columns. Its indentation is
- * drawn beside the first row (at `indentScale` of its width) and is no
- * break point; continuation rows hang two columns further in.
+ * Rows one line takes at `cols` columns. The indentation is never a break
+ * point; continuation rows hang two columns further in.
  */
 export function wrapRows(
   raw: string,
@@ -103,7 +95,7 @@ export function wrapRows(
 const MAX_ROWS_SPLIT = 2;
 const FIT_SHARE = 0.9;
 
-/** The one side a block has, if it has only one (a new or deleted file, or added/removed lines only). */
+/** The only side a block has (new/deleted file, or only added/removed lines), if any. */
 export function oneSideOf(block: DiffBlock): "new" | "old" | null {
   if (block.context) return "new";
   if (block.rows.every((r) => !r.left)) return "new";
@@ -240,11 +232,9 @@ export function decideLayouts(
 export const quantize = (cols: number) => Math.max(0, Math.floor(cols / 4) * 4);
 
 /**
- * Columns from measured widths (px): the code area, one `ch` of the code
- * font, one rem, and the marker column (rem). Mirrors the grid in
- * SplitDiff.module.css: per line, a number column (digits + 0.85rem, or
- * + 0.45rem on a phone), the marker column and the code with 0.5rem on its
- * right. On a phone (`narrow`) indentation is drawn at half its width.
+ * Columns from measured widths in px (markRem in rem). Mirrors the grid in
+ * SplitDiff.module.css: number column (digits + 0.85rem, 0.45rem on a phone),
+ * marker column, then the code with 0.5rem on its right.
  */
 export function columnsFor(
   areaPx: number,
@@ -262,9 +252,8 @@ export function columnsFor(
   };
 }
 
-/** The number column's room beside its digits (rem), wide and on a phone. */
+/** rem beside the line-number digits */
 const NO_PAD = 0.85;
 const NO_PAD_NARROW = 0.45;
 
-/** The phone layout of diff blocks (SplitDiff.module.css). */
 export const NARROW_QUERY = "(max-width: 700px)";

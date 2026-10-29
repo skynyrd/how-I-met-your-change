@@ -13,7 +13,7 @@ export function TopBar({ source, basePath }: { source?: string; basePath?: strin
   return (
     <header className={styles.bar}>
       <div className={styles.left}>
-        <Link to="/" className={styles.mark} aria-label="How I Met Your Change — home">
+        <Link to="/" className={styles.mark} aria-label="How I Met Your Change, home">
           <img className={styles.logo} src={logo} alt="" width={38} height={38} />
           <span className={styles.brand}>How I Met Your Change</span>
         </Link>
@@ -59,10 +59,7 @@ export function TopBar({ source, basePath }: { source?: string; basePath?: strin
   );
 }
 
-/**
- * Is the user's Claude Code reachable? Uses `claude --version` and
- * `claude auth status` through the engine — no model call, no quota.
- */
+/** Runs `claude --version` and `claude auth status` through the engine; no model call. */
 function ClaudeStatus() {
   const [status, setStatus] = useState<ClaudeStatusInfo | null>(null);
   useEffect(() => {
@@ -83,7 +80,7 @@ function ClaudeStatus() {
     };
   }, []);
   if (!api.connected) return null;
-  // the engine doesn't answer this page: that says nothing about Claude Code
+  // the engine not answering this page says nothing about Claude Code
   if (status?.state === "expired")
     return (
       <Link to="/" className={styles.status} data-state="expired" title={status.detail}>

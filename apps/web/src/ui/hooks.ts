@@ -3,10 +3,9 @@ import { THEMES } from "../design/themes";
 
 const APP_NAME = "How I Met Your Change";
 
-/** The tab's title: "<what this page is> — How I Met Your Change", or the name alone. */
 export function usePageTitle(title: string | null | undefined) {
   useEffect(() => {
-    document.title = title ? `${title} — ${APP_NAME}` : APP_NAME;
+    document.title = title ? `${title} · ${APP_NAME}` : APP_NAME;
   }, [title]);
 }
 
@@ -22,10 +21,7 @@ export function useMedia(query: string): boolean {
   return match;
 }
 
-/**
- * The step currently crossing the reading line (≈ 40% from the top).
- * Uses IntersectionObserver; never hijacks scrolling (D9 risks).
- */
+/** The step crossing the reading line, about 40% from the top. Never hijacks scrolling. */
 export function useActiveStep(ids: string[]): string | null {
   const [active, setActive] = useState<string | null>(ids[0] ?? null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-observe when the set of steps changes, not when the array identity does
@@ -52,36 +48,29 @@ export function useActiveStep(ids: string[]): string | null {
   return active;
 }
 
-/** "system" follows the OS; "light" and "dark" pick one (design/themes.ts). */
+/** "system" follows the OS; otherwise a theme id from design/themes.ts. */
 export type Theme = string;
 
 interface ThemeSetup {
-  /** Where the choice is kept (localStorage). */
+  /** localStorage key */
   key: string;
-  /** The theme when nothing was chosen yet. */
   initial: Theme;
-  /** The themes to offer; null: all of them. */
+  /** null: all of them */
   offer: Theme[] | null;
 }
 
 let setup: ThemeSetup = { key: "himyc-theme", initial: "system", offer: null };
 
-/**
- * Where the theme choice lives and what is offered. The live reader keeps
- * the defaults; an offline page keeps its own choice per story (every
- * file:// page shares one storage).
- */
+/** An offline page keeps its own choice per story, since every file:// page shares one storage. */
 export function configureTheme(s: Partial<ThemeSetup>) {
   setup = { ...setup, ...s };
   current = null;
 }
 
-/** The themes the theme menu offers; null: all of them. */
 export function offeredThemes(): Theme[] | null {
   return setup.offer;
 }
 
-/** The theme chosen before (or the configured default), if it's one on offer. */
 export function savedTheme(): Theme {
   let saved: string | null = null;
   try {
@@ -92,14 +81,13 @@ export function savedTheme(): Theme {
   return saved && ok(saved) ? saved : setup.initial;
 }
 
-/** Puts a theme on the page now (our color tokens; Mantine follows via AppProviders). */
+/** Mantine follows via AppProviders. */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement;
   if (theme === "system") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", theme);
 }
 
-// one theme for the whole page: the menu, the providers and the tokens share it
 let current: Theme | null = null;
 const listeners = new Set<() => void>();
 const readTheme = () => {
@@ -125,7 +113,6 @@ export function useTheme(): [Theme, (t: Theme) => void] {
   return [theme, setTheme];
 }
 
-/** "light" or "dark": the theme chosen, or the system's when it is "system". */
 export function useResolvedScheme(): "light" | "dark" {
   const [theme] = useTheme();
   const osDark = useMedia("(prefers-color-scheme: dark)");

@@ -2,9 +2,9 @@ import { type DiagramSpec, diagramGroups } from "@himyc/schema";
 import { messageText } from "./sequence";
 
 /**
- * Plain-text alternative (D10.4): screen readers and invalid-spec fallback.
- * It says first which application owns which component, then the connections
- * (a sequence: the messages in order, numbered as drawn).
+ * Plain-text alternative for screen readers and invalid specs: which
+ * application owns which component, then the connections (for a sequence, the
+ * messages in order, numbered as drawn).
  */
 export function textAlternative(d: DiagramSpec): string {
   const label = new Map(d.nodes.map((n) => [n.id, n.label]));

@@ -31,11 +31,8 @@ export type DiffView = "split" | "unified";
 
 /** Asking about a note, in place (only where questions can be asked). */
 export interface NoteAsk {
-  /** The note's answers and, once asked for, its question box. */
   render: (note: Note) => ReactNode;
-  /** Opens the question box under the note (absent where nobody can ask). */
   onAsk?: (note: Note) => void;
-  /** The note's box is open. */
   open: boolean;
 }
 
@@ -45,9 +42,8 @@ export interface SplitDiffProps {
   active: number | null;
   total: number;
   layout: BlockLayout;
-  /** Its place in a run of blocks of one file. */
   group: GroupPlace;
-  /** Drawn (else a placeholder of about its size, until it comes near). */
+  /** False: a placeholder of about its size until it comes near. */
   mounted: boolean;
   /** Laid out even off screen (it holds the open note or a followed reference). */
   force: boolean;
@@ -56,34 +52,28 @@ export interface SplitDiffProps {
   /** Changes when the reader moves to another note: bring it into view. */
   focusToken: number;
   onSelect: (n: number | null) => void;
-  /** Closes the open note (× in its callout). */
   onClose: (n: number) => void;
-  /** Open the Diff view at this block's file. */
   onOpenDiff?: (fileId: string) => void;
   /** Lines a reference in the text points at (hovered or followed). */
   highlight?: { lineIds: Set<string>; reveal: number } | null;
   ask?: NoteAsk | null;
-  /** Reports the block's element (lazy mounting watches it). */
+  /** Lazy mounting watches the element. */
   observe?: (el: HTMLElement | null) => void;
 }
 
 /**
- * One git-diff block: before | after side by side, or unified. The block's
- * shared indentation is stripped, wrapped lines hang under their own indent,
- * and notes sit on their lines as numbered markers; the active one opens as
- * a callout row right under its line, pushing the code below it down.
+ * One diff block, split or unified. Notes sit on their lines as numbered
+ * markers; the active one opens as a callout row right under its line.
  *
  * Memoized: a step can hold hundreds of blocks, and moving between notes
  * should only re-render the blocks it touches. The parent passes `active`,
  * `focusToken` and `ask` only to the block holding the active note, and
- * stable callbacks. A block far from view is a sized placeholder until it
- * comes near (no tokenizing, no lines).
+ * stable callbacks.
  */
 export const SplitDiff = memo(function SplitDiff(props: SplitDiffProps) {
   return props.mounted ? <Block {...props} /> : <Placeholder {...props} />;
 });
 
-/** A block far from view: its file's name and its size, nothing else (yet). */
 function Placeholder({ block, group, layout, estimate, observe }: SplitDiffProps) {
   const name = block.path.slice(block.path.lastIndexOf("/") + 1);
   return (
@@ -175,16 +165,14 @@ function Block(props: SplitDiffProps) {
   );
 }
 
-/** About the height of a file header (px), for estimates: a file's first hunk, a later one. */
+/** Approximate header heights in px, for size estimates. */
 export const HEAD_PX = 35;
 const CONT_HEAD_PX = 29;
-/** The "Before | After" row under a split block's header. */
 const SIDES_PX = 23;
-/** A block's header with its column labels (px), for estimates. */
 export const headPx = (first: boolean, split: boolean) =>
   (first ? HEAD_PX : CONT_HEAD_PX) + (split ? SIDES_PX : 0);
 
-/** The file header. Memoized: a new estimate of the block's size does not redraw it. */
+/** Memoized so a new size estimate does not redraw it. */
 const Head = memo(function Head({
   block,
   reason: why,
@@ -276,7 +264,7 @@ const Head = memo(function Head({
   );
 });
 
-/** The lines and the open note. Memoized: a new estimate of the block's size does not redraw it. */
+/** Memoized so a new size estimate does not redraw it. */
 const Body = memo(function Body({
   block,
   notes,
@@ -302,10 +290,9 @@ const Body = memo(function Body({
   highlight: { lineIds: Set<string>; reveal: number } | null;
   ask: NoteAsk | null;
   unified: boolean;
-  /** Lines longer than this offer break points. */
   breakAfter: number;
 }) {
-  // the block's shared indentation goes; tokens are computed on what is shown
+  // strip the shared indentation; tokenize what is shown
   const shown = useMemo(() => {
     const d = dedent(block.lines.map((l) => l.text));
     const text = new Map(block.lines.map((l, i) => [l.id, d.lines[i]!]));
@@ -596,7 +583,6 @@ function UnifiedLine({
   );
 }
 
-/** The line's +/− sign, and its note's numbered marker when it has one. */
 function Marker({
   kind,
   no,
@@ -638,11 +624,10 @@ function Marker({
 }
 
 /**
- * One line of code: its own indentation sets a hanging indent for wrapped
- * continuation lines, and lines longer than `breakAfter` offer member
- * accesses, brackets and commas as break points before a name would be
- * split. The indentation is drawn by the CSS, not by its spaces (they stay
- * in the text, hidden, for copying): see code/WrapText.tsx.
+ * Wrapped lines hang under their own indentation, and lines longer than
+ * `breakAfter` get break points at member accesses, brackets and commas.
+ * The CSS draws the indent; the spaces stay in the text for copying (see
+ * code/WrapText.tsx).
  */
 const Code = memo(function Code({
   text,

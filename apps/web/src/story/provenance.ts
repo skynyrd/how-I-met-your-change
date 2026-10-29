@@ -1,9 +1,8 @@
 import { highestEffort, modelLabel, type StageRecord } from "@himyc/schema";
 
 /**
- * Which models wrote the story and which sorted the changes, with versions
- * and effort: "Written by Opus 5.5 (xhigh) · sorted by Haiku 4.5". The model
- * that answered (servedModel) wins over the one asked for ("opus").
+ * "Written by Opus 5.5 (xhigh) · sorted by Haiku 4.5". The model that answered
+ * (servedModel) wins over the one asked for ("opus").
  */
 export function modelsLine(stages: StageRecord[]): string {
   // one entry per model, at the effort chosen for it (narrow calls run capped below it)

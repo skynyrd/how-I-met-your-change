@@ -1,4 +1,3 @@
-/* The run page's right column: which models work on this story, and on what. */
 .panel {
   display: grid;
   gap: var(--s-3);

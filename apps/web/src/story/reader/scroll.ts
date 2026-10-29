@@ -1,8 +1,7 @@
 /**
- * Scrolling the code to a line (DOM helpers). In the two-pane layout the
- * code pane scrolls; in one column the page does. The reader's own
- * scrolling is told apart from ours: `reveal` records where it left the
- * scroller, so "next" can follow the reader when they have moved on.
+ * Scrolling the code to a line. In the two-pane layout the code pane scrolls;
+ * in one column the page does. `reveal` records where it left the scroller so
+ * the reader's own scrolling can be told apart from ours.
  */
 
 export const motionAllowed = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -25,11 +24,7 @@ const isPage = (s: HTMLElement) => s === page();
 const sticky = (el: Element | null): el is HTMLElement =>
   !!el && getComputedStyle(el).position === "sticky";
 
-/**
- * The part of a scroller the reader can see, in viewport coordinates: below
- * the bars stuck over it (the top bar and stepper over the page; the pane
- * head and a file header in a pane), above a stuck pager.
- */
+/** The visible part of a scroller in viewport coordinates, excluding sticky bars. */
 export function visibleBand(scroller: HTMLElement, el?: Element): { top: number; bottom: number } {
   if (isPage(scroller)) {
     let top = 0;
@@ -50,7 +45,7 @@ export function visibleBand(scroller: HTMLElement, el?: Element): { top: number;
 const GLIDE_MS = 900;
 const revealedAt = new WeakMap<HTMLElement, { top: number; until: number }>();
 
-/** Where our own scrolling left the scroller (the reader's scrolling is measured from here). */
+/** Where our own scrolling left the scroller; the reader's scrolling is measured from here. */
 export function markRevealed(scroller: HTMLElement, top = scroller.scrollTop, glide = false) {
   const max = scroller.scrollHeight - (isPage(scroller) ? innerHeight : scroller.clientHeight);
   revealedAt.set(scroller, {
@@ -67,7 +62,7 @@ export function scrolledAway(scroller: HTMLElement): boolean {
   return Math.abs(scroller.scrollTop - (at?.top ?? 0)) > h / 2;
 }
 
-/** The scroll position that shows `el` well (null: it is in view and `ifNeeded`). */
+/** null when `ifNeeded` and already in view. */
 function targetFor(el: HTMLElement, scroller: HTMLElement, ifNeeded: boolean): number | null {
   const band = visibleBand(scroller, el);
   const row = el.closest("[data-row]") ?? el;
@@ -85,11 +80,9 @@ function targetFor(el: HTMLElement, scroller: HTMLElement, ifNeeded: boolean): n
 }
 
 /**
- * Scrolls to show `el`: a quarter down the visible part, the open note under
- * it in view when it fits. A far target is reached at once (and re-measured
- * while the blocks around it take their real size); a near one glides, when
- * motion is allowed. `ifNeeded`: only when it is not in view, and never the
- * page.
+ * Scrolls `el` about a quarter down the visible part. Far targets jump (then
+ * get re-measured while nearby blocks take their real size); near ones glide.
+ * `ifNeeded` never scrolls the page.
  */
 export function reveal(el: HTMLElement, { ifNeeded = false, smooth = true } = {}) {
   const scroller = scrollerOf(el);
@@ -128,13 +121,10 @@ function settle(el: HTMLElement, scroller: HTMLElement) {
 }
 
 /**
- * After the reader scrolled away: the note to open next — going forward,
- * the first whose line is in view; going back, the last one in view. When
- * no note is in view and the reader is between two notes, the next one
- * below (forward) or above (back). Above or below all of the notes (the
- * explanation above the code on a phone, say) it is null: the walkthrough
- * goes on from its own place, it never starts over. `at(n)` finds a note's
- * line (or its block while the block is not drawn yet).
+ * After the reader scrolled away, the note to open next: forward takes the
+ * first one in view, back the last. Between notes it picks the next one below
+ * (forward) or above (back). Past all notes it returns null so the walkthrough
+ * continues from its own place instead of starting over.
  */
 export function noteInView(
   scroller: HTMLElement,
@@ -162,10 +152,7 @@ export function noteInView(
   return pickInView(ys, dir, top, bottom);
 }
 
-/**
- * The choice `noteInView` makes (pure): `ys` are notes with their lines' tops,
- * in reading order; `top` and `bottom` bound what the reader sees.
- */
+/** `ys`: [note, line top] pairs in reading order. */
 export function pickInView(
   ys: readonly (readonly [number, number])[],
   dir: "forward" | "back",

@@ -22,17 +22,16 @@ const DIFF_HASH = "#diff";
 const isDiffHash = (hash: string) => hash === DIFF_HASH || hash.startsWith(`${DIFF_HASH}/`);
 
 /**
- * The exported offline page (Epic 16, D16.1): the same story and diff views
- * as the live reader, from the data embedded in the file. In-memory routing
- * (a file:// address has no routes); no library, no questions, no engine.
- * Diff mode is a browser history entry, so Back returns to the story.
+ * The exported offline page: the live reader's story and diff views, fed from
+ * the data embedded in the file. Routing is in memory because a file:// address
+ * has no routes. Diff mode is a history entry, so Back returns to the story.
  */
 export function StaticApp({ source }: { source: StaticDataSource }) {
   const { story, bundle } = source.envelope;
   const model = useMemo(() => new StoryModel(story, bundle), [story, bundle]);
   const base = `/s/${encodeURIComponent(story.id)}`;
   useEffect(() => {
-    document.title = `${story.meta.title} — How I Met Your Change`;
+    document.title = `${story.meta.title} · How I Met Your Change`;
   }, [story]);
   const top = <TopBar source={sourceLabel(story)} basePath={base} />;
   const opensInDiff = typeof location !== "undefined" && isDiffHash(location.hash);
@@ -71,11 +70,7 @@ export function StaticApp({ source }: { source: StaticDataSource }) {
 /** The story's place in the address before Diff mode was entered. */
 let storyHash = "";
 
-/**
- * Keeps the browser's history in step with the in-memory routes: entering
- * Diff mode pushes `#diff`; Back and Forward move between the story (at the
- * step it was on) and Diff mode.
- */
+/** Keeps browser history in step with the in-memory routes: Diff mode pushes `#diff`. */
 function History({ base }: { base: string }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -107,9 +102,8 @@ function History({ base }: { base: string }) {
 }
 
 /**
- * The story, opened at the step the address names. Coming back from Diff
- * mode by a link (not Back), the address still says `#diff`: put the story's
- * place back first, since the stepper reads it as it starts.
+ * Coming back from Diff mode by a link (not Back) leaves `#diff` in the address,
+ * so restore the story's place first: the stepper reads it on mount.
  */
 function StoryRoute({ model, base }: { model: StoryModel; base: string }) {
   const { hash } = useLocation();
@@ -118,7 +112,7 @@ function StoryRoute({ model, base }: { model: StoryModel; base: string }) {
   return <StoryStepper model={model} basePath={base} storyId={null} />;
 }
 
-/** "bovi@39fb74b": a file read next week names the commit, not what HEAD was. */
+/** Names the commit, not HEAD: the file may be read long after HEAD has moved. */
 function sourceLabel(story: ChangeStory): string {
   const short = describeSource(story.source, { short: true });
   return story.source.kind === "local-commit"
@@ -126,15 +120,12 @@ function sourceLabel(story: ChangeStory): string {
     : short;
 }
 
-/**
- * Which models wrote the story, the writing models first, like the reader's
- * own line: "Opus 5.5, changes sorted by Haiku 4.5".
- */
+/** "Opus 5.5, changes sorted by Haiku 4.5" */
 export function storyModels(story: ChangeStory): string {
   return storyModelsText(story.provenance.stages);
 }
 
-/** At the end of Diff mode (the story says it in the Offline copy note instead). */
+/** Shown at the end of Diff mode; the story has its own Offline copy note. */
 function OfflineNote({ envelope }: { envelope: ExportEnvelope }) {
   const models = storyModels(envelope.story);
   return (
@@ -149,7 +140,6 @@ function OfflineNote({ envelope }: { envelope: ExportEnvelope }) {
   );
 }
 
-/** Shown instead of the story when the embedded data can't be read. */
 export function Unreadable({ message }: { message: string }) {
   return (
     <div className={styles.unreadable} role="alert">

@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
-  // fixtures live in packages/fixtures/data (fixture mode, Epic 02)
+  // fixtures live in packages/fixtures/data
   server: {
     fs: { allow: [root] },
     port: 5173,

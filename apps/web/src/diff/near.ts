@@ -1,6 +1,5 @@
 /**
- * "Tell me once this element comes near the viewport" (D11.5): one shared
- * IntersectionObserver for every hunk on the Diff page, so a diff of
+ * One shared IntersectionObserver for every hunk on the Diff page, so a diff of
  * hundreds of files highlights only what the reader is about to see.
  */
 

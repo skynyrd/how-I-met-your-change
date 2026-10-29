@@ -69,7 +69,7 @@ const req = (path: string, init: RequestInit = {}, auth = true) =>
     headers: { host: `127.0.0.1:${PORT}`, ...(auth ? { authorization: `Bearer ${TOKEN}` } : {}) },
   });
 
-describe("the library API (Epic 16)", () => {
+describe("the library API", () => {
   it("lists cards with repository, change, models and counts", async () => {
     const res = await app().request(req("/api/stories"));
     expect(res.status).toBe(200);

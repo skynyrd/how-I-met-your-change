@@ -16,7 +16,7 @@ import { buildSteps } from "../story/walkthrough";
 import { usePageTitle } from "../ui/hooks";
 import styles from "./SpecimenPage.module.css";
 
-/** A library card as the home page shows one (fixed data, so the specimen never changes). */
+/** Fixed data, so the specimen never changes. */
 const CARD: StoryListItem = {
   id: "specimen",
   kind: "story",
@@ -55,7 +55,7 @@ const TOKENS = [
   "--diff-del",
 ];
 
-/** The living specimen of the design language (Epic 08). */
+/** Every part of the design language on one page. */
 export function SpecimenPage() {
   usePageTitle("Specimen");
   const [payload, setPayload] = useState<StoryPayload | null>(null);
@@ -131,7 +131,7 @@ export function SpecimenPage() {
           </div>
         </Section>
 
-        <Section title="Code exhibit — emphasis, dimming, annotations">
+        <Section title="Code exhibit: emphasis, dimming, annotations">
           <CodeExcerpt
             model={model}
             resolved={model.resolve("R8")!}
@@ -142,11 +142,11 @@ export function SpecimenPage() {
           <CodeExcerpt model={model} resolved={model.resolve("R1")!} />
         </Section>
 
-        <Section title="Diagram — a sequence across applications, failing messages marked">
+        <Section title="Diagram: a sequence across applications, failing messages marked">
           <Diagram spec={problemDiagram ?? s.synthesis!.flow} />
         </Section>
 
-        <Section title="Diagram — a flow, each application a region around its parts">
+        <Section title="Diagram: a flow, each application a region around its parts">
           <Diagram spec={s.synthesis!.flow} />
         </Section>
 
@@ -155,7 +155,7 @@ export function SpecimenPage() {
         </Section>
 
         {walk ? (
-          <Section title="Diff block — numbered notes, the open one a row under its line">
+          <Section title="Diff block: numbered notes, the open one a row under its line">
             <SplitDiff
               block={walk.block}
               notes={walk.notes}
@@ -173,7 +173,7 @@ export function SpecimenPage() {
           </Section>
         ) : null}
 
-        <Section title="Library card — repository and change badges">
+        <Section title="Library card: repository and change badges">
           <ul className={libraryStyles.grid}>
             <StoryCard item={CARD} href="/specimen" now={NOW} />
           </ul>

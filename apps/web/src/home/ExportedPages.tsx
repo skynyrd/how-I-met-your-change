@@ -11,7 +11,6 @@ import styles from "./Library.module.css";
 import { countParts, dateText, plainTitle } from "./libraryModel";
 import { Parts } from "./StoryCard";
 
-/** How long "Opened in your browser." stays on a card. */
 const SAID_MS = 6000;
 
 /** "Downloads", "Downloads and shared", "4 folders". */
@@ -24,16 +23,15 @@ function folderNames(folders: WatchedFolder[]): string {
 const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 /**
- * Offline pages in the folders the user watches (Epic 16 D16.7): the pages
- * they exported and the pages people sent them. A page opens in the default
- * browser as the file itself, with its own reader: nothing is imported.
+ * Offline pages in the folders the user watches. A page opens in the default
+ * browser as the file itself; nothing is imported into the library.
  */
 export function ExportedPages({
   api,
   libraryIds,
 }: {
   api: ApiDataSource;
-  /** Stories in the library: a page of one of them says so. */
+  /** A page of a story already in the library says so. */
   libraryIds: ReadonlySet<string>;
 }) {
   const [list, setList] = useState<ExportPageList | null>(null);
@@ -43,7 +41,7 @@ export function ExportedPages({
   const [asked, setAsked] = useState(0);
   const reload = () => setAsked((n) => n + 1);
 
-  // a page saved or removed while the reader looked elsewhere shows when it comes back
+  // relist when the window regains focus
   // biome-ignore lint/correctness/useExhaustiveDependencies: `asked` lists the pages again after a change
   useEffect(() => {
     let alive = true;
@@ -74,7 +72,7 @@ export function ExportedPages({
   }, [api, asked]);
 
   const now = useMemo(() => new Date(), []);
-  // below the library: nothing while it loads, so nothing above it moves
+  // render nothing while loading so nothing above it moves
   if (!list && !error) return null;
 
   const folders = list?.folders ?? [];
@@ -191,7 +189,6 @@ export function ExportedPages({
   );
 }
 
-/** One exported page: a library card whose headline opens the file in the browser. */
 function PageCard({
   api,
   page,

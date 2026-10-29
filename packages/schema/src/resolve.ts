@@ -57,7 +57,6 @@ export type ResolveResult = { ok: true; value: ResolvedRef } | { ok: false; erro
 
 const lineNo = (l: DiffLine, side: "old" | "new") => (side === "new" ? l.newNo : l.oldNo);
 
-/** Does this diff line exist on the given side of the file? */
 export function lineOnSide(l: DiffLine, side: "old" | "new"): boolean {
   return side === "new" ? l.kind !== "del" : l.kind !== "add";
 }

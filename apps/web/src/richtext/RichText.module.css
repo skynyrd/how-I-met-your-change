@@ -37,7 +37,7 @@
   white-space: nowrap;
 }
 
-/* A reference to lines of code: a small mono chip in the accent; it shows the lines. */
+/* a reference to lines of code */
 .ref {
   font-family: var(--font-mono);
   font-size: 0.78em;

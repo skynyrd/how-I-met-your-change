@@ -90,8 +90,7 @@ export const ChangeMeta = z.object({
 });
 export type ChangeMeta = z.infer<typeof ChangeMeta>;
 
-/** Human-readable one-liner for a source, e.g. "org/repo#482". */
-/** A one-line name for a source. `short` names local repositories by their folder only. */
+/** e.g. "org/repo#482". `short` names local repositories by their folder only. */
 export function describeSource(ref: SourceRef, opts: { short?: boolean } = {}): string {
   const repo = (path: string) =>
     opts.short ? (path.split(/[\\/]/).filter(Boolean).pop() ?? path) : path;

@@ -30,10 +30,7 @@ import { buildSteps, type Step } from "./walkthrough";
 
 const parseSwitch = (raw: string) => (raw === "on" || raw === "off" ? raw : null);
 
-/**
- * The accent button in the app's contrast-checked accent (design/themes.ts):
- * its label keeps 4.5:1 in both schemes.
- */
+/** Accent button colors; the label keeps 4.5:1 contrast in both schemes. */
 const ACCENT_BUTTON = () => ({
   root: {
     "--button-bg": "var(--mark-ui)",
@@ -44,17 +41,13 @@ const ACCENT_BUTTON = () => ({
 });
 
 /**
- * The story reader (UI v2, DESIGN.md "Story reader"): a compact header, the
- * outline of the story's steps, and one step at a time. On wide screens the
- * outline is a sidebar and a step fills the rest of the window as two panes
- * that scroll independently — the explanation (with the pager at its foot)
- * and the code — with a divider between them. Narrower, the outline is a row
- * of steps that scrolls sideways and the page is one column. Code steps show
- * the change as diff blocks with a walkthrough of numbered notes;
- * next/previous walk the notes first, then the steps.
+ * The story reader: an outline of the steps and one step at a time. Wide
+ * windows get a sidebar and two independently scrolling panes (explanation and
+ * code); narrow ones get a sideways-scrolling row of steps and one column.
+ * Next/previous walk the notes first, then the steps.
  *
- * The reader's place (step and note) is kept in the address (`#c-C1/7`) and
- * in this tab's session, so a reload, the Diff page and Back return to it.
+ * The place (step and note) is kept in the URL hash (`#c-C1/7`) and in session
+ * storage, so a reload, the Diff page and Back return to it.
  */
 export function StoryStepper({
   model,
@@ -69,7 +62,7 @@ export function StoryStepper({
   const navigate = useNavigate();
   const steps = useMemo(() => buildSteps(model), [model]);
   const stepIds = useMemo(() => steps.map((s) => s.id), [steps]);
-  // the place: the address first, else where this tab last read the story
+  // URL hash first, else where this tab last was
   const [start] = useState(() => {
     const place = parsePlace(location.hash, stepIds) ?? storedPlace(basePath, stepIds);
     const i = Math.max(0, place ? stepIds.indexOf(place.stepId) : 0);
@@ -90,14 +83,13 @@ export function StoryStepper({
   const wide = useMedia(WIDE);
   const sidebar = useMedia(OUTLINE);
 
-  /** Opens a note (and brings it into view), or closes the open one. */
   const setNote = useCallback((n: number | null) => {
     setNoteState(n);
     if (n !== null) setLast(n);
     setFocusToken((t) => t + 1);
   }, []);
 
-  /** Closes a note: the focus goes back to its marker (or its row in the notes list). */
+  /** Focus goes back to the note's marker, or to its row in the notes list. */
   const closeNote = useCallback((n: number) => {
     setNoteState(null);
     requestAnimationFrame(() => {
@@ -124,8 +116,8 @@ export function StoryStepper({
               ? Math.min(Math.max(1, n), total)
               : null
         : null;
-      // the keyboard focus was in the step that goes away: it moves to the new
-      // title, or stays on the pager's button when the pager walked
+      // if focus was in the old step, move it to the new title, or keep it on
+      // the pager button that was used
       const active = document.activeElement;
       const pagerButton = active?.closest<HTMLElement>("#walkthrough [data-dir]");
       if (pagerButton) focusAfter.current = pagerButton.dataset.dir === "prev" ? "prev" : "next";
@@ -141,7 +133,7 @@ export function StoryStepper({
     [steps],
   );
 
-  /** After the reader scrolled the code away from the last note: the note in view. */
+  /** If the code was scrolled away from the last note, the note now in view. */
   const noteFromScroll = useCallback(
     (dir: "forward" | "back") => {
       const main = document.querySelector<HTMLElement>("main[data-step]");
@@ -162,7 +154,6 @@ export function StoryStepper({
     [step],
   );
 
-  /** Next: the next note of this step (from where the reader is), else the next step. */
   const forward = useCallback(() => {
     const total = step.notes.length;
     const seen = noteFromScroll("forward");
@@ -205,8 +196,8 @@ export function StoryStepper({
     return () => removeEventListener("keydown", onKey);
   }, [keysOn, forward, back, go, index, note, closeNote, navigate, basePath]);
 
-  // the place follows every move (the address without a history entry, and this tab's session);
-  // opening the page leaves its address as it came
+  // replace the URL (no history entry) and session place on every move, but
+  // leave the URL as it came until the reader actually moves
   const moved = useRef(false);
   const address = useRef(`${location.pathname}${location.search}`);
   useEffect(() => {
@@ -217,7 +208,7 @@ export function StoryStepper({
     writePlace(place, address.current);
   }, [step.id, index, note, last, basePath, start]);
 
-  // a link to a step (`#other`, `#c-C2/3`) or Back/Forward within the story goes there
+  // in-story links (`#other`, `#c-C2/3`) and Back/Forward
   const at = useRef({ index, note });
   at.current = { index, note };
   useEffect(() => {
@@ -226,7 +217,7 @@ export function StoryStepper({
       if (!p) return;
       const i = stepIds.indexOf(p.stepId);
       if (i === at.current.index) {
-        // another note of this step: open it and bring it into view, as → does
+        // same step: just open the note
         const total = steps[i]!.notes.length;
         if (p.note !== null && p.note !== at.current.note && total)
           setNote(Math.min(Math.max(1, p.note), total));
@@ -242,8 +233,6 @@ export function StoryStepper({
     };
   }, [stepIds, steps, go, setNote]);
 
-  // a new step: the keyboard focus goes to its title when it was in the old one,
-  // or back to the pager's button that moved it
   // biome-ignore lint/correctness/useExhaustiveDependencies: when the step changes
   useEffect(() => {
     const to = focusAfter.current;
@@ -261,7 +250,7 @@ export function StoryStepper({
     target?.focus({ preventScroll: true });
   }, [index]);
 
-  // the row of steps (narrow windows): keep the current one visible, and fade the edges that hide steps
+  // narrow windows: keep the current step visible in the row, fade edges that hide steps
   const [edges, setEdges] = useState({ left: false, right: false });
   const updateEdges = useCallback(() => {
     const list = stripRef.current;
@@ -292,7 +281,7 @@ export function StoryStepper({
     return () => ro.disconnect();
   }, [updateEdges, sidebar]);
 
-  // references in the text: hovering marks their lines, clicking goes to them
+  // refs in the text: hover marks their lines, click goes to them
   const [preview, setPreview] = useState<string | null>(null);
   const [follow, setFollow] = useState<{ refId: string; token: number } | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new step starts clean
@@ -308,7 +297,7 @@ export function StoryStepper({
     model,
     previewRef: setPreview,
     focusRef: (refId: string) => {
-      // a reference in the text: open the note anchored on its code, else show the code
+      // open the note on that code, else scroll to the code, else go to Diff
       const ids = linesOfRef(model, refId);
       const hit = step.notes.find((n) => ids.has(n.lineId));
       if (hit) setNote(hit.n);
@@ -331,7 +320,7 @@ export function StoryStepper({
     [model, preview, follow],
   );
 
-  // one polite announcement per move: the step when it changes, the note opened
+  // one polite announcement per move
   const open = note === null ? null : step.notes.find((n) => n.n === note);
   const notePath = open ? step.blocks.find((b) => b.key === open.blockKey)?.path : undefined;
   const noteMessage = open
@@ -488,11 +477,7 @@ export function StoryStepper({
   );
 }
 
-/**
- * The story's steps. Wide: a sidebar listing every step with its number,
- * its whole title and its notes, the current one highlighted. Narrower: a
- * row of compact steps that scrolls sideways (its hidden ends fade).
- */
+/** Wide: a sidebar with every step. Narrow: a sideways-scrolling row of steps. */
 function Outline({
   steps,
   index,
@@ -575,7 +560,7 @@ function Outline({
   );
 }
 
-/** A step's number in the outline ("Other changes", the appendix, has an icon). */
+/** "Other changes" has no numeral, so it gets an icon. */
 function StepMark({ step }: { step: Step }) {
   return (
     <span className={styles.stepNum} aria-hidden={step.numeral ? undefined : true}>
@@ -584,14 +569,11 @@ function StepMark({ step }: { step: Step }) {
   );
 }
 
-/** The outline names concept steps by their whole title, the others by their role. */
 const outlineTitle = (s: Step) => (s.kind === "concept" ? s.title : s.label);
 
 /**
- * The story's title block: the change's facts as badges and meta text, and
- * Export, on one row; the headline under it (one line in the two-pane
- * layout; it opens in full on click or focus). Not a banner landmark: the top
- * bar is the page's one banner.
+ * The change's facts, Export, and the headline (one line in the two-pane
+ * layout, full on click or focus). Not a banner landmark: the top bar is.
  */
 function Header({
   model,
@@ -707,6 +689,5 @@ function StoryNotice({ story: s }: { story: ChangeStory }) {
   );
 }
 
-/** The diff lines a reference covers. */
 const linesOfRef = (model: StoryModel, refId: string | null) =>
   new Set(refId ? (model.resolve(refId)?.lines.map((l) => l.id) ?? []) : []);

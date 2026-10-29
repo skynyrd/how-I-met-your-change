@@ -5,15 +5,12 @@ import { TokSpan } from "./Tok";
 /**
  * Wrapped code lines, shared by the story's diff blocks and the Diff page.
  *
- * A wrapped line draws its indentation with `text-indent`/`padding`, not
- * with its spaces: a break after leading spaces (or after an inline box) is
- * a wrap opportunity, so a line whose first name did not fit beside its
- * indentation would leave the indentation alone on an empty first row. The
- * spaces stay in the text in a hidden, absolutely placed span, so copied
- * code keeps them.
+ * Indentation is drawn with `text-indent`/`padding`, not with its spaces:
+ * leading spaces are a wrap opportunity, so a long first token could leave
+ * the indentation alone on an empty first row. The spaces stay in the text
+ * in a hidden span so copied code keeps them.
  */
 
-/** A line's leading spaces and tabs. */
 export const leadOf = (text: string): string => /^[ \t]*/.exec(text)![0];
 
 /** The tokens without their first `n` characters (the line's indentation). */

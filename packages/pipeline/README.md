@@ -1,5 +1,3 @@
 # @himyc/pipeline
 
-Staged AI analysis pipeline: change -> ChangeStory.
-
-Owned by **Epic 07** — see [`.plan/`](../../.plan/00-overview.md).
+The staged analysis pipeline that turns a change into a ChangeStory, and answers questions about a story.

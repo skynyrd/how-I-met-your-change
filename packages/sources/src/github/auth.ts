@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 
 export interface GitHubToken {
   token: string;
-  /** Where it came from — shown in Settings / `himyc doctor`. */
+  /** Where it came from, shown in Settings and `himyc doctor`. */
   source: "connected-account" | "env:GITHUB_TOKEN" | "env:GH_TOKEN" | "gh-cli";
 }
 
@@ -11,8 +11,8 @@ export interface GitHubTokenProvider {
 }
 
 /**
- * Auth discovery chain (D4.4): connected account (device flow, from the
- * secrets store) → GITHUB_TOKEN / GH_TOKEN → `gh auth token` → none.
+ * Token discovery order: connected account (device flow, from the secrets
+ * store), then GITHUB_TOKEN / GH_TOKEN, then `gh auth token`, else none.
  */
 export class TokenChain implements GitHubTokenProvider {
   private cached: GitHubToken | null | undefined;

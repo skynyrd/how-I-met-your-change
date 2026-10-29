@@ -27,8 +27,6 @@ export function engineLikeStory(): { story: Json; bundle: Json } {
   return raw;
 }
 
-// ── synthetic steps: real-world shapes the reference stories don't have ─────
-
 interface SynthLine {
   kind: "add" | "del" | "context";
   text: string;
@@ -167,7 +165,7 @@ function withStep(
 const KT = "services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service";
 const LOYALTY = "services/loyalty-service/src/main/kotlin/com/bovi/loyalty/service";
 
-/** A Kotlin method body the way the bovi services indent it (12–16 spaces). */
+/** A Kotlin method body indented 12–16 spaces. */
 function intentHunk(step: number, oldStart: number): SynthHunk {
   const c = (text: string): SynthLine => ({ kind: "context", text });
   return {
@@ -214,10 +212,9 @@ function intentHunk(step: number, oldStart: number): SynthHunk {
 export const LONG_IDENTIFIER = "CounterPaymentCaptureCoordinatorFactoryProviderImplementation";
 
 /**
- * A step like the owner's real commit: Kotlin services indented 12–16
- * spaces with 120–160-column lines (three consecutive hunks of one file),
- * a new file, and a Dart file with short lines. One note quotes a
- * 60-character identifier in inline code. Step `c-C9`.
+ * Kotlin services indented 12–16 spaces with 120–160-column lines (three
+ * consecutive hunks of one file), a new file, and a Dart file with short
+ * lines. One note quotes a 60-character identifier. Step `c-C9`.
  */
 export function kotlinStory(): { story: Json; bundle: Json } {
   const add = (text: string): SynthLine => ({ kind: "add", text });
@@ -480,7 +477,6 @@ export function codeWrapFaults(page: Page): Promise<{ blank: string[]; midName: 
       range.setEnd(first, lead + 1);
       const glyph = range.getClientRects()[0];
       if (glyph && glyph.top - top > 4) blank.push(id);
-      // a row ends inside a name: two word characters on different rows
       const topOf = (n: Text, i: number) => {
         range.setStart(n, i);
         range.setEnd(n, i + 1);

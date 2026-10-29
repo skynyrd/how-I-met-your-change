@@ -1,8 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-// The theme menu (UI v2): System, Light or Dark, in the header.
-
 const STORY = "/fixture/retry-idempotency";
 const trigger = (page: Page) => page.getByRole("button", { name: /^Theme · / });
 const menu = (page: Page) => page.getByRole("menu");

@@ -1,18 +1,18 @@
 # How it works
 
 Everything runs on your machine. The only thing that talks to a model is
-**your own installed Claude Code** (`claude`), using your own login and plan.
+your own installed Claude Code (`claude`), using your own login and plan.
 
 ```
  you ──▶ himyc <input>  or  the browser's "New story" page
           │
           ▼
  ┌─────────────────────────── local engine (127.0.0.1) ──────────────────────────┐
- │ 1. Source      read the change from git (local repo or GitHub)                 │
- │ 2. Inventory   parse the diff into files, hunks, lines and change units — IDs  │
- │ 3. Consent     show what would be sent; nothing leaves until you accept        │
- │ 4. Pipeline    a few Claude Code calls turn the inventory into a story          │
- │ 5. Store       story + diff bundle saved in your data directory                │
+ │ 1. Source      read the change from git (local repo or GitHub)                │
+ │ 2. Inventory   parse the diff into files, hunks, lines and change units (IDs) │
+ │ 3. Consent     show what would be sent; nothing leaves until you accept       │
+ │ 4. Pipeline    a few Claude Code calls turn the inventory into a story        │
+ │ 5. Store       story + diff bundle saved in your data directory               │
  └───────────────┬───────────────────────────────────────────────────────────────┘
                  │ HTTP + server-sent events (per-launch token)
                  ▼
@@ -36,29 +36,29 @@ works too), or a local path, revision or range (`.`, `HEAD~1`,
   repositories work without one.
 
 The result is the unified diff, the change's metadata, a little repository
-context (README excerpt, `.gitattributes`) and a **reader** that can open any
+context (README excerpt, `.gitattributes`) and a reader that can open any
 file before or after the change.
 
 ## 2. The inventory: everything gets an ID
 
-The diff is parsed into an **inventory**:
+The diff is parsed into an inventory:
 
 - files `F3`, hunks `F3.H2`, lines `F3.H2.L14`
-- **change units** `U17` — the pieces the story is made of (one per hunk)
-- **signals** per unit: lockfile, generated, vendored, minified, binary,
+- change units `U17`: the pieces the story is made of (one per hunk)
+- signals per unit: lockfile, generated, vendored, minified, binary,
   snapshot, whitespace-only, comment-only, import-only, rename…
 
 From here on, the model never sees or writes raw line numbers. It cites IDs,
-and the engine checks every ID it receives. This is the single most important
-rule of the system: **the model selects; it never invents coordinates.**
+and the engine checks every ID it receives. The model selects; it never
+invents coordinates.
 
 ## 3. Consent
 
-Before the first model call for a repository, you see an **egress preview**:
+Before the first model call for a repository, you see an egress preview:
 the change (`bovi@85b44e2` and its subject), the models it goes to with their
-versions and what each does (`Opus 5.5` for the analysis and writing,
-sorting the changes — one line when they are the same), which repository, how many files and
-kilobytes of diff, its size in story-relevant changed lines, what else is
+versions and what each does (`Opus 5.5` for the analysis and writing, and for
+sorting the changes; one line when they are the same), which repository, how
+many files and kilobytes of diff, its size in story-relevant changed lines, what else is
 included (description, commit messages, linked issues, a README excerpt),
 whether the model may read more files, which files are *never* sent
 (lockfiles, generated and vendored files, binaries), how billing works and
@@ -73,18 +73,18 @@ smaller range.
 
 ## 4. The pipeline
 
-A **compact** plan of about 6 + N Claude Code calls (N = number of concepts):
+About 6 + N Claude Code calls, where N is the number of concepts:
 
 | Stage | What happens | Model role (default) |
 |---|---|---|
-| Set aside | Mechanical units (lockfiles, generated…) go straight to "Other changes" — never sent | — |
+| Set aside | Mechanical units (lockfiles, generated…) go straight to "Other changes" and are never sent | none |
 | Sort | Every remaining unit is classified: meaningful, supporting or other, with a one-line summary; plus a brief of what the humans said | sorting (same as analysis unless set) |
 | Investigate | For non-trivial changes, the model may read other files through read-only tools to understand how the code was reached and how it behaved before | analysis (Opus) |
-| Structure | Group units into **concepts** and choose the order to teach them | analysis |
+| Structure | Group units into concepts and choose the order to teach them | analysis |
 | Narrative | Write the headline, the problem (with evidence) and the solution | writing (Opus) |
-| Present | Write each concept's step: text, code references and an ordered **walkthrough of notes** on changed lines — one call per concept, two at a time | writing |
+| Present | Write each concept's step: text, code references and an ordered walkthrough of notes on changed lines. One call per concept, two at a time | writing |
 | Synthesis | "How it fits together": a summary, a flow diagram and seven answers | writing |
-| Check | Assemble the story and validate every reference, quote and ID | — |
+| Check | Assemble the story and validate every reference, quote and ID | none |
 
 Each answer is validated against a JSON schema and against the inventory. If
 something is wrong, the model gets one chance to repair it with the exact
@@ -94,26 +94,25 @@ Finished stages are cached, so re-running a story (or resuming after a usage
 limit) doesn't repeat finished work. Details: [the pipeline](pipeline.md) and
 [token use](token-usage.md).
 
-While it runs, the engine streams **progress**: for each stage, a bar (a real
-count where one exists — units sorted, steps written), a one-line summary of
+While it runs, the engine streams progress: for each stage, a bar (a real
+count where one exists: units sorted, steps written), a one-line summary of
 what Claude is doing right now (read from its partially streamed answer), the
 files it reads, and a warning if Claude Code goes quiet.
 
 ## 5. The story
 
-The saved result is a **ChangeStory** (the narrative, concepts, references,
+The saved result is a `ChangeStory` (the narrative, concepts, references,
 claims with evidence, diagrams, the classification of every unit) plus a
-**diff bundle** (the inventory and any extra files the model read). Every
-unit of the change appears in the story — either in a concept, as supporting
-code, or under **Other changes** with the reason it was set aside. Nothing is
-hidden.
+diff bundle (the inventory and any extra files the model read). Every unit of
+the change appears in the story: in a concept, as supporting code, or under
+**Other changes** with the reason it was set aside.
 
 ## 6. Reading it
 
-The reader has an **outline** of steps: The problem → The solution → one step
+The reader has an outline of steps: The problem → The solution → one step
 per concept → Big picture → Other changes. On a wide screen a step is two
 panes that scroll on their own, the explanation and the code, with a divider
-between them. Each code step shows the change as **git-diff blocks**, per
+between them. Each code step shows the change as git-diff blocks, per
 file: side by side when its lines fit, otherwise in one column. Numbered notes
 sit on the lines they explain, and every changed block has at least one. The
 open note appears as a row under its line, so it covers no code; → / ← walk
@@ -130,14 +129,14 @@ a question. The engine sends Claude the whole story in brief, the step in full
 (its text, notes and code), the note you asked about and earlier questions in
 the same thread; Claude may also read other files of the repository
 (read-only). The answer streams in where you asked it, names the model that
-wrote it, and is kept with the story. You choose the model and effort for each
-question.
+wrote it, and is kept with the story. Questions use the questions model from
+Settings.
 
-## What it deliberately does not do
+## What it does not do
 
 - It doesn't review code, score it or suggest improvements (unless you ask a
   question that asks for it).
 - It doesn't invent a motivation: when a change doesn't say why it was made,
   the story says so and marks the problem as inferred from the code.
-- It never reads, stores or forwards your Claude credentials — it runs your
+- It never reads, stores or forwards your Claude credentials. It runs your
   `claude` binary, which uses its own login.

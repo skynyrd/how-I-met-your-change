@@ -1,10 +1,10 @@
-// Engine API DTOs (Epic 02 routes). Shared by packages/server and apps/web.
+// HTTP API types, shared by packages/server and apps/web.
 import { z } from "zod";
 import { highestEffort, modelLabel } from "./models";
 import { describeSource, type GitHubPrRef, SourceRef } from "./source";
 import { ChangeStory } from "./story";
 
-/** What would leave the machine, shown before any model call (Epic 13 D13.1). */
+/** What would leave the machine, shown before any model call. */
 export const EgressPreview = z.object({
   repo: z.string(),
   recipient: z.string(),
@@ -16,9 +16,8 @@ export const EgressPreview = z.object({
   neverSent: z.number().int(),
   billing: z.string(),
   policy: z.string(),
-  /** The change itself, resolved: "bovi@85b44e2" and its subject. */
+  /** e.g. "bovi@85b44e2" and its commit subject. */
   change: z.object({ label: z.string(), subject: z.string().optional() }).optional(),
-  /** The models that will read it, named with their version ("Opus 5.5"). */
   models: z
     .array(
       z.object({
@@ -28,9 +27,9 @@ export const EgressPreview = z.object({
       }),
     )
     .optional(),
-  /** Story-relevant changed lines (what is read; mechanical changes excluded). */
+  /** Story-relevant changed lines (mechanical changes excluded). */
   changedLines: z.number().int().nonnegative().optional(),
-  /** Above this many story-relevant lines a run stops before any model call and asks (CHANGE_TOO_LARGE). */
+  /** Above this, a run stops before any model call and asks (CHANGE_TOO_LARGE). */
   lineLimit: z.number().int().positive().optional(),
   /** Test files not sent, because "Explain the tests" is off. */
   testsSetAside: z.number().int().nonnegative().optional(),
@@ -61,17 +60,13 @@ export const ModelChoice = z.object({
 });
 export type ModelChoice = z.infer<typeof ModelChoice>;
 
-/**
- * The models every story and question uses, set once (the Settings page,
- * `himyc settings`). Sorting and questions follow `main` unless set.
- */
+/** The saved model choice. Sorting and questions follow `main` unless set. */
 export const ModelSettings = ModelChoice.extend({
   /** Answering questions about a story; unset follows `main`. */
   questions: ModelSetting.optional(),
 });
 export type ModelSettings = z.infer<typeof ModelSettings>;
 
-/** One group's model as it will run: the id, its name with the version, the effort. */
 export const EffectiveModel = z.object({
   model: z.string(),
   label: z.string(),
@@ -79,7 +74,7 @@ export const EffectiveModel = z.object({
 });
 export type EffectiveModel = z.infer<typeof EffectiveModel>;
 
-/** GET/PUT /api/settings: what is saved, and what that means for the next story. */
+/** GET/PUT /api/settings. `effective` is what the next story will run with. */
 export const SettingsResponse = z.object({
   models: ModelSettings,
   /** Explain test code in stories (default off: tests are set aside under Other changes). */
@@ -94,7 +89,7 @@ export const SettingsResponse = z.object({
 });
 export type SettingsResponse = z.infer<typeof SettingsResponse>;
 
-/** Model families this product never uses (owner decision, 2026-10-05). */
+/** Model families this product never uses. */
 export const EXCLUDED_MODEL_FAMILIES = ["haiku"] as const;
 
 /** True for a model of an excluded family ("haiku", "claude-haiku-4-5-20251001"). */
@@ -105,7 +100,6 @@ export function isExcludedModel(id: string): boolean {
 
 export const ModelOption = z.object({
   id: z.string(),
-  /** Readable name with the version ("Opus 5.5"). */
   label: z.string(),
   note: z.string().optional(),
   /** For an alias ("opus"): the model it currently resolves to ("claude-opus-5-5"). */
@@ -168,12 +162,11 @@ const CallActivity = z.enum([
   "silent",
 ]);
 
-/** One model call of a run, as it starts, changes what it is doing and ends. */
 export const ModelCall = z.object({
   /** The pipeline's name for it: "triage:2", "present:C3", "present:C3:notes". */
   call: z.string(),
   stage: z.string(),
-  /** "stopped": the run was stopped (by you, or because another call failed). */
+  /** "stopped": the user stopped the run, or another call failed. */
   state: z.enum(["running", "done", "failed", "stopped", "cached"]),
   /** What was asked for ("opus" or a full name). */
   model: z.string(),
@@ -230,12 +223,9 @@ export const JobInfo = z.object({
   createdAt: z.string(),
   /** The change, once known: as asked for, then as resolved (a structured source). */
   source: SourceRef.optional(),
-  /** The model and effort choice the run was started with. */
   models: ModelChoice.optional(),
 });
 export type JobInfo = z.infer<typeof JobInfo>;
-
-// ── the library (Epic 16): what a story card needs, without the story ──
 
 /** The repository a story is about: `owner/repo` on GitHub, the folder name locally. */
 export const LibraryRepo = z.object({
@@ -255,9 +245,8 @@ export const LibraryModel = z.object({
   servedModel: z.string().optional(),
   /** Readable name with the version when known: "Opus 5.5" (or "Hand-written"). */
   label: z.string(),
-  /** The effort levels it ran at, if recorded. */
   efforts: z.array(z.string()).optional(),
-  /** How many stage calls it made. */
+  /** Number of stage calls. */
   stages: z.number().int().nonnegative(),
 });
 export type LibraryModel = z.infer<typeof LibraryModel>;
@@ -291,10 +280,7 @@ export const LibraryItem = z.object({
   jobId: z.string().optional(),
   /** The run waits for the user's go-ahead (the egress preview). */
   needsConsent: z.boolean().optional(),
-  /**
-   * The run stopped for its size before any model read it (status "failed"):
-   * it waits for the user to tell it anyway or pick a smaller range.
-   */
+  /** Stopped for its size before any model call (status "failed"); waits for the user. */
   waitingForSize: z.boolean().optional(),
 });
 export type LibraryItem = z.infer<typeof LibraryItem>;
@@ -422,7 +408,7 @@ export function libraryModels(stages: ChangeStory["provenance"]["stages"]): Libr
     });
 }
 
-/** The reader's step count for a story (see the web app's stepper). */
+/** Must match the step count of the web app's stepper. */
 function stepCount(s: ChangeStory): number {
   const concepts = new Set(s.concepts.map((c) => c.id));
   return (
@@ -440,11 +426,7 @@ function stepCount(s: ChangeStory): number {
  */
 export const LIBRARY_CARD_VERSION = 3;
 
-/**
- * A story's library card, from the story and (when at hand) the diff stats.
- * The engine's index and the reader's reference stories both use this, so they
- * share one shape.
- */
+/** A story's library card. The engine's index and the web app's sample stories both use it. */
 export function libraryItem(
   story: ChangeStory,
   stats?: { files: number; additions: number; deletions: number },
@@ -474,19 +456,17 @@ export function libraryItem(
 /** A folder whose exported pages the home page lists (Settings, `himyc settings --watch`). */
 export const WatchedFolder = z.object({
   path: z.string(),
-  /** Its own name ("Downloads"). */
   name: z.string(),
   /** False when the folder is gone or can't be read. */
   readable: z.boolean(),
 });
 export type WatchedFolder = z.infer<typeof WatchedFolder>;
 
-/** An offline page in a watched folder: the file, and the story it holds (Epic 16 D16.7). */
+/** An offline page in a watched folder, and the story it holds. */
 export const ExportPage = z.object({
   /** Names the file in `POST /api/pages/:id/open`: a page is opened by id, never by a path. */
   id: z.string(),
   fileName: z.string(),
-  /** The watched folder it is in. */
   folder: z.string(),
   size: z.number().int().nonnegative(),
   modifiedAt: z.string(),
@@ -509,7 +489,7 @@ export type ExportPageList = z.infer<typeof ExportPageList>;
 export const StoryPending = z.object({ status: z.literal("running"), jobId: z.string() });
 export type StoryPending = z.infer<typeof StoryPending>;
 
-/** `GET /api/doctor`: local checks only — none of them uses model quota. */
+/** `GET /api/doctor`: local checks only, none of them uses model quota. */
 export const DoctorCheck = z.object({
   id: z.string(),
   label: z.string(),
@@ -550,8 +530,7 @@ export const DoctorReport = z.object({
 });
 export type DoctorReport = z.infer<typeof DoctorReport>;
 
-// ── repository browser (local, read-only) ───────────────────────
-
+// Local repository browser (read-only)
 export const DirEntry = z.object({ name: z.string(), path: z.string(), isRepo: z.boolean() });
 export type DirEntry = z.infer<typeof DirEntry>;
 
@@ -596,8 +575,6 @@ export const CommitSummary = z.object({
   parents: z.number().int(),
 });
 export type CommitSummary = z.infer<typeof CommitSummary>;
-
-// ── contextual questions (Epic 12) ──────────────────────────────
 
 export const QuestionRequest = z.object({
   question: z.string().trim().min(1).max(2000),

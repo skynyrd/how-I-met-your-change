@@ -24,7 +24,6 @@ import {
 } from "./libraryModel";
 import { StoryCard } from "./StoryCard";
 
-/** With more stories than this, the library offers filters. */
 const FILTER_FROM = 5;
 
 export const hrefOf = (item: StoryListItem) =>
@@ -34,7 +33,6 @@ export const hrefOf = (item: StoryListItem) =>
 
 const isStatus = (s: string | null): s is StatusGroup => STATUS_GROUPS.some((g) => g.value === s);
 
-/** "Your stories": a grid of story cards, filterable by headline, repository and status. */
 export function Library({
   items,
   onDelete,
@@ -44,13 +42,12 @@ export function Library({
 }) {
   const [params, setParams] = useSearchParams();
   const repos = useMemo(() => reposOf(items), [items]);
-  // filters (kept in the address, so going back keeps them) apply while they are shown
+  // filters live in the address so Back keeps them
   const filterable = items.length >= FILTER_FROM;
   const wanted = filterable ? params.get("repo") : null;
   const repo = repos.some((r) => r.key === wanted) ? wanted! : "";
   const wantedStatus = filterable ? params.get("status") : null;
   const status = isStatus(wantedStatus) ? wantedStatus : "";
-  // two repositories of the same name are told apart on their cards too
   const labelOf = useMemo(() => new Map(repos.map((r) => [r.full, r.name])), [repos]);
   const q = filterable ? (params.get("q") ?? "") : "";
   const shown = useMemo(() => filterStories(items, { repo, q, status }), [items, repo, q, status]);
@@ -78,7 +75,6 @@ export function Library({
   const remove = onDelete
     ? async (item: StoryListItem) => {
         await onDelete(item);
-        // a failed run saved no story: it is dismissed, nothing is deleted
         setSaid(`${item.jobId ? "Dismissed" : "Deleted"} “${plainTitle(item.title)}”.`);
         heading.current?.focus();
       }
@@ -173,7 +169,7 @@ export function Library({
                 variant="default"
                 onClick={() => {
                   setParams(new URLSearchParams(), { replace: true, preventScrollReset: true });
-                  // the button goes away with the empty state: keep focus on the list's heading
+                  // the button disappears with the empty state, so move focus to the heading
                   heading.current?.focus();
                 }}
               >
@@ -187,7 +183,6 @@ export function Library({
   );
 }
 
-/** Reference stories: the same cards, set apart and quieter. */
 export function ReferenceStories({ items }: { items: StoryListItem[] }) {
   const now = useMemo(() => new Date(), []);
   return (

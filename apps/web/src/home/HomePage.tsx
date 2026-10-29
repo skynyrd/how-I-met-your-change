@@ -35,21 +35,17 @@ import { ExportedPages } from "./ExportedPages";
 import styles from "./HomePage.module.css";
 import { Library, ReferenceStories } from "./Library";
 
-/** `stale`: the page's link is from an earlier launch of himyc (each launch has its own token). */
+/** `stale`: the page's link is from an earlier launch of himyc. */
 type LoadError = { message: string; stale: boolean };
 type Loaded = { items: StoryListItem[]; error: LoadError | null };
 
-/** While a story is being told, the library looks again this often. */
+/** Poll fast while a story is being told, slowly otherwise. */
 const POLL_MS = 4000;
-/** Without a story being told, the library looks for new ones this often. */
 const IDLE_POLL_MS = 20_000;
 
 const SCROLL_KEY = "himyc-scroll:";
 
-/**
- * Back to the library lands where the reader left it: the scroll position is
- * kept per history entry (this tab only) and put back once the cards are there.
- */
+/** Scroll position per history entry, restored once the cards are rendered. */
 function useRestoredScroll(ready: boolean) {
   const { key } = useLocation();
   // read before anything scrolls (arriving here scrolls to the top first)
@@ -66,9 +62,8 @@ function useRestoredScroll(ready: boolean) {
     restored.current = key;
     if (target > 0) window.scrollTo(0, target);
   }, [ready, key, target]);
-  // a layout effect: leaving the page removes the listener before the page's
-  // content goes, so the browser's clamp to the next page's height (a scroll
-  // to 0) is never saved as the library's position
+  // layout effect so the listener is removed before the content goes; otherwise the
+  // browser's clamp to the next page's height (a scroll to 0) would be saved
   useLayoutEffect(() => {
     const save = () => {
       if (restored.current !== key) return; // not until the old position is back
@@ -81,11 +76,10 @@ function useRestoredScroll(ready: boolean) {
   }, [key]);
 }
 
-/** Home (Epic 15 D15.1): one quiet input, then the library of stories as cards. */
 export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiDataSource }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  // where bare revisions are read, loaded with the library so the page doesn't
-  // shift under a restored scroll position when it arrives
+  // loaded together with the library so the page doesn't shift under a restored
+  // scroll position
   const [cwd, setCwd] = useState<DirListing["cwdRepo"] | undefined>(undefined);
   useEffect(() => {
     let alive = true;
@@ -125,9 +119,7 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
     document.title = "How I Met Your Change";
   }, []);
 
-  // stories being told turn into finished ones without a reload, and a story
-  // started elsewhere (another tab, the terminal) appears when the page is
-  // looked at again, or within a slow poll
+  // pick up finished stories and runs started elsewhere (another tab, the terminal)
   const telling = !!loaded?.items.some((i) => i.jobId && i.status === "running");
   const edits = useRef(0); // a deletion makes a listing that was already on its way stale
   const alive = useRef(true);
@@ -168,7 +160,7 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
 
   const onDelete = useCallback(
     async (item: StoryListItem) => {
-      // a failed run has no story to delete: it is dismissed
+      // a failed run has no story to delete
       if (item.jobId) await api.dismissJob(item.jobId);
       else await api.deleteStory(item.id);
       edits.current++;
@@ -312,17 +304,16 @@ export function HomePage({ sources, api }: { sources: DataSource[]; api: ApiData
 interface InputError {
   message: string;
   hint?: string;
-  /** A folder that exists but isn't a repository: browse from there. */
+  /** A folder that exists but isn't a repository. */
   browse?: string;
 }
 
-/** One input for any change: a link, a path, a revision or a range. */
 function NewStory({
   api,
   cwd,
 }: {
   api: ApiDataSource;
-  /** Where bare revisions ("HEAD~1", "main..feature") are read: the repository himyc started in. */
+  /** The repository himyc started in, where bare revisions ("HEAD~1") are read. */
   cwd: DirListing["cwdRepo"] | undefined;
 }) {
   const navigate = useNavigate();
@@ -340,7 +331,6 @@ function NewStory({
       const jobId = await api.create({ input: value });
       navigate(`/run/${jobId}`, { state: { input: value } });
     } catch (err) {
-      // checked before any run starts: say what is wrong here, keep what was typed
       const body = err instanceof ApiRequestError ? err.error : null;
       const path = body?.details?.path;
       setError({
@@ -365,7 +355,6 @@ function NewStory({
           value={input}
           onChange={(e) => {
             setInput(e.currentTarget.value);
-            // the message was about what was typed before
             if (error) setError(null);
           }}
           placeholder="https://github.com/owner/repo/pull/123"
@@ -416,7 +405,7 @@ function NewStory({
             {cwd ? (
               <>
                 Revisions and ranges are read in <strong>{cwd.name}</strong>{" "}
-                {/* the path gives way (ellipsis, full in the tooltip) so "change" stays on its line */}
+                {/* the path truncates so "change" stays on its line */}
                 <span className={styles.whereRest}>
                   (
                   <span className={styles.wherePath} title={cwd.root}>
@@ -434,7 +423,7 @@ function NewStory({
               </>
             ) : (
               <>
-                Revisions need a repository —{" "}
+                Revisions need a repository:{" "}
                 <Anchor fz="inherit" component={Link} to="/new">
                   browse to pick one
                 </Anchor>

@@ -27,10 +27,9 @@ export interface AskBoxHandle {
 }
 
 /**
- * Ask about this step, or about one of its notes (Epic 12): a quiet input,
- * answers in the reading flow (not chat bubbles), the model and effort
- * chosen per question. The step's box sits under the explanation; a note's
- * compact box opens under the note itself and keeps its answers there.
+ * Ask about this step or one of its notes. Answers sit in the reading flow.
+ * The step's box is under the explanation; a note's compact box opens under
+ * the note and keeps its answers there.
  */
 export const AskBox = forwardRef<
   AskBoxHandle,
@@ -41,12 +40,10 @@ export const AskBox = forwardRef<
     stepLabel: string;
     /** The note this box is about (a note's box); null for the step's. */
     note: { n: number; text: string } | null;
-    /** This box's answers (the step's own, or the note's). */
     answers: Answer[];
     onAnswer: (a: Answer) => void;
     /** A note's box: the question form is shown (else only its answers). */
     open?: boolean;
-    /** A note's box: closes the form. */
     onClose?: () => void;
     /** The step's box: a note's box is open instead (one question at a time). */
     elsewhere?: { n: number; onBack: () => void } | null;
@@ -70,7 +67,7 @@ export const AskBox = forwardRef<
 ) {
   const [question, setQuestion] = useState("");
   const [live, setLive] = useState<Live | null>(null);
-  /** Who answers: the questions model from Settings ("Opus 5.5"). */
+  /** The questions model from Settings ("Opus 5.5"). */
   const [answerer, setAnswerer] = useState<string>("");
   const input = useRef<HTMLTextAreaElement>(null);
   const abort = useRef<AbortController | null>(null);

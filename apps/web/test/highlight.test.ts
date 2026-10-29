@@ -3,8 +3,8 @@ import { createDelivery } from "../src/code/delivery";
 import type { HighlightReply, HighlightRequest } from "../src/code/highlight.worker";
 import { mergeTokens, type Tok } from "../src/code/syntax";
 
-// the shapes the owner's repositories have: Kotlin services indented 12–16
-// columns with long lines, a Flutter app and proto files
+// Kotlin services indented 12–16 columns with long lines, a Flutter app and
+// proto files
 const KOTLIN = [
   "            val reservation = rewardReservationRepository.findByOrderId(order.id)",
   // biome-ignore lint/suspicious/noTemplateCurlyInString: a Kotlin string template

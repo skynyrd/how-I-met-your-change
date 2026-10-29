@@ -31,20 +31,15 @@ export interface StoryPayload {
   bundle: DiffBundle;
 }
 
-/**
- * A library card. Engine stories and reference stories share the engine's
- * `LibraryItem` shape (both come from `libraryItem()` in @himyc/schema).
- */
+/** A library card. Fixtures and engine stories both come from `libraryItem()`. */
 export interface StoryListItem extends LibraryItem {
   kind: "fixture" | "story";
-  /** What a reference story is there to show. */
   note?: string;
 }
 
 /**
- * The UI never calls fetch directly (Epic 02 / Epic 16): stories come from a
- * DataSource — fixtures in development, the local engine API, or (later)
- * data embedded in an exported HTML file.
+ * The UI never calls fetch directly. Stories come from fixtures in development,
+ * from the local engine, or from the data embedded in an exported page.
  */
 export interface DataSource {
   list(): Promise<StoryListItem[]>;
@@ -52,16 +47,15 @@ export interface DataSource {
   get(id: string): Promise<StoryPayload | { pendingJob: string }>;
 }
 
-/** `GET /api/jobs/:id`: one run, as the run page needs it. */
+/** `GET /api/jobs/:id` */
 export interface JobDetail {
   id: string;
   input: string;
   status: JobInfo["status"];
   storyId?: string;
   createdAt: string;
-  /** The change as asked for, then as resolved. */
   source?: SourceRef;
-  /** "bovi@85b44e2" and its subject, once the change is read. */
+  /** Set once the change is read. */
   change?: { label: string; subject?: string };
   models?: NonNullable<EgressPreview["models"]>;
   /** Started from the browser, so "Try again" can start it again. */
@@ -73,14 +67,11 @@ export interface ClaudeStatus {
   detail: string;
 }
 
-/** What the home page says about a link from an earlier launch (each launch has its own token). */
+/** Each launch has its own token, so links from an earlier launch stop working. */
 export const STALE_LINK =
   "This page’s link is from an earlier launch of himyc. Run pnpm himyc open for a fresh one.";
 
-/**
- * An error in the reader's words: a stale link (401) says how to get a fresh
- * one instead of "Missing or wrong access token"; anything else keeps its message.
- */
+/** A 401 means a stale link: say how to get a fresh one, not "Missing or wrong access token". */
 export function errorText(e: unknown): string {
   if (e instanceof ApiRequestError && e.status === 401 && e.error.code !== "NO_TOKEN")
     return STALE_LINK;
@@ -130,7 +121,7 @@ export class FixtureDataSource implements DataSource {
   }
 }
 
-/** The local engine (Epic 02 server). The per-launch token arrives in the URL fragment. */
+/** The local engine. The per-launch token arrives in the URL fragment. */
 export class ApiDataSource implements DataSource {
   constructor(
     private readonly base = "",
@@ -163,7 +154,6 @@ export class ApiDataSource implements DataSource {
     return items.map((s) => ({ ...s, kind: "story" }));
   }
 
-  /** Removes a story (and its saved questions) from the library. */
   async deleteStory(id: string): Promise<void> {
     await this.request(`/api/stories/${encodeURIComponent(id)}`, { method: "DELETE" });
   }
@@ -202,7 +192,6 @@ export class ApiDataSource implements DataSource {
     return (await (await this.request("/api/models")).json()) as ModelOption[];
   }
 
-  /** The models every story and question uses (the Settings page). */
   async settings(): Promise<SettingsResponse> {
     return (await (await this.request("/api/settings")).json()) as SettingsResponse;
   }
@@ -222,13 +211,12 @@ export class ApiDataSource implements DataSource {
     ).json()) as SettingsResponse;
   }
 
-  /** Offline pages in the folders the user watches (Epic 16 D16.7). */
   async pages(): Promise<ExportPageList> {
     if (!this.token) return { folders: [], pages: [] };
     return (await (await this.request("/api/pages")).json()) as ExportPageList;
   }
 
-  /** Opens an exported page in the default browser, as a double-click on the file would. */
+  /** The engine opens the file in the default browser. */
   async openPage(id: string): Promise<void> {
     await this.request(`/api/pages/${encodeURIComponent(id)}/open`, { method: "POST" });
   }
@@ -244,7 +232,6 @@ export class ApiDataSource implements DataSource {
     ).json()) as RepoSummary;
   }
 
-  /** The commit a revision names in a repository; fails in plain words when it names none. */
   async rev(path: string, ref: string): Promise<{ sha: string; short: string }> {
     const q = new URLSearchParams({ path, ref });
     return (await (await this.request(`/api/repo/rev?${q}`)).json()) as {
@@ -263,15 +250,11 @@ export class ApiDataSource implements DataSource {
     return ((await res.json()) as { jobId: string }).jobId;
   }
 
-  /** What the engine knows about a run: when it started, the change it reads, its models. */
   async job(jobId: string): Promise<JobDetail> {
     return (await (await this.request(`/api/jobs/${jobId}`)).json()) as JobDetail;
   }
 
-  /**
-   * Starts a browser-started run again (consent is remembered, finished stages
-   * come from the cache); `allowLarge` tells a change above the size limit anyway.
-   */
+  /** Consent is remembered and finished stages come from the cache. */
   async retry(
     jobId: string,
     opts: { allowLarge?: boolean; cloneLarge?: boolean } = {},
@@ -292,15 +275,11 @@ export class ApiDataSource implements DataSource {
     return (await res.json()) as LocatedChange;
   }
 
-  /** Forgets a failed run, so its card leaves the library. */
   async dismissJob(jobId: string): Promise<void> {
     await this.request(`/api/jobs/${jobId}`, { method: "DELETE" });
   }
 
-  /**
-   * Claude Code as the top bar shows it: ready, not confirmed (a neutral
-   * unknown), failing, or no answer at all because this page's link is stale.
-   */
+  /** A 401 here means this page's link is stale (or himyc stopped): "expired". */
   async claudeStatus(): Promise<ClaudeStatus> {
     try {
       const [p] = (await (await this.request("/api/providers")).json()) as {
@@ -338,10 +317,7 @@ export class ApiDataSource implements DataSource {
     await this.request(`/api/jobs/${jobId}/cancel`, { method: "POST" });
   }
 
-  /**
-   * Follows a job's server-sent events. Uses fetch (not EventSource) so the
-   * token travels in a header, never in a URL.
-   */
+  /** Uses fetch, not EventSource, so the token travels in a header and never in a URL. */
   follow(jobId: string, onEvent: (e: JobEvent) => void, signal: AbortSignal): Promise<void> {
     return this.sse(`/api/jobs/${jobId}/events`, JobEvent, onEvent, signal);
   }
@@ -367,7 +343,6 @@ export class ApiDataSource implements DataSource {
     return this.sse(`/api/answers/${answerId}/events`, AnswerEvent, onEvent, signal);
   }
 
-  /** A story rendered by the engine for download (Epic 16): Markdown or JSON. */
   async exportFile(storyId: string, format: "md" | "json", opts: { qa: boolean }): Promise<Blob> {
     const q = new URLSearchParams({ format, qa: opts.qa ? "1" : "0" });
     const res = await this.request(`/api/stories/${encodeURIComponent(storyId)}/export?${q}`);
@@ -429,33 +404,27 @@ function readToken(): string | undefined {
   }
 }
 
-/** The page's connection to the local engine (one per tab). */
 export const api = new ApiDataSource();
-
-// ── static (embedded) data: the exported offline page (Epic 16) ──────────
 
 let offline: ExportEnvelope | null = null;
 
-/** True inside an exported offline page: read-only, no engine. */
 export function isOfflinePage(): boolean {
   return offline !== null;
 }
 
-/** When this offline page was exported; null in the live reader. */
 export function offlineExportedAt(): string | null {
   return offline?.exportedAt ?? null;
 }
 
-/** Saved questions about one step in an offline page; null in the live reader. */
+/** Null in the live reader, which asks the engine instead. */
 export function savedAnswers(stepId: string): Answer[] | null {
   return offline ? offline.answers.filter((a) => a.stepId === stepId) : null;
 }
 
-/** The story embedded in an offline page (D16.1): no network, nothing else to list. */
+/** The story embedded in an exported page. */
 export class StaticDataSource implements DataSource {
   private constructor(readonly envelope: ExportEnvelope) {}
 
-  /** Reads and checks the story data embedded in the page. */
   static async fromDocument(doc: Document = document): Promise<StaticDataSource> {
     const el = doc.getElementById(EXPORT_DATA_ID);
     const text = el?.textContent?.trim();
@@ -490,7 +459,7 @@ export class StaticDataSource implements DataSource {
   }
 }
 
-/** The embedded data: JSON, or gzipped JSON in base64 for big stories. */
+/** JSON, or base64 gzipped JSON for big stories. */
 export async function decodeExportData(type: string, text: string): Promise<unknown> {
   if (type !== EXPORT_GZIP_TYPE) return JSON.parse(text);
   const bin = atob(text);

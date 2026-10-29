@@ -1,4 +1,4 @@
-// The story library (Epic 16): saved stories plus the ones being told right now.
+// The story library: saved stories plus the ones being told right now.
 import {
   describeSource,
   type JobInfo,

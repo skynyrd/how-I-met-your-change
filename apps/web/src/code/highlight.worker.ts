@@ -2,10 +2,8 @@ import type { Tok } from "./syntax";
 import { highlightCode } from "./tokenizer";
 
 /**
- * The highlight worker (D11.1): Shiki and its Oniguruma engine run here, off
- * the reader's main thread. Requests carry a priority (newer views first);
- * the worker answers the highest priority first, oldest request first
- * within one, and yields between blocks so new requests can overtake.
+ * Runs Shiki off the main thread. Highest priority first, oldest first within
+ * a priority, yielding between blocks so new requests can overtake.
  */
 
 export type HighlightRequest = { id: number; code: string; lang: string; priority: number };
@@ -42,7 +40,6 @@ const yieldToMessages = () =>
     channel.port2.postMessage(null);
   });
 
-/** Queues a request; `post` gets its reply. */
 export function enqueue(req: HighlightRequest, post: Post) {
   pending.push({ req, post });
   void pump();

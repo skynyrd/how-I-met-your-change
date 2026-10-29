@@ -1,6 +1,6 @@
 /**
- * What Claude Code's model aliases resolved to when this version shipped
- * (Epic 06). The engine learns newer versions from the models that actually
+ * What Claude Code's model aliases resolved to when this version shipped.
+ * The engine learns newer versions from the models that actually
  * answer; this table is only the starting point.
  */
 export const LATEST_MODELS: Readonly<Record<string, string>> = {

@@ -32,7 +32,7 @@ export interface FakeReply {
 
 export type FakeHandler = (call: FakeCall, attempt: number) => FakeReply | Promise<FakeReply>;
 
-/** Deterministic runner for pipeline/UI tests (Epic 06 "Fake runner"). */
+/** Deterministic runner for pipeline and UI tests. */
 export class FakeRunner implements ModelRunner {
   readonly info: RunnerInfo = {
     id: "fake",

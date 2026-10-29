@@ -19,7 +19,7 @@ function load(name: string) {
   return new StoryModel(ChangeStory.parse(raw.story), DiffBundle.parse(raw.bundle));
 }
 
-describe("offline page data (Epic 16)", () => {
+describe("offline page data", () => {
   const model = load("retry-idempotency");
 
   it("collects every diagram and every hunk's code", () => {

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "ModelRunner interface, router, Claude Code CLI + Anthropic API runners",
+  "description": "ModelRunner interface, router and the Claude Code CLI runner",
   "exports": {
     ".": "./src/index.ts"
   },

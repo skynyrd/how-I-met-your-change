@@ -116,8 +116,8 @@ export async function checkRequest(
   if (!top)
     throw notFound(
       bare
-        ? `Revisions are read in the folder himyc started in (${ref.repoPath}), which isn't a git repository — browse to pick one`
-        : "This folder isn't a git repository — browse to pick one",
+        ? `Revisions are read in the folder himyc started in (${ref.repoPath}), which isn't a git repository. Browse to pick one.`
+        : "This folder isn't a git repository. Browse to pick one.",
       ref.repoPath,
     );
   for (const rev of ref.kind === "local-commit" ? [ref.rev] : [ref.base, ref.head]) {

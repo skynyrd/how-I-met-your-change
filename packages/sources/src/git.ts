@@ -14,12 +14,12 @@ export interface GitRunOptions {
   input?: string;
 }
 
-/** Hard-wired config for every invocation (Epic 13: never run repo hooks, no prompts). */
+/** Hard-wired config for every invocation: never run repo hooks, never prompt. */
 const BASE_CONFIG = [
   "-c",
   "core.hooksPath=",
-  // a repository's own config must never run a program (the browser now checks
-  // any folder typed on the home page, read-only)
+  // a repository's own config must never run a program: the browser checks
+  // any folder typed on the home page
   "-c",
   "core.fsmonitor=false",
   "-c",
@@ -93,7 +93,7 @@ export class GitRunner {
   }
 }
 
-/** Remove anything that looks like a credential from git output (Epic 13 redaction). */
+/** Removes anything that looks like a credential from git output. */
 export function redact(s: string): string {
   return s
     .replace(/(Authorization:\s*)(Bearer|Basic|token)\s+\S+/gi, "$1$2 ***")

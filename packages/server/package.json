@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Local HTTP API (Hono) + SSE",
+  "description": "Local HTTP API (Hono) with server-sent progress events",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -12,7 +12,6 @@
     "@himyc/inventory": "workspace:*",
     "@himyc/models": "workspace:*",
     "@himyc/pipeline": "workspace:*",
-    "@himyc/qa": "workspace:*",
     "@himyc/schema": "workspace:*",
     "@himyc/sources": "workspace:*",
     "@himyc/store": "workspace:*",

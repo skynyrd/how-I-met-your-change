@@ -2,11 +2,10 @@ import type { HighlightReply, HighlightRequest } from "./highlight.worker";
 import type { Tok } from "./syntax";
 
 /**
- * The reader's side of the highlight worker (D11.1). `highlightOffThread`
- * returns null when no worker can run — no `Worker` (Vitest, node) or the
- * worker failed to start or crashed — and the caller highlights on the main
- * thread instead. The offline page swaps this module for a stub
- * (vite.export.config.ts): it ships no Shiki and no worker.
+ * Client side of the highlight worker. `highlightOffThread` returns null when
+ * no worker can run (no `Worker` in Vitest/node, or it failed or crashed) and
+ * the caller highlights on the main thread instead. The offline page swaps
+ * this module for a stub (vite.export.config.ts).
  */
 
 type Waiting = { resolve: (t: Tok[][] | null) => void; reject: (e: Error) => void };
@@ -62,10 +61,7 @@ function start(): Worker | null {
   return worker;
 }
 
-/**
- * Tokens for `code` in a Shiki language, from the worker; null when no
- * worker is available. `priority`: higher is answered first.
- */
+/** null when no worker is available. Higher `priority` is answered first. */
 export function highlightOffThread(
   code: string,
   lang: string,

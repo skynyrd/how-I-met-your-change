@@ -12,14 +12,11 @@ import {
 } from "./layout";
 
 const PAD = 12;
-/** Above the participants: the band with the applications' names. */
+/** The band with the applications' names, above the participants. */
 const GROUP_BAND = 28;
-/** Between two participants. */
-const GAP = 28;
-/** From the participants to the first message. */
-const FIRST = 34;
-/** From one message to the next. */
-const ROW = 40;
+const GAP = 28; // between participants
+const FIRST = 34; // participants to the first message
+const ROW = 40; // between messages
 /** A message to itself: a loop this wide and this tall. */
 const SELF_W = 26;
 const SELF_H = 16;
@@ -30,10 +27,9 @@ export const messageText = (i: number, label?: string) =>
   label ? `${i + 1}. ${label}` : `${i + 1}`;
 
 /**
- * A sequence diagram (D10.1, our own layout): the participants side by side —
- * the members of one application together, inside its region — each with a
- * lifeline down the page, and the messages from top to bottom in the order of
- * the spec. Every label gets the room it needs between the lifelines it joins.
+ * Sequence diagram layout: participants side by side (grouped by application
+ * inside its region), each with a lifeline, and messages top to bottom in spec
+ * order. Every label gets the room it needs between the lifelines it joins.
  */
 export function sequenceLayout(spec: DiagramSpec): Layout {
   const people = sequenceParticipants(spec);

@@ -82,7 +82,7 @@ export interface Routed {
   generateText(req: Omit<GenerateBase, "model">): Promise<TextResult>;
 }
 
-/** Maps product roles to (runner, model) — product code never names a vendor (D6.1). */
+/** Maps product roles to (runner, model), so product code never names a vendor. */
 export class ModelRouter {
   private readonly limits = new Map<string, Semaphore>();
 

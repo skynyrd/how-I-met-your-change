@@ -1,8 +1,28 @@
 # Development
 
-Read [`AGENTS.md`](../AGENTS.md) and [`.plan/00-overview.md`](../.plan/00-overview.md)
-first — the plan's epics and decision log explain why things are the way they
-are.
+Start with [architecture](architecture.md) for the packages and how a story
+is made.
+
+## Package boundaries
+
+`pnpm deps:check` (`scripts/check-deps.mjs`) fails when a package imports one
+it may not use, or an import is missing from its `package.json`:
+
+```
+schema      ← everyone (leaf)
+inventory   → schema
+sources     → schema
+models      → schema (errors and JSON Schema helpers only, never story types or prompts)
+store       → schema
+export      → schema
+pipeline    → schema, inventory, models
+server      → schema, sources, inventory, pipeline, models, store, export
+apps/web    → schema only (talks to the engine over HTTP)
+apps/cli    → the engine packages
+```
+
+Internal packages export their TypeScript source (`"exports": "./src/index.ts"`)
+and run through `tsx` and Vitest; nothing is bundled yet.
 
 ## Commands
 
@@ -17,7 +37,7 @@ pnpm fixtures:build # regenerate packages/fixtures/data after editing a referenc
 
 Working on the reader against a live engine: run
 `pnpm himyc open --dev --port 5174` and `pnpm dev:web` side by side, then open
-the link `himyc` prints — Vite proxies `/api` to the engine.
+the link `himyc` prints. Vite proxies `/api` to the engine.
 
 `pnpm e2e` needs Playwright's Chromium
 (`pnpm --filter @himyc/web exec playwright install chromium`), or set
@@ -75,10 +95,12 @@ Every screen must work in both schemes and at phone width; the axe loop in
 ## Changing a prompt
 
 Prompts are in `packages/pipeline/src/prompts.ts`. Bump `PROMPT_VERSION` on any
-change — it is part of the stage cache key, so only affected stages re-run.
+change. It is part of the stage cache key, so only affected stages re-run.
 
 ## Changing the story contract
 
 `packages/schema` is the contract between the engine and the reader. A
-breaking change bumps `STORY_SCHEMA_VERSION`, updates the fixtures
-(`pnpm fixtures:build`) and is noted in `.plan/decisions.md`.
+breaking change bumps `STORY_SCHEMA_VERSION` and regenerates the fixtures
+(`pnpm fixtures:build`). Stage output schemas
+(`packages/schema/src/stages.ts`) must stay inside the portable JSON Schema
+subset; a test checks this.

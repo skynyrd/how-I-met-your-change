@@ -88,7 +88,7 @@ function folderWithPages() {
   return dir;
 }
 
-describe("exported pages in watched folders (Epic 16 D16.7)", () => {
+describe("exported pages in watched folders", () => {
   it("lists nothing, and offers a folder, until one is watched", async () => {
     const { list, store } = setup();
     const l = await list();

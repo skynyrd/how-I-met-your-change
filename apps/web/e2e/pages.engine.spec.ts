@@ -6,8 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { ENGINE_TOKEN } from "./engine-env";
 
-// Exported pages in watched folders (Epic 16 D16.7) against the real engine.
-// Other engine tests share its settings: this one watches only its own folder
+// Other engine tests share the settings: this one watches only its own folder
 // and stops watching it at the end.
 
 const auth = { Authorization: `Bearer ${ENGINE_TOKEN}` };
@@ -58,7 +57,6 @@ test("a watched folder's exported pages are listed and open in the browser", asy
   writeFileSync(join(folder, "notes.html"), "<!doctype html><title>notes</title>");
 
   try {
-    // watch it on the Settings page
     await page.goto(`/settings#token=${ENGINE_TOKEN}`);
     const card = page.getByRole("region", { name: "Exported pages" });
     await card.getByLabel("Watch a folder").fill(join(folder, "missing"));
@@ -66,7 +64,7 @@ test("a watched folder's exported pages are listed and open in the browser", asy
     await expect(card.getByRole("alert")).toHaveText(`No folder at ${join(folder, "missing")}`);
     await card.getByLabel("Watch a folder").fill("");
 
-    // … or, without typing, browse to it: from the root, one folder at a time
+    // browse to it from the root, one folder at a time
     await card.getByRole("button", { name: "Browse…" }).click();
     const picker = page.getByRole("dialog", { name: "Choose a folder to watch" });
     const path = picker.getByRole("navigation", { name: "Path" });
@@ -119,7 +117,7 @@ test("a watched folder's exported pages are listed and open in the browser", asy
       .analyze();
     expect(violations).toEqual([]);
 
-    // the headline opens the file in the default browser; the engine does it (here: not)
+    // the engine opens the file in the default browser; stubbed here
     const opened: string[] = [];
     await page.route("**/api/pages/*/open", (route) => {
       opened.push(route.request().url());
@@ -130,7 +128,7 @@ test("a watched folder's exported pages are listed and open in the browser", asy
     expect(opened).toHaveLength(1);
     expect(opened[0]).toMatch(/\/api\/pages\/[0-9a-f]{16}\/open$/);
 
-    // a page gone since it was listed: said, and the list is read again
+    // a page deleted after it was listed
     await page.unroute("**/api/pages/*/open");
     await page.route("**/api/pages/*/open", (route) =>
       route.fulfill({
@@ -141,7 +139,6 @@ test("a watched folder's exported pages are listed and open in the browser", asy
     await listed.getByRole("button").click();
     await expect(pages.getByRole("status").first()).toContainText("was moved, changed or deleted.");
 
-    // stop watching it
     await page.goto(`/settings#token=${ENGINE_TOKEN}`);
     await page.getByRole("button", { name: `Stop watching ${folder}` }).click();
     await expect(page.getByRole("list", { name: "Watched folders" })).toHaveCount(0);

@@ -1,10 +1,9 @@
-/**
- * Readable model names, shared by the engine, the CLI and the reader:
- * "claude-opus-5-5" → "Opus 5.5", "claude-haiku-4-5-20251001" → "Haiku 4.5",
- * "opus" → "Opus". Unknown names come back unchanged.
- */
 const FAMILIES = ["opus", "sonnet", "haiku", "fable"] as const;
 
+/**
+ * "claude-opus-5-5" -> "Opus 5.5", "claude-haiku-4-5-20251001" -> "Haiku 4.5",
+ * "opus" -> "Opus". Unknown names come back unchanged.
+ */
 export function modelLabel(id: string): string {
   const raw = id.trim();
   let s = raw
@@ -30,9 +29,8 @@ export function isModelAlias(id: string): boolean {
 const EFFORT_RANK = ["low", "medium", "high", "xhigh", "max"];
 
 /**
- * The effort a story was told at: the highest any of its calls used. Narrow
- * calls (a summary, a follow-up for a few notes) run capped below the chosen
- * effort, so the highest is the one the reader picked.
+ * Narrow calls (a summary, a follow-up for a few notes) run capped below the
+ * chosen effort, so the highest one is what the user picked.
  */
 export function highestEffort(efforts: Iterable<string | undefined>): string | undefined {
   let best: string | undefined;
@@ -41,10 +39,7 @@ export function highestEffort(efforts: Iterable<string | undefined>): string | u
   return best;
 }
 
-/**
- * What a model call of the pipeline is for, in words: "triage:2" → "Sorting
- * the changes, batch 2", "present:C3:notes" → "Notes for skipped blocks of C3".
- */
+/** "triage:2" -> "Sorting the changes, batch 2" */
 export function describeCall(call: string): string {
   const [stage = call, part, followUp] = call.split(":");
   if (followUp === "notes") return `Notes for skipped blocks of ${part}`;
@@ -70,11 +65,7 @@ export function describeCall(call: string): string {
   }
 }
 
-/**
- * The facts behind a failed model call, in words, for the failure panel and
- * the terminal: which call, which model, what it was doing, how long it
- * waited, what Claude Code printed and where its log is.
- */
+/** Facts about a failed model call, for the failure panel and the terminal. */
 export function failureFacts(details: Record<string, unknown> | undefined): [string, string][] {
   if (!details) return [];
   const text = (k: string) => (typeof details[k] === "string" ? (details[k] as string) : "");
@@ -96,11 +87,7 @@ export function failureFacts(details: Record<string, unknown> | undefined): [str
   return facts.filter(([, v]) => v);
 }
 
-/**
- * The models a run sends code to, as the consent preview says it: one line
- * when sorting uses the same model and effort as the rest ("Opus 5.5 at xhigh
- * effort for the analysis, writing and sorting"), else one per group.
- */
+/** For the consent preview: one line when sorting uses the same model and effort, else one per group. */
 export function sentToText(
   models: {
     label: string;

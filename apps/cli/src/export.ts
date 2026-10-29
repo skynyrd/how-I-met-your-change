@@ -1,4 +1,4 @@
-// `himyc export` (Epic 16): a story from the library, a `--out` JSON file or an
+// `himyc export`: a story from the library, a `--out` JSON file or an
 // exported page, written as an offline page, Markdown or JSON.
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
@@ -134,7 +134,7 @@ export function fileSize(bytes: number): string {
 const plural = (n: number, word: string) =>
   `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
-/** The privacy summary (D16.5), as the reader's export dialog shows it. */
+/** The privacy summary, as the reader's export dialog shows it. */
 function summary(
   loaded: Loaded,
   format: ExportFormat,

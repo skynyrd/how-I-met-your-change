@@ -66,7 +66,7 @@ const bundle = (files: number): DiffBundle => ({
   unitToConcept: {},
 });
 
-describe("the library index (Epic 16 D16.6)", () => {
+describe("the library index", () => {
   it("keeps one card per story, newest first, with what the cards need", () => {
     const store = new Store(mkdtempSync(join(tmpdir(), "himyc-lib-")));
     expect(store.listStories()).toEqual([]);

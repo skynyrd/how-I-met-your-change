@@ -2,7 +2,7 @@ import { EngineError } from "@himyc/schema";
 import type { FetchLike } from "./api";
 
 /**
- * GitHub OAuth device flow (Q5, D4.7). Works for GitHub Apps and OAuth Apps
+ * GitHub OAuth device flow. Works for GitHub Apps and OAuth Apps
  * and needs no client secret. Configure the GitHub App with "Expire user
  * authorization tokens" OFF: refreshing expiring tokens requires the client
  * secret, which a local tool cannot keep secret.

@@ -9,7 +9,6 @@ const ICONS: Record<string, typeof IconSun> = {
   dark: IconMoon,
 };
 
-/** Light, dark, or the system's: one menu in the header. */
 export function ThemeMenu() {
   const [theme, setTheme] = useTheme();
   const offer = offeredThemes();

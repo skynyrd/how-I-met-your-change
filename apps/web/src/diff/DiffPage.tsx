@@ -22,9 +22,8 @@ type Target =
   | { kind: "file"; fileId: string };
 
 /**
- * Diff mode (Epic 11): the familiar view, connected to the story. A file
- * list on the left (the story's files first), every file as a card.
- * `footer` closes the files column (the offline page's note).
+ * The familiar diff view, linked to the story: a file list (story files first)
+ * and every file as a card. `footer` ends the files column (the offline note).
  */
 export function DiffPage({
   model,
@@ -42,13 +41,10 @@ export function DiffPage({
   const [filter, setFilter] = useState<Filter>("all");
   const [wrap, setWrap] = useWrapLines();
   const narrow = useNarrow();
-  // wrapped lines longer than the code column offer break points: at most
-  // 60 columns, fewer in a narrow column (rounded down to a multiple of 4,
-  // so resizing re-renders the files only now and then)
+  // rounded down to a multiple of 4 so resizing re-renders the files only now and then
   const [fits, setFits] = useState<number | null>(null);
   const onColumns = useCallback((cols: number) => setFits(Math.max(16, cols - (cols % 4))), []);
   const breakAfter = Math.min(WRAP_HINT_COLS, fits ?? (narrow ? 32 : WRAP_HINT_COLS));
-  // on a phone the list of files folds away above the diff
   const [listOpen, setListOpen] = useState(false);
   const files = model.bundle.inventory.files;
   const stats = model.bundle.inventory.stats;
@@ -84,8 +80,7 @@ export function DiffPage({
     if (target && !shown(target.fileId)) setFilter("all");
   }, [target, shown]);
 
-  // land on the target once it is laid out, and stay there while the files
-  // around it render
+  // land on the target and stay there while the files around it render
   // biome-ignore lint/correctness/useExhaustiveDependencies: a second click on the same file lands again (a new history entry)
   useEffect(() => {
     if (!target) return;
@@ -96,7 +91,6 @@ export function DiffPage({
     return land(() => document.getElementById(`L-${first}`), "center");
   }, [target, location.key]);
 
-  // back where the reader came from: the story keeps its own place
   const back = useCallback(() => {
     if (fromStory) navigate(-1);
     else navigate(basePath);

@@ -45,7 +45,7 @@ describe("who wrote an exported story", () => {
       stage("triage:1", "haiku", { servedModel: "claude-haiku-4-5-20251001" }),
       stage("narrative", "opus", { servedModel: "claude-opus-5-5" }),
       stage("synthesis", "claude-sonnet-5-5"),
-      stage("hand", "—", { runner: "human" }),
+      stage("hand", "-", { runner: "human" }),
       stage("cache", " "),
     ];
     expect(storyModelNames(stages)).toEqual({
@@ -55,7 +55,7 @@ describe("who wrote an exported story", () => {
     expect(storyModelsText(stages)).toBe("Opus 5.5 and Sonnet 5.5, changes sorted by Haiku 4.5");
     expect(storyModelsText([stage("narrative", "opus")])).toBe("Opus");
     expect(storyModelsText([stage("triage:1", "haiku")])).toBe("changes sorted by Haiku");
-    expect(storyModelsText([stage("hand", "—", { runner: "human" })])).toBe("");
+    expect(storyModelsText([stage("hand", "-", { runner: "human" })])).toBe("");
   });
 });
 
@@ -65,7 +65,7 @@ describe("Markdown for a pull request description", () => {
     expect(markdownFitText(58_790)).toBe("58,790 characters · fits a pull request description");
     expect(markdownFitText(65_536)).toBe("65,536 characters · fits a pull request description");
     expect(markdownFitText(124_318)).toBe(
-      "124k characters — longer than a GitHub PR description allows (65,536)",
+      "124k characters, longer than a GitHub PR description allows (65,536)",
     );
   });
 });

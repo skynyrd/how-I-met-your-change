@@ -9,10 +9,9 @@ const LAZY_ROWS = 60;
 const NO_ROWS: Note[] = [];
 
 /**
- * The walkthrough as a list beside the code, with the file named where it
- * changes. Wide: its own scroll area (the explanation pane never moves when
- * the reader steps); narrow: folded under the explanation, so the code comes
- * first. One Tab stop: ↑/↓ move between the notes.
+ * The walkthrough as a list beside the code. Wide: its own scroll area, so the
+ * explanation pane never moves when the reader steps. Narrow: folded under the
+ * explanation. One Tab stop; arrow keys move between notes.
  */
 export const NoteList = memo(function NoteList({
   notes,
@@ -25,10 +24,9 @@ export const NoteList = memo(function NoteList({
 }: {
   notes: Note[];
   active: number | null;
-  /** The note last opened (the list keeps its place while the note is closed). */
+  /** Keeps the list's place while the note is closed. */
   last: number;
   blockOf: Map<string, DiffBlock>;
-  /** Answers per note. */
   answers: Map<number, number>;
   wide: boolean;
   onSelect: (n: number | null) => void;
@@ -42,11 +40,9 @@ export const NoteList = memo(function NoteList({
   const current = active ?? (last || null);
   const tabStop = current ?? notes[0]?.n;
 
-  // the list follows the walkthrough inside its own scroll area, never the pane;
-  // a far row is reached at once and checked again while the rows on the way
-  // take their real height (and once more when a long list's rows are drawn).
-  // Rows that change height later (the fonts arrive, a note gets an answer)
-  // keep the row in view, until the reader moves the list themselves.
+  // keep the current row in view inside the list's own scroll area (never the
+  // pane). Re-check for a few frames while rows above take their real height,
+  // until the reader scrolls the list themselves.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the rows' arrival is a reason to look again
   useEffect(() => {
     const el = box.current;
@@ -69,7 +65,7 @@ export const NoteList = memo(function NoteList({
       else if (bottom > el.scrollTop + el.clientHeight + 0.5)
         to = Math.ceil(bottom - el.clientHeight);
       if (to === null) {
-        // in view: done once it stays so for two frames
+        // done once it stays in view for two frames
         if (++calm >= 2) return;
       } else {
         calm = 0;
@@ -83,7 +79,7 @@ export const NoteList = memo(function NoteList({
       }
       if (++frames < 12) raf = requestAnimationFrame(() => follow(false));
     };
-    // the reader's own hand on the list ends the following
+    // the reader scrolling the list stops the following
     let theirs = false;
     const mine = () => {
       theirs = true;

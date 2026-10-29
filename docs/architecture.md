@@ -11,18 +11,17 @@ source and run through `tsx` and Vitest.
 | `packages/sources` | Reading changes: input parsing, local git, GitHub (API + cached clone), tokens |
 | `packages/inventory` | Unified diff → inventory: files, hunks, lines, units, signals; packing units into prompts |
 | `packages/models` | The model runtime: runner interface, Claude Code runner, router (roles → models, effort, concurrency), schema validation + repair, MCP tool server |
-| `packages/pipeline` | Inventory → story: stages, prompts, checks, progress, questions, RepoTools |
+| `packages/pipeline` | Inventory → story: stages, prompts, checks, progress, RepoTools, and answering questions (`answerQuestion()`) |
 | `packages/store` | The data directory: stories, answers, stage cache, settings |
-| `packages/qa` | Reserved for contextual question answering (Epic 12); empty today — questions are answered by `answerQuestion()` in `packages/pipeline` |
 | `packages/export` | Writing a story to a file: Markdown for a pull request description, the `{story, bundle}` JSON, the offline page (an envelope placed into the prebuilt offline reader, with the house fonts inlined) |
 | `packages/server` | The local engine: `Engine` (prepare → preview → generate), jobs, questions, HTTP API, security, repository browser, static reader, export route |
 | `packages/fixtures` | Hand-written reference stories, fixture repositories, the fake `claude` used in tests |
 | `apps/cli` | `himyc` |
 | `apps/web` | The reader (Vite + React) |
 
-Dependency rules are enforced by `pnpm deps:check`: `schema` is a leaf
-everyone may use; the reader (`apps/web`) depends on `schema` only and talks
-to the engine over HTTP; `models` knows nothing about stories.
+`pnpm deps:check` enforces the dependency rules. `schema` is a leaf
+everyone may use. The reader (`apps/web`) depends on `schema` only and talks
+to the engine over HTTP. `models` knows nothing about stories.
 
 ## The story contract
 
@@ -94,7 +93,7 @@ Job events: `source`, `consent`, `story-id`, `stage`, `progress`, `tool`,
 POST /api/stories
   └─ checked     a local input is checked first (folder, repository, revision) → 400 in words
   └─ preparing   resolve the source, build the inventory, check Claude Code
-  └─ needs-consent   (only the first time for a repository) — waits for an answer
+  └─ needs-consent   (only the first time for a repository): waits for an answer
        └─ declined → cancelled {declined: true}   ("Not sent")
   └─ running     the pipeline; progress events stream to the browser and the terminal
        └─ above 8,000 story-relevant lines → failed CHANGE_TOO_LARGE {lines, units, limit},

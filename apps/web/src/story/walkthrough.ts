@@ -2,19 +2,16 @@ import type { Block, Concept, DiffLine, Hunk, ResolvedRef } from "@himyc/schema"
 import type { StoryModel } from "../data/model";
 
 /**
- * The stepper's model (pure): one step per chapter; each code step shows the
- * change as git-diff blocks (before | after) and a walkthrough of numbered
- * notes anchored to lines, numbered in reading order — top to bottom through
- * the blocks as displayed, so "next note" walks down the page. Every changed
- * block carries at least one note: a block nothing else explains gets the
- * one-line summary of its change, or — when the change has none — a plain
- * statement of what changed where.
+ * The stepper's model: one step per chapter. A code step shows its hunks as
+ * diff blocks with numbered notes anchored to lines, numbered top to bottom
+ * as displayed so "next note" walks down the page. Every changed block gets
+ * at least one note.
  */
 
 export type StepKind = "problem" | "solution" | "concept" | "synthesis" | "other";
 
 export interface Note {
-  /** 1-based position in the step's walkthrough (reading order). */
+  /** 1-based, in reading order. */
   n: number;
   lineId: string;
   side: "old" | "new";
@@ -22,12 +19,10 @@ export interface Note {
   text: string;
   /**
    * annotation: the model's walkthrough; prose: a paragraph that cites this
-   * code; summary: the change's own one-line summary (story.classification),
-   * for a block nothing else explains — or, without one, the counts and the
-   * file ("Not summarised: +6 −2 lines in `LunchMenuService.kt`.").
+   * code; summary: the unit's one-line summary, or a factual fallback for a
+   * block nothing else explains.
    */
   source: "annotation" | "prose" | "summary";
-  /** The block the note's line is shown in. */
   blockKey: string;
 }
 
@@ -44,7 +39,6 @@ export interface Row {
   right?: Cell;
 }
 
-/** One line of a unified diff, with both line numbers. */
 export interface Line {
   id: string;
   oldNo?: number;
@@ -61,11 +55,8 @@ export interface DiffBlock {
   header: string;
   /** Unchanged code the model read for context (one column). */
   context: boolean;
-  /** Split view: before | after. */
   rows: Row[];
-  /** Unified view: the lines in diff order. */
   lines: Line[];
-  /** Line ids of the step's emphasis (highlighted). */
   emphasis: Set<string>;
 }
 
@@ -75,7 +66,6 @@ export interface Step {
   numeral: string;
   kicker: string;
   title: string;
-  /** Short label for the stepper. */
   label: string;
   concept?: Concept;
   blocks: DiffBlock[];
@@ -268,10 +258,9 @@ class StepBuilder {
 }
 
 /**
- * Where each line is displayed: its block and a sortable position (block,
- * then row of the split view; on a shared row the before side comes first,
- * left to right — as in the unified view, where a removed line sits above
- * the line that replaces it).
+ * Each line's block and display position. On a shared split row the before
+ * side comes first, as in the unified view where a removed line sits above
+ * its replacement.
  */
 export function displayOrder(blocks: DiffBlock[]): Map<string, { block: string; pos: number }> {
   const at = new Map<string, { block: string; pos: number }>();
@@ -284,11 +273,7 @@ export function displayOrder(blocks: DiffBlock[]): Map<string, { block: string; 
   return at;
 }
 
-/**
- * The line a note about some changed lines sits on: the first non-blank line
- * they add (after side); when they add only blank lines, the first non-blank
- * line they remove (before side); failing both, the first changed line.
- */
+/** First non-blank added line, else first non-blank removed line, else first changed line. */
 function noteAnchor(changed: Line[]): Line | undefined {
   const filled = (l: Line) => l.text.trim() !== "";
   return (
@@ -302,10 +287,7 @@ function noteAnchor(changed: Line[]): Line | undefined {
 /** Longest fallback note (a long file name is shortened to fit). */
 export const FALLBACK_MAX = 120;
 
-/**
- * The note for a changed block nothing explains and no summary covers:
- * facts only — the counts and the file, never a guess at the meaning.
- */
+/** Facts only (line counts and file name), never a guess at the meaning. */
 export function fallbackNote(block: DiffBlock): string {
   const adds = block.lines.filter((l) => l.kind === "add").length;
   const dels = block.lines.filter((l) => l.kind === "del").length;
@@ -320,11 +302,8 @@ export function fallbackNote(block: DiffBlock): string {
 }
 
 /**
- * A note for every changed block nothing explains yet: the one-line summary
- * of each change unit in it (story.classification), anchored on the unit's
- * first non-blank changed line in the block (`noteAnchor`). A changed block
- * that still has no note — its changes carry no summary — gets a factual
- * one (`fallbackNote`).
+ * Notes for changed blocks nothing explains yet: each unit's one-line summary,
+ * or `fallbackNote` when none of its units has one.
  */
 export function summaryNotes(
   m: StoryModel,
@@ -405,7 +384,7 @@ export function short(s: string, max = 40): string {
   // the last whole word that fits (a word ending right at the cut counts)
   const space = s[max - 1] === " " ? cut.length : cut.lastIndexOf(" ");
   const words = space > max / 3 ? cut.slice(0, space) : cut;
-  return `${words.replace(/[\s,;:.·–—-]+$/, "")}…`;
+  return `${words.replace(/[\s,;:.·\u2013\u2014-]+$/, "")}…`;
 }
 
 export function buildSteps(m: StoryModel): Step[] {

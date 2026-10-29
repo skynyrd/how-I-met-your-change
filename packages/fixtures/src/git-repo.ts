@@ -6,8 +6,8 @@ import { dirname, join } from "node:path";
 export type FileSpec = string | Buffer | { content: string | Buffer; mode?: number } | null;
 
 /**
- * A throwaway git repository for tests (Epic 14 "local fixture git repo builder").
- * Deterministic author/committer identity and dates so SHAs are stable.
+ * A throwaway git repository for tests. Deterministic author/committer
+ * identity and dates so SHAs are stable.
  */
 export class FixtureRepo {
   readonly dir: string;

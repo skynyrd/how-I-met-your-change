@@ -24,7 +24,7 @@ const node = (id: string, label: string, o: Partial<DiagramSpec["nodes"][number]
   ...o,
 });
 
-/** A menu read across two applications: the shape the owner asked about. */
+/** A menu read across two applications. */
 const menu: DiagramSpec = {
   id: "menu",
   kind: "sequence",
@@ -70,7 +70,7 @@ function expectRegions(spec: DiagramSpec, l: Layout) {
   }
 }
 
-describe("a sequence diagram (Epic 10)", () => {
+describe("a sequence diagram", () => {
   const l = sequenceLayout(menu);
 
   it("puts each application's participants side by side, inside its region", () => {

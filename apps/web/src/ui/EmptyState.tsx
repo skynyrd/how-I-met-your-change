@@ -1,7 +1,6 @@
 import { Stack, Text, ThemeIcon, Title } from "@mantine/core";
 import type { ReactNode } from "react";
 
-/** Nothing to show yet, said calmly, with the way forward (DESIGN.md "Empty states"). */
 export function EmptyState({
   icon,
   title,

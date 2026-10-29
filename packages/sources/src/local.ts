@@ -6,7 +6,7 @@ import type { ChangeSource, RawChange, ResolveOptions } from "./types";
 type LocalRef = Extract<SourceRef, { kind: "local-commit" | "local-range" }>;
 
 /**
- * Local repositories (Q4). Strictly read-only (D4.9): no checkout, no index or
+ * Local repositories. Strictly read-only: no checkout, no index or
  * worktree changes, no fetches.
  */
 export class LocalGitSource implements ChangeSource {

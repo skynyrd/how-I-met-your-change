@@ -54,7 +54,7 @@ type Selection =
   | { kind: "branch"; name: string; base: string }
   | { kind: "range"; base: string; head: string; mergeBase: boolean };
 
-/** Whether the range's two ends name two different commits. */
+/** Whether the range's two ends are two different commits. */
 type RangeCheck = { state: "checking" } | { state: "ok" } | { state: "bad"; reason: string };
 
 const TABS: [Tab, string][] = [
@@ -63,7 +63,6 @@ const TABS: [Tab, string][] = [
   ["range", "A range"],
 ];
 
-/** Start a story by browsing a local repository: pick a commit, a branch or a range. */
 export function NewStoryPage({ api }: { api: ApiDataSource }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -75,11 +74,10 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
   const [branchRef, setBranchRef] = useState<string>("HEAD");
   const [commits, setCommits] = useState<CommitSummary[]>([]);
   const [more, setMore] = useState(true);
-  // one selection per tab: switching tabs never carries a pick over
+  // one selection per tab, so switching tabs never carries a pick over
   const [picked, setPicked] = useState<{ commits?: Selection; branches?: Selection }>({});
   const [range, setRange] = useState({ base: "", head: "", mergeBase: true });
   const [rangeCheck, setRangeCheck] = useState<RangeCheck>({ state: "checking" });
-  // the models come from Settings: one choice for every story
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [investigation, setInvestigation] = useState(true);
   const [told, setTold] = useState<StoryListItem[]>([]);
@@ -89,7 +87,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
   const [goInView, setGoInView] = useState(true);
 
   useEffect(() => {
-    document.title = "New story — How I Met Your Change";
+    document.title = "New story · How I Met Your Change";
   }, []);
 
   const chooseRepo = useCallback(
@@ -122,7 +120,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
     },
     [api, chooseRepo],
   );
-  // `/new?path=…`: open there (a repository opens straight at its history)
+  // `/new?path=…` opens a repository straight at its history
   useEffect(() => {
     if (api.connected) open(startPath, !!startPath);
   }, [api, open, startPath]);
@@ -158,7 +156,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
       .catch((e: unknown) => setError(errorText(e)));
   }, [api, repo, branchRef]);
 
-  // the range is read live from its two fields; it is checked as it is typed
+  // check the range as it is typed
   useEffect(() => {
     if (!repo) return;
     const base = range.base.trim();
@@ -250,7 +248,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
       label: `${repo.name} ${selection.base}${selection.mergeBase ? "..." : ".."}${selection.head}`,
     };
   })();
-  /** Why "Tell the story" can't be pressed yet, if it can't. */
+  /** Why "Tell the story" is disabled, if it is. */
   const blocked =
     chosen && tab === "range"
       ? rangeCheck.state === "bad"
@@ -260,7 +258,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
           : null
       : null;
 
-  // the slim bar shows while the step-3 button is out of view
+  // the floating bar shows while the step-3 button is out of view
   const hasChoice = !!chosen;
   useEffect(() => {
     const el = goRef.current;
@@ -649,7 +647,6 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
                   >
                     Tell the story →
                   </Button>
-                  {/* why it can't be told yet, next to the button (and read out as it changes) */}
                   <span id="go-reason" className={styles.reason} aria-live="polite">
                     {blocked ?? ""}
                   </span>
@@ -697,7 +694,6 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
   );
 }
 
-/** A card's title with its step number: "1 Repository". */
 function StepTitle({ n, id, children }: { n: number; id: string; children: ReactNode }) {
   return (
     <h2 id={id} className={styles.stepTitle}>
@@ -709,7 +705,6 @@ function StepTitle({ n, id, children }: { n: number; id: string; children: React
   );
 }
 
-/** Recently used repositories: one click opens one at its history. */
 function RecentList({
   recent,
   onPick,

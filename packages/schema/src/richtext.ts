@@ -1,12 +1,12 @@
 /**
- * RichText: a deliberately tiny Markdown subset (Epic 03, D3.4).
+ * RichText: a deliberately tiny Markdown subset.
  *
  *   paragraphs (blank-line separated), "- " bullet lists,
  *   *em*, **strong**, `code`,
  *   {{ref:R5}}  {{concept:C3}}  {{claim:P2}}
  *
- * It is parsed into an AST and rendered as React nodes; it is never turned
- * into HTML strings (Epic 13: no dangerouslySetInnerHTML).
+ * It is parsed into an AST and rendered as React nodes, never turned into HTML
+ * strings (no dangerouslySetInnerHTML).
  */
 
 export type TokenKind = "ref" | "concept" | "claim";
@@ -93,7 +93,6 @@ export function parseInline(src: string): Inline[] {
   return out;
 }
 
-/** All {{kind:id}} tokens in a rich text string, in order. */
 export function extractTokens(src: string): { kind: TokenKind; id: string }[] {
   const out: { kind: TokenKind; id: string }[] = [];
   for (const m of src.matchAll(/\{\{(ref|concept|claim):([A-Za-z0-9.]+)\}\}/g)) {
@@ -102,7 +101,7 @@ export function extractTokens(src: string): { kind: TokenKind; id: string }[] {
   return out;
 }
 
-/** Plain-text rendering (for text alternatives, length checks, evals). */
+/** For text alternatives, length checks and evals. */
 export function richTextToPlain(src: string): string {
   const inl = (xs: Inline[]): string =>
     xs

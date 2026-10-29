@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "How I Met Your Change \u2014 understand a commit or PR as a story",
+  "description": "How I Met Your Change: understand a commit or PR as a story",
   "bin": {
     "himyc": "./src/main.ts"
   },

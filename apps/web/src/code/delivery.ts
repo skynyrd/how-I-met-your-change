@@ -1,10 +1,8 @@
 /**
- * Hands results to many waiting views a few per frame (D11.1). A step can
- * hold hundreds of blocks; committing all their tokens at once would block
- * the page for one long task. Each frame runs at most `perFrame` deliveries:
- * the newest generation first (the view the reader just opened), in the
- * order they were made within one (top to bottom). Deliveries whose view is
- * gone are dropped without using a slot.
+ * Hands results to waiting views a few per frame. A step can hold hundreds of
+ * blocks, and committing all their tokens at once would be one long task.
+ * Newest generation first, in request order within a generation. Deliveries
+ * whose view is gone are dropped without using a slot.
  */
 export interface Delivery {
   /** Higher is newer: delivered first. */

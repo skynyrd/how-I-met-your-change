@@ -2,8 +2,8 @@
 
 ## What leaves your machine
 
-Only the model calls, made by your own Claude Code, send anything — to
-Anthropic, under your Claude account and its privacy settings. They contain:
+Only the model calls, made by your own Claude Code, send anything. They go to
+Anthropic, under your Claude account and its privacy settings, and contain:
 
 - the diff of the units that matter (never lockfiles, generated or vendored
   files, minified files or binaries),
@@ -12,7 +12,7 @@ Anthropic, under your Claude account and its privacy settings. They contain:
 - files the model chooses to read during investigation or when answering a
   question (read-only, budgeted, and listed afterwards).
 
-Before the first call for a repository you see an **egress preview** of
+Before the first call for a repository you see an egress preview of
 exactly this and must accept it (`--yes` accepts in scripts). Questions use
 the same acceptance; a story whose repository was never accepted can't be
 asked about.
@@ -31,7 +31,7 @@ in the browser.
 
 ## The local server
 
-`himyc` serves the reader and its API on **127.0.0.1 only**, on a random port.
+`himyc` serves the reader and its API on 127.0.0.1 only, on a random port.
 
 - **Per-launch token.** Every `/api` request needs a bearer token generated at
   launch. The browser receives it in the URL fragment of the link `himyc`
@@ -80,7 +80,7 @@ In your data directory (private permissions):
 | `stories/<id>/questions.json` | your questions and Claude's answers |
 | `stages/` | cached stage results (they contain story text and IDs) |
 | `repos/` | blobless clones of GitHub repositories |
-| `logs/` | one diagnostics log per Claude Code call — timings, event types, stderr; no code, no answers |
+| `logs/` | one diagnostics log per Claude Code call: timings, event types, stderr; no code, no answers |
 | `settings.json` | consent per repository, recently used repositories, models, the folders whose exported pages are listed |
 | `pages-index.json` | for each `.html` file in those folders: its size and date, and the headline, repository and change when it is a page from himyc |
 

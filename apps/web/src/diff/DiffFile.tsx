@@ -19,14 +19,10 @@ export interface DiffFileProps {
   compact?: boolean;
   highlightLines?: Set<string>;
   onConcept?: (conceptId: string) => void;
-  /** Long lines wrap under their own indent instead of scrolling sideways. */
   wrap?: boolean;
   /** The file a link points at: open, rendered and highlighted in full at once. */
   targeted?: boolean;
-  /**
-   * Wrapped lines longer than this many columns offer break points (`<wbr>`):
-   * at most 60, fewer when the code column is narrower (`ColumnProbe`).
-   */
+  /** Wrapped lines longer than this get `<wbr>` break points (see `ColumnProbe`). */
   breakAfter?: number;
 }
 
@@ -35,7 +31,7 @@ const LINE_PX = 21;
 const HUNK_HEAD_PX = 22;
 const HEAD_PX = 40;
 
-/** Familiar, GitHub-like unified diff for one file — connected to the story (Epic 11). */
+/** A GitHub-like unified diff for one file, linked to the story. */
 export function DiffFile({
   model,
   fileId,
@@ -178,7 +174,6 @@ export function DiffFile({
   );
 }
 
-/** A file's status beside its path (modified files say nothing). */
 const STATUS: Record<string, string> = {
   added: "New",
   deleted: "Deleted",
@@ -188,7 +183,6 @@ const STATUS: Record<string, string> = {
 
 type Chapter = NonNullable<ReturnType<StoryModel["chapterOfConcept"]>>;
 
-/** The story steps a file's concepts belong to. */
 function chaptersOf(model: StoryModel, conceptIds: readonly string[]): Chapter[] {
   return conceptIds.flatMap((c) => {
     const ch = model.chapterOfConcept(c);
@@ -199,7 +193,7 @@ function chaptersOf(model: StoryModel, conceptIds: readonly string[]): Chapter[]
 /** "04" → "4". */
 const stepNo = (numeral: string) => String(Number(numeral) || numeral);
 
-/** A file card's step: "Step 4 · Remembering keys…", back to the story when clicked. */
+/** "Step 4 · Remembering keys…", links back to the story. */
 function StepLink({ chapter, onClick }: { chapter: Chapter; onClick?: () => void }) {
   const label = (
     <>
@@ -229,10 +223,7 @@ function StepLink({ chapter, onClick }: { chapter: Chapter; onClick?: () => void
   );
 }
 
-/**
- * The steps a file belongs to, as a small badge in the file list ("4", "3 · 5"):
- * each says which step it is when hovered, and to a screen reader.
- */
+/** The steps a file belongs to as a small badge in the file list ("4", "3 · 5"). */
 export function StepBadge({
   model,
   conceptIds,
@@ -255,7 +246,6 @@ export function StepBadge({
   );
 }
 
-/** "+12 −3" in the diff's green and red. */
 export function Counts({
   add,
   del,
@@ -276,10 +266,9 @@ export function Counts({
 }
 
 /**
- * How many columns of code fit on one row of a wrapped line: an invisible
- * line laid out with the files' own styles (so it follows the window, the
- * phone layout and the code font), measured whenever it changes size. Put
- * it at the top of the files' container (`position: relative`).
+ * Measures how many code columns fit on one wrapped row, using an invisible
+ * line styled like the files. Put it at the top of the files' container
+ * (`position: relative`).
  */
 export function ColumnProbe({ onColumns }: { onColumns: (cols: number) => void }) {
   const cell = useRef<HTMLSpanElement>(null);
@@ -317,7 +306,6 @@ export function ColumnProbe({ onColumns }: { onColumns: (cols: number) => void }
 
 const PROBE = "0000000000";
 
-/** A path that wraps after its slashes rather than inside a name. */
 function PathText({ path }: { path: string }) {
   const parts = path.split("/");
   return parts.map((part, i) =>
@@ -333,10 +321,7 @@ function PathText({ path }: { path: string }) {
 
 const PLAIN: string[] = [];
 
-/**
- * One hunk. Its code is highlighted once it comes near the viewport (plain
- * text until then), or at once when `eager`.
- */
+/** Highlighted once it comes near the viewport, or at once when `eager`. */
 const HunkView = memo(function HunkView({
   model,
   hunk,
@@ -365,8 +350,8 @@ const HunkView = memo(function HunkView({
     if (eager || near || !head.current) return;
     return whenNear(head.current, () => setNear(true));
   }, [eager, near]);
-  // wrapped, the indentation every line of the hunk shares goes (Kotlin
-  // services nest 12–16 columns deep): the code gets the width
+  // when wrapping, drop the shared indentation so deeply nested code
+  // (12–16 columns is common in Kotlin) keeps its width
   const shown = useMemo(() => {
     const texts = hunk.lines.map((l) => l.text);
     return wrap ? dedent(texts) : { lines: texts, removed: 0 };
@@ -455,19 +440,17 @@ const HunkView = memo(function HunkView({
   );
 });
 
-/** Wrapped lines longer than this offer break points (`<wbr>`), at most. */
+/** Upper bound for `breakAfter`. */
 export const WRAP_HINT_COLS = 60;
 
 /**
- * One line of code. Wrapped, it hangs under its own indentation (shown at
- * half width on narrow screens, see the CSS) and long lines prefer to
- * break at member accesses, brackets and commas.
+ * Wrapped lines hang under their own indentation and prefer to break at
+ * member accesses, brackets and commas.
  *
- * The indentation itself is drawn by `text-indent`, not by its spaces: a
- * break after leading spaces (or after an inline box) is a wrap opportunity,
- * so a line whose first name did not fit beside its indentation would leave
- * the indentation alone on an empty first row. The spaces stay in the text,
- * hidden, so copied code keeps them.
+ * The indentation is drawn with `text-indent`, not its spaces: leading spaces
+ * are a wrap opportunity, so a long first token could leave the indentation
+ * alone on an empty first row. The spaces stay in the text, hidden, so copied
+ * code keeps them.
  */
 function Code({
   text,

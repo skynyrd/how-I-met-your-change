@@ -6,14 +6,14 @@ import { type ApiDataSource, errorText } from "../data/source";
 import { FolderBrowser } from "../new/FolderBrowser";
 import styles from "./LocalCopy.module.css";
 
-/** "1.4 GB" from the KB GitHub reports. */
+/** GitHub reports sizes in KB. */
 export const sizeText = (kb: number) =>
   kb >= 1024 * 1024 ? `${(kb / 1024 / 1024).toFixed(1)} GB` : `${Math.round(kb / 1024)} MB`;
 
 /**
- * A repository is too big to clone: the user clones it anyway, or points to a
- * copy on this computer. Pointing takes two steps: the folder, then the change
- * found in it by its commit ids, to confirm before a story starts.
+ * For a repository too big to clone: clone it anyway, or point to a local copy.
+ * Pointing takes two steps: pick the folder, then confirm the change found in it
+ * by its commit ids.
  */
 export function BigRepoDialog({
   api,
@@ -30,14 +30,12 @@ export function BigRepoDialog({
   api: ApiDataSource;
   opened: boolean;
   onClose: () => void;
-  /** The GitHub change that was asked for. */
   source: SourceRef | undefined;
   label: string;
   repo: string;
   sizeKb: number | undefined;
   busy: boolean;
   onClone: () => void;
-  /** A run for the confirmed change has started. */
   onStarted: (jobId: string) => void;
 }) {
   const [step, setStep] = useState<"choose" | "folder" | "confirm">("choose");
@@ -56,7 +54,7 @@ export function BigRepoDialog({
   useEffect(() => {
     if (step === "folder" && !listing) go();
   }, [step, listing, go]);
-  // closed and opened again: start from the question
+  // reopening starts from the first step
   useEffect(() => {
     if (!opened) {
       setStep("choose");

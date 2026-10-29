@@ -219,7 +219,7 @@ describe("validateStory", () => {
   it("measures lengths in visible characters and calls them cosmetic", () => {
     const s = tinyStory();
     const c = s.concepts[0]!;
-    // a 200-character note is fine now (the PRESENT prompt asks for ≤ 180)
+    // a 200-character note is fine (the PRESENT prompt asks for at most 180)
     c.presentation.annotations = [{ at: "F1.H1.L2", text: "n".repeat(200) }];
     c.thesis = `${"t".repeat(LIMITS.thesis - 20)} {{ref:R1}}`;
     expect(validateStory(s, tinyInventory())).toEqual([]);

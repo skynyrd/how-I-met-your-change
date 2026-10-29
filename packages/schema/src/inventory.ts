@@ -22,7 +22,7 @@ export const MECHANICAL_SIGNALS = [
 export const MechanicalSignal = z.enum(MECHANICAL_SIGNALS);
 export type MechanicalSignal = z.infer<typeof MechanicalSignal>;
 
-/** Signals that send a unit straight to "Other changes" without a model call (Epic 05, D5.1). */
+/** Signals that send a unit straight to "Other changes" without a model call. */
 export const HARD_MECHANICAL: ReadonlySet<MechanicalSignal> = new Set([
   "lockfile",
   "generated",
@@ -113,7 +113,7 @@ export const ChangeUnit = z.object({
     })
     .optional(),
   signals: z.array(SignalNote),
-  /** Units that share an identical normalized edit shape (D5.4). */
+  /** Shared by units with an identical normalized edit shape. */
   clusterId: z.string().optional(),
   stats: z.object({
     additions: z.number().int().nonnegative(),
@@ -135,7 +135,7 @@ export const ChangeInventory = z.object({
 });
 export type ChangeInventory = z.infer<typeof ChangeInventory>;
 
-/** An unchanged file read for context (deterministic retrieval or investigation, Q8). */
+/** An unchanged file read for context. */
 export const ContextFile = z.object({
   id: ContextFileId,
   path: z.string(),

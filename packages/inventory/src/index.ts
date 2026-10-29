@@ -1,4 +1,3 @@
-// @himyc/inventory — deterministic change analysis (Epic 05).
 export { type BuildOptions, buildInventory } from "./build";
 export { detectLanguage, isCommentLine, isImportLine, isStrictImportLine } from "./language";
 export {

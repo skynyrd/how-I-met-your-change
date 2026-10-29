@@ -1,9 +1,8 @@
 import { z } from "zod";
 
 /**
- * Stable, content-derived identifiers (Epic 03, D3.2/D3.3).
- * Models never emit raw line numbers; they cite these IDs and the validator
- * resolves them against the inventory.
+ * Content-derived ids. Models never emit raw line numbers; they cite these ids
+ * and the validator resolves them against the inventory.
  *
  *   F3          changed file
  *   F3.H2       hunk 2 of file 3
