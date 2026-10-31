@@ -130,6 +130,16 @@ unified diff ──▶ parse ──▶ files/hunks/lines (IDs)
 - [x] Per-file stats. Language detection by extension plus shebang
       (linguist-like table)
 - [ ] Property tests: parse → re-serialize → identical diff (round trip)
+      — seeded structural round trip over 300 generated diffs is in
+      `test/parse-roundtrip.test.ts` (test-local serializer); an exact
+      text round trip needs the parser to keep `index` lines and binary
+      patch bodies
+- [ ] Fix: a path containing ` b/` is split at the first ` b/` in the
+      `diff --git` line (`parse.ts:85`), so a binary/mode-only change to
+      `x b/i.bin` reads as a rename (`it.fails` in
+      `test/parse-roundtrip.test.ts`)
+- [ ] Shebang language detection: ticked above, but `detectLanguage` only
+      takes a path
 
 ### File-level signals
 - [x] Lockfiles table: `package-lock.json`, `npm-shrinkwrap.json`,
@@ -228,10 +238,17 @@ unified diff ──▶ parse ──▶ files/hunks/lines (IDs)
 - [x] `CHANGE_TOO_LARGE` error carrying stats for the UI
 
 ### Tests
-- [ ] Golden tests: fixture diffs (from Epic 03/14) → expected inventory
-      JSON snapshot
+- [x] Golden tests: fixture diffs (from Epic 03/14) → expected inventory
+      JSON snapshot (`test/golden.test.ts`, `test/golden/`)
 - [x] Signal tests per rule, with positive and negative examples
 - [ ] Symbol-splitting tests per supported language (one fixture each)
+      — `test/language.test.ts` has one fixture per language for detection,
+      comment/import signals and the hunk-header symbol; tree-sitter
+      splitting itself is not built yet
+- [ ] Fix: `retry(); /* once */` counts as a comment line
+      (`language.ts:140`); Go `return "ok"` matches the named-import
+      pattern (`language.ts:159`); Python `from x import (…)` never gets
+      import-only (`it.fails` in `test/language.test.ts`)
 - [x] Performance test: a 20k-line diff is parsed and inventoried in < 2 s
       on a CI runner (excluding grammar load)
 

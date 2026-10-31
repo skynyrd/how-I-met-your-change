@@ -175,6 +175,13 @@ Out of scope: the core features owned by Epics 04–12.
       earlier launch of himyc. Finished stories are in your library." without the stage list;
       unknown pages and stories ("Nothing here", "No story here") offer "← Your stories" and
       "Browse a repository"._
+- [ ] CLI: an unknown flag or a flag without its value prints a stack trace
+      and exits 2 (`apps/cli/src/main.ts:73`, `:448`); `-o page.htm` warns
+      about the extension though `.htm` is read as HTML (`export.ts:223`);
+      `wrap()` puts a blank line before a first word over 76 characters
+      (`output.ts:138-141`) — `it.fails` in `apps/cli/test/`
+- [ ] Doctor page: `stageName("constructor")` returns an `Object.prototype`
+      member instead of a string (`apps/web/src/doctor/stageName.ts:23`)
 - [ ] Remote inputs (GitHub links) are still only checked inside the run (they need the
       network); a check before the run, like local inputs get, would catch a mistyped
       owner/repo on the home page

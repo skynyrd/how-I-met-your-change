@@ -1,0 +1,749 @@
+{
+  "story": {
+    "schemaVersion": 1,
+    "id": "ad4dd6d9fc1e123d",
+    "source": {
+      "kind": "local-commit",
+      "repoPath": "~/code/catalog",
+      "rev": "c7e2490"
+    },
+    "meta": {
+      "title": "Round the page count up",
+      "authors": [
+        {
+          "name": "Ada Lovelace",
+          "email": "ada@example.com"
+        }
+      ],
+      "baseSha": "b49a7d5ef175fdccbb3290df98531515daba4041",
+      "headSha": "c7e24905e682e46123843c7d866f0176a9f459e6",
+      "commits": [
+        {
+          "sha": "c7e24905e682e46123843c7d866f0176a9f459e6",
+          "subject": "Round the page count up",
+          "author": {
+            "name": "Ada Lovelace",
+            "email": "ada@example.com"
+          },
+          "date": "2026-01-01T00:00:02Z",
+          "body": "The last page was dropped when it was only partly full."
+        }
+      ],
+      "linkedIssues": [],
+      "description": "The last page was dropped when it was only partly full.",
+      "createdAt": "2026-01-01T00:00:02Z"
+    },
+    "status": "complete",
+    "headline": "`pageCount()` now rounds up, so a partly full last page is no longer dropped.",
+    "concepts": [
+      {
+        "id": "C1",
+        "title": "Rounding the page count up",
+        "thesis": "`pageCount` now counts a partly full last page and refuses a page size below one.",
+        "significance": [
+          "business-logic"
+        ],
+        "body": [
+          {
+            "type": "prose",
+            "text": "The old code divided and rounded down {{ref:R4}}. The new code rounds up {{ref:R5}}. {{claim:P3}}"
+          },
+          {
+            "type": "excerpt",
+            "refs": [
+              "R4",
+              "R5"
+            ],
+            "caption": "Before and after"
+          }
+        ],
+        "why": "A list needs a page for every item, also for the last few.",
+        "refs": [
+          {
+            "id": "R4",
+            "fileId": "F3",
+            "side": "old",
+            "span": {
+              "from": "F3.H1.L3",
+              "to": "F3.H1.L3"
+            },
+            "role": "primary",
+            "label": "rounded down"
+          },
+          {
+            "id": "R5",
+            "fileId": "F3",
+            "side": "new",
+            "span": {
+              "from": "F3.H1.L4",
+              "to": "F3.H1.L7"
+            },
+            "role": "primary",
+            "emphasis": [
+              "F3.H1.L7"
+            ],
+            "label": "guard and round up"
+          }
+        ],
+        "unitIds": [
+          "U3"
+        ],
+        "supportingUnitIds": [],
+        "relations": [
+          {
+            "kind": "tested-by",
+            "target": "C2"
+          }
+        ],
+        "presentation": {
+          "layout": "before-after-code",
+          "dimUnrelated": true,
+          "annotations": [
+            {
+              "at": "F3.H1.L4",
+              "text": "A page size below one has no meaning, so `pageCount` refuses it."
+            },
+            {
+              "at": "F3.H1.L7",
+              "text": "`Math.ceil` turns 2.1 pages into 3."
+            }
+          ]
+        },
+        "bridge": {
+          "learned": "The count rounds up.",
+          "next": "Next: the tests that hold this rule."
+        },
+        "claims": [
+          {
+            "id": "P3",
+            "text": "21 items on pages of 10 now give 3 pages.",
+            "evidence": {
+              "level": "inferred",
+              "sources": [
+                {
+                  "kind": "code",
+                  "codeRef": "R5"
+                }
+              ],
+              "reasoning": "Math.ceil(2.1) is 3."
+            }
+          }
+        ],
+        "kicker": "The fix",
+        "suggestedQuestions": [
+          "Do clients rely on the old count?"
+        ]
+      },
+      {
+        "id": "C2",
+        "title": "Tests that hold the rule",
+        "thesis": "Two tests show the partial page and the refused page size.",
+        "significance": [
+          "test-behavioral"
+        ],
+        "body": [
+          {
+            "type": "prose",
+            "text": "Two new tests hold the rule {{ref:R6}}."
+          },
+          {
+            "type": "excerpt",
+            "refs": [
+              "R6"
+            ]
+          }
+        ],
+        "why": "The tests keep the rounding from going back to floor.",
+        "refs": [
+          {
+            "id": "R6",
+            "fileId": "F2",
+            "side": "new",
+            "span": {
+              "from": "F2.H1.L5",
+              "to": "F2.H1.L11"
+            },
+            "role": "test",
+            "emphasis": [
+              "F2.H1.L6",
+              "F2.H1.L10"
+            ],
+            "label": "the new tests"
+          }
+        ],
+        "unitIds": [
+          "U2"
+        ],
+        "supportingUnitIds": [],
+        "relations": [
+          {
+            "kind": "requires",
+            "target": "C1"
+          }
+        ],
+        "presentation": {
+          "layout": "prose-then-excerpt",
+          "dimUnrelated": true,
+          "annotations": [
+            {
+              "at": "F2.H1.L6",
+              "text": "21 items need a third page."
+            },
+            {
+              "at": "F2.H1.L10",
+              "text": "A page size of zero throws."
+            }
+          ]
+        },
+        "bridge": {
+          "learned": "Tests hold both rules."
+        },
+        "claims": [],
+        "kicker": "The proof"
+      }
+    ],
+    "teachingOrder": [
+      "C1",
+      "C2"
+    ],
+    "otherChanges": [
+      {
+        "id": "G1",
+        "category": "formatting",
+        "label": "1 formatting change",
+        "reason": "Spacing in the price helper only",
+        "unitIds": [
+          "U4"
+        ],
+        "stats": {
+          "files": 1,
+          "additions": 1,
+          "deletions": 1
+        }
+      },
+      {
+        "id": "G2",
+        "category": "lockfile",
+        "label": "1 dependency lockfile",
+        "reason": "Dependency lockfile (pnpm-lock.yaml)",
+        "unitIds": [
+          "U1"
+        ],
+        "stats": {
+          "files": 1,
+          "additions": 1,
+          "deletions": 0
+        }
+      }
+    ],
+    "classification": {
+      "U1": {
+        "tier": "other",
+        "category": "lockfile",
+        "summary": "Dependency lockfile (pnpm-lock.yaml)",
+        "confidence": 1
+      },
+      "U2": {
+        "tier": "meaningful",
+        "category": "test-behavioral",
+        "summary": "Adds tests for a partial last page and for a zero page size",
+        "confidence": 0.9
+      },
+      "U3": {
+        "tier": "meaningful",
+        "category": "business-logic",
+        "summary": "Rounds the page count up and refuses a page size below one",
+        "confidence": 0.95
+      },
+      "U4": {
+        "tier": "other",
+        "category": "formatting",
+        "summary": "Adds spaces in the price formatter",
+        "confidence": 0.99
+      }
+    },
+    "contextFiles": [
+      {
+        "id": "X1",
+        "path": "src/api/list.ts",
+        "side": "new",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 8
+          }
+        ],
+        "via": "investigation"
+      }
+    ],
+    "coverage": {
+      "totalUnits": 4,
+      "meaningful": 2,
+      "supporting": 0,
+      "other": 2,
+      "unassigned": []
+    },
+    "provenance": {
+      "pipelineVersion": "<pipeline version>",
+      "generatedAt": "<generated at>",
+      "stages": [
+        {
+          "name": "triage:1",
+          "runner": "fake",
+          "model": "light-model",
+          "durationMs": 0,
+          "costKind": "free",
+          "cached": false
+        },
+        {
+          "name": "investigate",
+          "runner": "fake",
+          "model": "analysis-model",
+          "servedModel": "analysis-model-2026",
+          "durationMs": 0,
+          "costKind": "free",
+          "cached": false,
+          "toolCalls": 1
+        },
+        {
+          "name": "structure",
+          "runner": "fake",
+          "model": "analysis-model",
+          "durationMs": 0,
+          "costKind": "free",
+          "cached": false
+        },
+        {
+          "name": "narrative",
+          "runner": "fake",
+          "model": "writer-model",
+          "durationMs": 0,
+          "costKind": "free",
+          "cached": false
+        },
+        {
+          "name": "present:C1",
+          "runner": "fake",
+          "model": "writer-model",
+          "durationMs": 0,
+          "costKind": "free",
+          "cached": false
+        },
+        {
+          "name": "present:C2",
+          "runner": "fake",
+          "model": "writer-model",
+          "durationMs": 0,
+          "costKind": "free",
+          "cached": false
+        },
+        {
+          "name": "synthesis",
+          "runner": "fake",
+          "model": "writer-model",
+          "durationMs": 0,
+          "costKind": "free",
+          "cached": false
+        }
+      ]
+    },
+    "warnings": [],
+    "orderingRationale": "The rule first, then the tests that hold it.",
+    "problem": {
+      "headline": "The last page of a list went missing when it was only partly full.",
+      "perspective": "end-user",
+      "affected": "People who browse a list whose length is not a multiple of the page size.\n\n- A client asks for a list of 21 items, 10 on each page.\n- `listResponse` reports 2 pages.\n- The client shows no link to the third page.",
+      "body": [
+        {
+          "type": "prose",
+          "text": "Before, `pageCount` rounded down {{ref:R1}}. {{claim:P1}}"
+        },
+        {
+          "type": "diagram",
+          "diagram": {
+            "id": "problem-flow",
+            "kind": "flow",
+            "nodes": [
+              {
+                "id": "client",
+                "label": "Client",
+                "role": "actor",
+                "status": "unchanged"
+              },
+              {
+                "id": "list",
+                "label": "listResponse",
+                "sublabel": "builds the page",
+                "role": "component",
+                "status": "unchanged"
+              },
+              {
+                "id": "count",
+                "label": "pageCount",
+                "sublabel": "rounds down",
+                "role": "component",
+                "status": "failing",
+                "conceptId": "C1"
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "list",
+                "label": "GET /items",
+                "status": "unchanged",
+                "style": "sync"
+              },
+              {
+                "from": "list",
+                "to": "count",
+                "status": "failing",
+                "style": "sync"
+              }
+            ],
+            "groups": [
+              {
+                "id": "g1",
+                "label": "catalog-api",
+                "nodeIds": [
+                  "list",
+                  "count"
+                ]
+              }
+            ],
+            "title": "Where the page goes missing",
+            "caption": "The count is wrong before the client sees it."
+          }
+        }
+      ],
+      "claims": [
+        {
+          "id": "P1",
+          "text": "The last page was dropped when it was only partly full.",
+          "evidence": {
+            "level": "observed",
+            "sources": [
+              {
+                "kind": "commit-message",
+                "ref": "c7e24905e682e46123843c7d866f0176a9f459e6",
+                "quote": "The last page was dropped when it was only partly full."
+              }
+            ]
+          }
+        }
+      ],
+      "evidenceSummary": "well-documented"
+    },
+    "solution": {
+      "headline": "Round the division up, and refuse a page size below one.",
+      "body": [
+        {
+          "type": "prose",
+          "text": "`pageCount` uses `Math.ceil` {{ref:R2}}, so 21 items on pages of 10 make 3 pages. {{claim:P2}}"
+        },
+        {
+          "type": "aside",
+          "tone": "caveat",
+          "text": "A page size of zero now throws a `RangeError`."
+        }
+      ],
+      "claims": [
+        {
+          "id": "P2",
+          "text": "Rounding up counts a partly full page.",
+          "evidence": {
+            "level": "inferred",
+            "sources": [
+              {
+                "kind": "code",
+                "codeRef": "R2"
+              }
+            ],
+            "reasoning": "Math.ceil rounds any remainder up to a whole page."
+          }
+        }
+      ],
+      "whyItWorks": "A remainder now adds one page instead of being dropped.",
+      "beforeAfter": {
+        "before": {
+          "id": "before",
+          "kind": "flow",
+          "nodes": [
+            {
+              "id": "list",
+              "label": "listResponse",
+              "role": "component",
+              "status": "unchanged"
+            },
+            {
+              "id": "count",
+              "label": "pageCount",
+              "sublabel": "Math.floor",
+              "role": "component",
+              "status": "unchanged",
+              "conceptId": "C1"
+            }
+          ],
+          "edges": [
+            {
+              "from": "list",
+              "to": "count",
+              "status": "unchanged",
+              "style": "sync"
+            }
+          ],
+          "groups": [
+            {
+              "id": "g1",
+              "label": "catalog-api",
+              "nodeIds": [
+                "list",
+                "count"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "id": "after",
+          "kind": "flow",
+          "nodes": [
+            {
+              "id": "list",
+              "label": "listResponse",
+              "role": "component",
+              "status": "unchanged"
+            },
+            {
+              "id": "count",
+              "label": "pageCount",
+              "sublabel": "Math.ceil",
+              "role": "component",
+              "status": "changed",
+              "conceptId": "C1"
+            },
+            {
+              "id": "guard",
+              "label": "RangeError",
+              "sublabel": "page size < 1",
+              "role": "state",
+              "status": "added",
+              "conceptId": "C1"
+            }
+          ],
+          "edges": [
+            {
+              "from": "list",
+              "to": "count",
+              "status": "unchanged",
+              "style": "sync"
+            },
+            {
+              "from": "count",
+              "to": "guard",
+              "label": "perPage <= 0",
+              "status": "added",
+              "style": "sync"
+            }
+          ],
+          "groups": [
+            {
+              "id": "g1",
+              "label": "catalog-api",
+              "nodeIds": [
+                "list",
+                "count",
+                "guard"
+              ]
+            }
+          ]
+        },
+        "morph": true
+      }
+    },
+    "investigation": {
+      "enabled": true,
+      "toolCalls": 1,
+      "bytesRead": 277,
+      "findings": [
+        {
+          "question": "Who uses pageCount?",
+          "answer": "`listResponse` sends it to clients as `pages` {{ref:R3}}.",
+          "refs": [
+            "R3"
+          ],
+          "evidence": {
+            "level": "observed",
+            "sources": []
+          }
+        }
+      ]
+    },
+    "storyRefs": [
+      {
+        "id": "R1",
+        "fileId": "F3",
+        "side": "old",
+        "span": {
+          "from": "F3.H1.L3",
+          "to": "F3.H1.L3"
+        },
+        "role": "primary",
+        "label": "the old rounding"
+      },
+      {
+        "id": "R2",
+        "fileId": "F3",
+        "side": "new",
+        "span": {
+          "from": "F3.H1.L7",
+          "to": "F3.H1.L7"
+        },
+        "role": "primary",
+        "label": "the new rounding"
+      },
+      {
+        "id": "R3",
+        "fileId": "X1",
+        "side": "new",
+        "span": {
+          "contextLines": {
+            "start": 3,
+            "end": 8
+          }
+        },
+        "role": "context",
+        "label": "the list response"
+      }
+    ],
+    "synthesis": {
+      "summary": "`pageCount` rounds up ({{concept:C1}}), and two tests hold the rule ({{concept:C2}}).",
+      "flow": {
+        "id": "flow",
+        "kind": "flow",
+        "nodes": [
+          {
+            "id": "client",
+            "label": "Client",
+            "role": "actor",
+            "status": "unchanged"
+          },
+          {
+            "id": "list",
+            "label": "listResponse",
+            "role": "component",
+            "status": "unchanged"
+          },
+          {
+            "id": "count",
+            "label": "pageCount",
+            "sublabel": "rounds up",
+            "role": "component",
+            "status": "changed",
+            "conceptId": "C1"
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "list",
+            "status": "unchanged",
+            "style": "sync"
+          },
+          {
+            "from": "list",
+            "to": "count",
+            "status": "unchanged",
+            "style": "sync"
+          }
+        ],
+        "groups": [
+          {
+            "id": "g1",
+            "label": "catalog-api",
+            "nodeIds": [
+              "list",
+              "count"
+            ]
+          }
+        ]
+      },
+      "answers": {
+        "problem": "The last, partly full page was dropped.",
+        "affected": "People who browse lists.",
+        "solution": "Round the page count up.",
+        "whyItWorks": "A remainder adds a page.",
+        "keyPieces": [
+          {
+            "conceptId": "C1",
+            "oneLiner": "Round up"
+          },
+          {
+            "conceptId": "C2",
+            "oneLiner": "Tests"
+          }
+        ],
+        "connections": "Client → listResponse → pageCount.",
+        "otherChanges": "A lockfile and a reformat."
+      }
+    }
+  },
+  "bundle": {
+    "contextFiles": [
+      {
+        "id": "X1",
+        "path": "src/api/list.ts",
+        "side": "new",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 8
+          }
+        ],
+        "via": "investigation"
+      }
+    ],
+    "contextWindows": [
+      {
+        "fileId": "X1",
+        "start": 1,
+        "lines": [
+          "import { pageCount } from \"./pagination\";",
+          "",
+          "export function listResponse(items: Item[], perPage: number) {",
+          "  return {",
+          "    items: items.slice(0, perPage),",
+          "    pages: pageCount(items.length, perPage),",
+          "  };",
+          "}"
+        ]
+      }
+    ],
+    "unitToConcept": {
+      "U3": {
+        "conceptId": "C1",
+        "tier": "meaningful"
+      },
+      "U2": {
+        "conceptId": "C2",
+        "tier": "meaningful"
+      },
+      "U4": {
+        "tier": "other",
+        "groupId": "G1"
+      },
+      "U1": {
+        "tier": "other",
+        "groupId": "G2"
+      }
+    }
+  },
+  "calls": [
+    "investigate analysis-model",
+    "narrative writer-model",
+    "present writer-model",
+    "present writer-model",
+    "structure analysis-model",
+    "synthesis writer-model",
+    "triage light-model"
+  ]
+}

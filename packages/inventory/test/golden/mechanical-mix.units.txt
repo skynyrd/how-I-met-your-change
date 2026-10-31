@@ -1,0 +1,52 @@
+F1 modified .github/workflows/ci.yml (+1 -1) yaml
+F2 modified binary assets/logo.bin (+0 -0)
+F3 modified dir with space/naïve.txt (+1 -1)
+F4 added dist/app.min.js (+1 -0) javascript
+F5 modified docs/guide.md (+2 -0) markdown
+F6 modified eof.txt (+1 -1)
+F7 modified package.json (+1 -1) json
+F8 modified pnpm-lock.yaml (+1 -0) yaml
+F9 mode-changed script.sh (+0 -0) shellscript
+F10 modified src/__snapshots__/view.test.ts.snap (+1 -1)
+F11 modified src/a.ts (+0 -5) typescript
+F12 added src/added.pb.go (+2 -0) go
+F13 modified src/b.ts (+5 -0) typescript
+F14 modified src/c1.ts (+1 -1) typescript
+F15 modified src/c2.ts (+1 -1) typescript
+F16 modified src/c3.ts (+1 -1) typescript
+F17 modified src/comments.py (+1 -1) python
+F18 modified src/fmt.ts (+1 -1) typescript
+F19 deleted src/gone.ts (+0 -1) typescript
+F20 modified src/imports.ts (+1 -0) typescript
+F21 renamed src/old-name.ts → src/new-name.ts (+0 -0) typescript
+F22 modified src/orders/service.test.ts (+1 -1) typescript
+F23 modified src/orders/service.ts (+2 -2) typescript
+F24 modified vendor/lib/x.js (+1 -1) javascript
+
+U1 .github/workflows/ci.yml F1.H1 +1 -1 [config-file]
+U2 assets/logo.bin (file) +0 -0 [binary]
+U3 dir with space/naïve.txt F3.H1 +1 -1 [docs-file]
+U4 dist/app.min.js F4.H1 +1 -0 [generated, minified]
+U5 docs/guide.md F5.H1 +2 -0 [docs-file]
+U6 eof.txt F6.H1 +1 -1 [docs-file]
+U7 package.json F7.H1 +1 -1 [dependency-version]
+U8 pnpm-lock.yaml F8.H1 +1 -0 [lockfile]
+U9 script.sh (file) +0 -0
+U10 src/__snapshots__/view.test.ts.snap F10.H1 +1 -1 [snapshot]
+U11 src/a.ts F11.H1 +0 -5 [moved-code]
+U12 src/added.pb.go F12.H1 +2 -0 [generated]
+U13 src/b.ts F13.H1 +5 -0 [moved-code]
+U14 src/c1.ts F14.H1 +1 -1 [repetitive-pattern] K1
+U15 src/c2.ts F15.H1 +1 -1 [repetitive-pattern] K1
+U16 src/c3.ts F16.H1 +1 -1 [repetitive-pattern] K1
+U17 src/comments.py F17.H1 +1 -1 [comment-only]
+U18 src/fmt.ts F18.H1 +1 -1 [whitespace-only]
+U19 src/gone.ts F19.H1 +0 -1
+U20 src/imports.ts F20.H1 +1 -0 [import-only]
+U21 src/new-name.ts (file) +0 -0 [rename-only]
+U22 src/orders/service.test.ts F22.H1 +1 -1 [test-file]
+U23 src/orders/service.ts F23.H1 +1 -1
+U24 src/orders/service.ts F23.H2 +1 -1 · export function total(o) { [comment-only]
+U25 vendor/lib/x.js F24.H1 +1 -1 [vendored]
+
+story-relevant: 19 units, 38 lines

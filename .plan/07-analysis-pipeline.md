@@ -273,8 +273,8 @@ splits it and caches each part as if it came from separate stages.
       (short nouns), status semantics
 - [x] Layout selection guidance (S7): when to use `code-stage` vs.
       `before-after-code` vs. `ref-tour`, etc.
-- [ ] Prompt linting test: every prompt references only schema fields that
-      exist
+- [x] Prompt linting test: every prompt references only schema fields that
+      exist (`test/prompt-lint.test.ts`)
 
 ### Size strategies
 - [ ] Implement scale-down (D7.9) and its UI flag (`story.shape: 'compact'`)
@@ -288,13 +288,17 @@ splits it and caches each part as if it came from separate stages.
 - [x] CLI `--json` path prints the story (used by evals)
 
 ### Tests
-- [ ] Unit tests per stage validator with fixture IRs (valid and invalid)
-      — walkthrough advice, fitting and warning wording are covered
-      (`test/fit.test.ts`); the other stage checks still need their own
+- [x] Unit tests per stage validator with fixture IRs (valid and invalid)
+      — `test/fit.test.ts`, `test/checks.test.ts`,
+      `test/stage-validators.test.ts`
 - [x] Executor tests with a fake runner: ordering, parallelism, cache hits,
       cancellation, repair, partial results
-- [ ] Golden-run test: fixture change + recorded model outputs → identical
-      `ChangeStory` (regression guard for assembly)
+- [x] Golden-run test: fixture change + recorded model outputs → identical
+      `ChangeStory` (regression guard for assembly) — `test/golden-run.test.ts`
+- [ ] Fix: an empty context line number passes the ref check as line 1
+      (`checks.ts:204-205`) but converts to `NaN`/`null` (`convert.ts:60`)
+- [ ] Fix: a story built from the stage cache reports 0 investigation tool
+      calls and 0 bytes read (`pipeline.ts` ~1247)
 
 ## Definition of done
 

@@ -184,8 +184,11 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
 - [x] Data dir permissions (0700/0600) and tests
 
 ### Content safety
-- [ ] RichText renderer: AST-only; fuzz test with hostile strings
-      (HTML, `javascript:` URLs, giant tokens)
+- [x] RichText renderer: AST-only; fuzz test with hostile strings
+      (HTML, `javascript:` URLs, giant tokens) — `apps/web/test/richtext.test.ts`
+- [ ] Fix: `-c diff.external=` sets an empty external diff instead of
+      turning it off (`sources/src/git.ts:32`); callers without
+      `--no-ext-diff` fail (`it.fails` in `sources/test/git.test.ts`)
 - [x] Prompt "untrusted data" delimiters and instructions (with Epic 07)
 - [x] RepoTools sandbox tests (path traversal, unknown SHAs, budget
       exhaustion) and the egress trace (Epic 06)

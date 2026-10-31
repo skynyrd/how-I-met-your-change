@@ -389,6 +389,8 @@ deterministically.
       invariants 1–9
 - [ ] `validateStageOutput(stage, output, inventory) → Violation[]`
       (subset per stage)
+- [ ] Fix: a diagram group naming a missing node is reported twice
+      (`validate.ts:206-208`; `it.fails` in `schema/test/validate.test.ts`)
 - [x] Verbatim-quote checker with whitespace and punctuation normalization
 - [x] Teaching-order checker: a topological check against `requires` edges.
       Report cycles

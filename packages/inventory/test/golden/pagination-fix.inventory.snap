@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "id": "F1",
+      "path": "src/api/pagination.test.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 4,
+      "deletions": 0,
+      "signals": [
+        {
+          "signal": "test-file",
+          "reason": "Test file"
+        }
+      ],
+      "language": "typescript"
+    },
+    {
+      "id": "F2",
+      "path": "src/api/pagination.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [],
+      "language": "typescript"
+    }
+  ],
+  "hunks": [
+    {
+      "id": "F1.H1",
+      "fileId": "F1",
+      "header": "@@ -3,3 +3,7 @@ import { pageCount } from \"./pagination\";",
+      "oldStart": 3,
+      "oldLines": 3,
+      "newStart": 3,
+      "newLines": 7,
+      "lines": [
+        {
+          "id": "F1.H1.L1",
+          "kind": "context",
+          "text": "test(\"exact pages\", () => {",
+          "oldNo": 3,
+          "newNo": 3
+        },
+        {
+          "id": "F1.H1.L2",
+          "kind": "context",
+          "text": "  expect(pageCount(20, 10)).toBe(2);",
+          "oldNo": 4,
+          "newNo": 4
+        },
+        {
+          "id": "F1.H1.L3",
+          "kind": "context",
+          "text": "});",
+          "oldNo": 5,
+          "newNo": 5
+        },
+        {
+          "id": "F1.H1.L4",
+          "kind": "add",
+          "text": "",
+          "newNo": 6
+        },
+        {
+          "id": "F1.H1.L5",
+          "kind": "add",
+          "text": "test(\"a partial last page still counts\", () => {",
+          "newNo": 7
+        },
+        {
+          "id": "F1.H1.L6",
+          "kind": "add",
+          "text": "  expect(pageCount(21, 10)).toBe(3);",
+          "newNo": 8
+        },
+        {
+          "id": "F1.H1.L7",
+          "kind": "add",
+          "text": "});",
+          "newNo": 9
+        }
+      ]
+    },
+    {
+      "id": "F2.H1",
+      "fileId": "F2",
+      "header": "@@ -1,4 +1,4 @@",
+      "oldStart": 1,
+      "oldLines": 4,
+      "newStart": 1,
+      "newLines": 4,
+      "lines": [
+        {
+          "id": "F2.H1.L1",
+          "kind": "context",
+          "text": "/** Number of pages needed to show `total` items, `perPage` at a time. */",
+          "oldNo": 1,
+          "newNo": 1
+        },
+        {
+          "id": "F2.H1.L2",
+          "kind": "context",
+          "text": "export function pageCount(total: number, perPage: number): number {",
+          "oldNo": 2,
+          "newNo": 2
+        },
+        {
+          "id": "F2.H1.L3",
+          "kind": "del",
+          "text": "  return Math.floor(total / perPage);",
+          "oldNo": 3
+        },
+        {
+          "id": "F2.H1.L4",
+          "kind": "add",
+          "text": "  return Math.ceil(total / perPage);",
+          "newNo": 3
+        },
+        {
+          "id": "F2.H1.L5",
+          "kind": "context",
+          "text": "}",
+          "oldNo": 4,
+          "newNo": 4
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "id": "U1",
+      "fileId": "F1",
+      "hunkIds": [
+        "F1.H1"
+      ],
+      "lineIds": [
+        "F1.H1.L4",
+        "F1.H1.L5",
+        "F1.H1.L6",
+        "F1.H1.L7"
+      ],
+      "signals": [
+        {
+          "signal": "test-file",
+          "reason": "Test file"
+        }
+      ],
+      "stats": {
+        "additions": 4,
+        "deletions": 0
+      },
+      "symbol": {
+        "name": "import { pageCount } from \"./pagination\";",
+        "kind": "other",
+        "side": "both"
+      }
+    },
+    {
+      "id": "U2",
+      "fileId": "F2",
+      "hunkIds": [
+        "F2.H1"
+      ],
+      "lineIds": [
+        "F2.H1.L3",
+        "F2.H1.L4"
+      ],
+      "signals": [],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    }
+  ],
+  "stats": {
+    "files": 2,
+    "additions": 5,
+    "deletions": 1
+  }
+}

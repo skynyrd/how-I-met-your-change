@@ -1,0 +1,26 @@
+F1 added db/migrations/0007_payment_idempotency_key.sql (+3 -0) sql
+F2 modified docs/payments.md (+6 -0) markdown
+F3 modified package.json (+1 -1) json
+F4 modified pnpm-lock.yaml (+2 -2) yaml
+F5 modified src/db/client.ts (+3 -0) typescript
+F6 modified src/db/schema.generated.ts (+1 -0) typescript
+F7 added src/payments/keys.ts (+9 -0) typescript
+F8 added src/payments/service.test.ts (+23 -0) typescript
+F9 modified src/payments/service.ts (+16 -5) typescript
+F10 modified src/payments/types.ts (+3 -0) typescript
+F11 modified src/util/money.ts (+2 -1) typescript
+
+U1 db/migrations/0007_payment_idempotency_key.sql F1.H1 +3 -0
+U2 docs/payments.md F2.H1 +6 -0 [docs-file]
+U3 package.json F3.H1 +1 -1 [dependency-version]
+U4 pnpm-lock.yaml F4.H1 +2 -2 [lockfile]
+U5 src/db/client.ts F5.H1 +3 -0 · export const db = {
+U6 src/db/schema.generated.ts F6.H1 +1 -0 · export interface PaymentsRow { [generated]
+U7 src/payments/keys.ts F7.H1 +9 -0
+U8 src/payments/service.test.ts F8.H1 +23 -0 [test-file]
+U9 src/payments/service.ts F9.H1 +16 -5
+U10 src/payments/types.ts F10.H1 +2 -0 · export interface Order {
+U11 src/payments/types.ts F10.H2 +1 -0 · export interface Payment {
+U12 src/util/money.ts F11.H1 +2 -1 [whitespace-only]
+
+story-relevant: 10 units, 73 lines

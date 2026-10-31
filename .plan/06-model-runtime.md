@@ -349,6 +349,9 @@ The MVP UI chooses one profile. Per-role models are editable in an
       cancellation; malformed-output repair
 - [ ] Recorded fixtures for the API runner; live tests opt-in via
       `ANTHROPIC_API_KEY`
+- [ ] Fix: `ModelRouter` stores concurrency limits under the runners-map
+      key but reads them by `runner.info.id` (`router.ts:111` vs `:128`);
+      `for()` crashes when they differ (`it.fails` in `test/router.test.ts`)
 - [x] A fake `claude` binary on PATH emitting recorded JSON / stream-json
       (including tool turns) for the CLI runner tests
 
