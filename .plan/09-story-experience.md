@@ -210,7 +210,7 @@ indented 12–16 spaces, a Dart app, protos) and on synthetic big steps:
 - [ ] Mount far blocks in the background while idle (find-in-page sees only drawn blocks today)
 - [x] Integration review: the story header names the repository by libraryRepo() (a folder with a space was cut), long names end in "…" with the path as tooltip, the dateline has no dangling separators and Export shares its last row on a phone; a hash naming another note of the same step opens it in view; the notes list no longer traps the wheel; the Other changes step has one left edge and room for long paths; the note's Ask box fits a phone; every page sets its tab title
 - [x] Compress deep indentation on phones (Kotlin indented 16 columns leaves ~20 columns of code at 412 px)
-      _≤ 700 px: indentation at half width, slimmer line numbers; wrapped lines start beside their indentation (it is drawn, not typed) and lines longer than the block's columns offer break points, so bovi at 390 px has no empty first rows and no name split (integration, 2026-10-04)_
+      _≤ 700 px: indentation at half width, slimmer line numbers; wrapped lines start beside their indentation (it is drawn, not typed) and lines longer than the block's columns offer break points, so bolt at 390 px has no empty first rows and no name split (integration, 2026-10-04)_
 
 ## TODO
 

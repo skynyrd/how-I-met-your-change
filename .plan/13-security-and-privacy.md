@@ -132,7 +132,7 @@ This story will send code to Anthropic (Claude API, model claude-sonnet-5-5)
 - [x] `EgressPreview` computation in the pipeline (files, bytes, extra
       context, excluded files, recipient, policy line)
       _Computed by the engine (`packages/server/src/engine.ts` `preview()`), not the pipeline.
-      2026-10-04 (flows): it also names the change as resolved (`bovi@85b44e2` and its
+      2026-10-04 (flows): it also names the change as resolved (`bolt@85b44e2` and its
       subject), the models that will read it with their versions and roles, and the
       story-relevant line count (additive optional fields)_
 - [x] Consent store (repo × runner × provider), with revoke in Settings

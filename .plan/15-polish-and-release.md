@@ -73,7 +73,7 @@ Out of scope: the core features owned by Epics 04–12.
       Ink, Dracula, Solarized Light and Gruvbox._
       _2026-10-04 (flows): the input is checked before the page is left (`POST /api/stories`
       answers 400 in plain words: "No folder at …", "This folder isn't a git repository —
-      browse to pick one" with a link, "“HEAD~99” is not a commit in bovi"; GitHub inputs pass
+      browse to pick one" with a link, "“HEAD~99” is not a commit in bolt"; GitHub inputs pass
       through); what was typed is kept. Under the input: the repository bare revisions are
       read in (`GET /api/browse` → `cwdRepo`). Live and failed runs are cards with the
       repository, the change and the models; a failed one can be dismissed (`DELETE
@@ -149,7 +149,7 @@ Out of scope: the core features owned by Epics 04–12.
       red rule, no alert). The running stage turns failed/stopped (no bar, no activity); while
       consent is pending nothing is current; elapsed time is the run's (`createdAt`). Stages
       carry a gutter glyph (✓ done in ink, the mark bar current, ○ pending in ink-3 sans)._
-- [x] The consent preview names the change and the models first ("Change": `bovi@85b44e2 ·
+- [x] The consent preview names the change and the models first ("Change": `bolt@85b44e2 ·
       subject`; "Sent to": "Opus 5.5 for the analysis and writing", "Haiku 4.5 for sorting the
       changes"), and a "Size" row (story-relevant lines); the run heading shows the resolved
       change too
@@ -158,7 +158,7 @@ Out of scope: the core features owned by Epics 04–12.
       the run will ask before any model reads it; a range of several commits is named "3
       commits, up to “…”" instead of its latest subject alone; Cancel shows no progress bar
       before "Not sent", and its "Try again" asks again; a size stop's library card reads "A
-      big change in bovi waits for your OK"_
+      big change in bolt waits for your OK"_
 
 ### Errors & edge states (copy deck + UI)
 - [ ] Source: not found, private without auth, rate limited (with reset

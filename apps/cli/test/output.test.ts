@@ -616,16 +616,16 @@ describe("renderList", () => {
 
   it("tells repositories of the same name apart by their parent folder", () => {
     const text = out.renderList([
-      item({ id: "a1", repo: { name: "bovi", full: "/home/me/work/bovi", kind: "local" } }),
-      item({ id: "a2", repo: { name: "bovi", full: "C:\\code\\forks\\bovi", kind: "local" } }),
+      item({ id: "a1", repo: { name: "bolt", full: "/home/me/work/bolt", kind: "local" } }),
+      item({ id: "a2", repo: { name: "bolt", full: "C:\\code\\forks\\bolt", kind: "local" } }),
       item({ id: "a3", repo: { name: "solo", full: "/home/me/solo", kind: "local" } }),
-      item({ id: "a4", repo: { name: "bovi", full: "/home/me/work/bovi/", kind: "local" } }),
+      item({ id: "a4", repo: { name: "bolt", full: "/home/me/work/bolt/", kind: "local" } }),
     ]);
     const repos = text
       .trimEnd()
       .split("\n")
       .map((l) => l.split(/ {2,}/)[2]);
-    expect(repos).toEqual(["work/bovi", "forks/bovi", "solo", "work/bovi"]);
+    expect(repos).toEqual(["work/bolt", "forks/bolt", "solo", "work/bolt"]);
   });
 
   it("shortens a long repository name to 32 characters", () => {

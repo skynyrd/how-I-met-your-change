@@ -69,7 +69,7 @@ function unknownRefs(prompt: string, schema: z.ZodType, allowed: string[] = []):
 /** Example values the prompts quote on purpose (not fields). */
 const EXAMPLES = [
   // DIAGRAMS: example application names for "group"
-  "venu-app",
+  "menu-app",
   "restaurant-service",
   "payments-lib",
   // TRIAGE: the value of a brief quote's "ref" for the PR description

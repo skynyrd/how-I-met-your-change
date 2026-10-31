@@ -164,10 +164,10 @@ function withStep(
   return raw;
 }
 
-const KT = "services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service";
-const LOYALTY = "services/loyalty-service/src/main/kotlin/com/bovi/loyalty/service";
+const KT = "services/restaurant-service/src/main/kotlin/com/bolt/restaurant/service";
+const LOYALTY = "services/loyalty-service/src/main/kotlin/com/bolt/loyalty/service";
 
-/** A Kotlin method body the way the bovi services indent it (12–16 spaces). */
+/** A Kotlin method body the way the bolt services indent it (12–16 spaces). */
 function intentHunk(step: number, oldStart: number): SynthHunk {
   const c = (text: string): SynthLine => ({ kind: "context", text });
   return {
@@ -242,10 +242,10 @@ export function kotlinStory(): { story: Json; bundle: Json } {
             newStart: 1,
             summary: "Adds RewardReservationCoordinator, which reserves rewards for counter orders",
             lines: [
-              add("package com.bovi.loyalty.service"),
+              add("package com.bolt.loyalty.service"),
               add(""),
-              add("import com.bovi.loyalty.domain.RewardReservation"),
-              add("import com.bovi.loyalty.repository.RewardReservationRepository"),
+              add("import com.bolt.loyalty.domain.RewardReservation"),
+              add("import com.bolt.loyalty.repository.RewardReservationRepository"),
               add(""),
               add("class RewardReservationCoordinator("),
               add("    private val reservations: RewardReservationRepository,"),
@@ -303,9 +303,9 @@ export function kotlinStory(): { story: Json; bundle: Json } {
 }
 
 const BIG_DIRS = [
-  "services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service",
-  "services/loyalty-service/src/main/kotlin/com/bovi/loyalty/service",
-  "services/deals-service/src/main/kotlin/com/bovi/deals/service",
+  "services/restaurant-service/src/main/kotlin/com/bolt/restaurant/service",
+  "services/loyalty-service/src/main/kotlin/com/bolt/loyalty/service",
+  "services/deals-service/src/main/kotlin/com/bolt/deals/service",
 ];
 const BIG_NAMES = [
   "OrderService.kt",

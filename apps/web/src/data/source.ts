@@ -61,7 +61,7 @@ export interface JobDetail {
   createdAt: string;
   /** The change as asked for, then as resolved. */
   source?: SourceRef;
-  /** "bovi@85b44e2" and its subject, once the change is read. */
+  /** "bolt@85b44e2" and its subject, once the change is read. */
   change?: { label: string; subject?: string };
   models?: NonNullable<EgressPreview["models"]>;
   /** Started from the browser, so "Try again" can start it again. */

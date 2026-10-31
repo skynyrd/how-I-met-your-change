@@ -508,7 +508,7 @@ class Writer {
           : "range";
     const date = s.meta.mergedAt ?? s.meta.createdAt;
     const st = this.p.bundle.inventory.stats;
-    // `himyc ~/bovi` tells HEAD: name the commit it was
+    // `himyc ~/bolt` tells HEAD: name the commit it was
     const src =
       s.source.kind === "local-commit"
         ? `${describeSource(s.source, { short: true }).replace(/@[^@]*$/, "")}@${changeRevs(s.source, s.meta).head}`

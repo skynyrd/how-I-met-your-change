@@ -107,7 +107,7 @@ function RunRoute() {
   );
 }
 
-/** "bovi@85b44e2": a commit named by a revision ("HEAD") shows the commit it resolved to. */
+/** "bolt@85b44e2": a commit named by a revision ("HEAD") shows the commit it resolved to. */
 function sourceLabel(story: ChangeStory): string {
   const ref = story.source;
   const head = story.meta.headSha;

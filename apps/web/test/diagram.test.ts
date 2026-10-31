@@ -46,7 +46,7 @@ const menu: DiagramSpec = {
     { from: "resolver", to: "screen", label: "Menu", style: "data" },
   ],
   groups: [
-    { id: "g1", label: "venu-app", nodeIds: ["screen", "resolver"] },
+    { id: "g1", label: "menu-app", nodeIds: ["screen", "resolver"] },
     { id: "g2", label: "restaurant-service", nodeIds: ["api", "db"] },
   ],
 };
@@ -166,7 +166,7 @@ describe("applications as regions in a flow", () => {
 describe("the text alternative", () => {
   it("names each component's application, then the messages in order", () => {
     expect(textAlternative(menu)).toBe(
-      "venu-app: MenuScreen, PublishedMenuResolver. restaurant-service: MenuController, menus table. " +
+      "menu-app: MenuScreen, PublishedMenuResolver. restaurant-service: MenuController, menus table. " +
         "1. Guest → MenuScreen: opens the menu; 2. MenuScreen → PublishedMenuResolver: resolve(); " +
         "3. PublishedMenuResolver → MenuController: GET /menus/published; 4. MenuController → menus table: select published; " +
         "5. menus table → MenuController: rows; 6. MenuController → MenuController: map to MenuDto; " +

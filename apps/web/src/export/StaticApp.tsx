@@ -118,7 +118,7 @@ function StoryRoute({ model, base }: { model: StoryModel; base: string }) {
   return <StoryStepper model={model} basePath={base} storyId={null} />;
 }
 
-/** "bovi@39fb74b": a file read next week names the commit, not what HEAD was. */
+/** "bolt@39fb74b": a file read next week names the commit, not what HEAD was. */
 function sourceLabel(story: ChangeStory): string {
   const short = describeSource(story.source, { short: true });
   return story.source.kind === "local-commit"

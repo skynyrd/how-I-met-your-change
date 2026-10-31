@@ -55,7 +55,7 @@ rule of the system: **the model selects; it never invents coordinates.**
 ## 3. Consent
 
 Before the first model call for a repository, you see an **egress preview**:
-the change (`bovi@85b44e2` and its subject), the models it goes to with their
+the change (`bolt@85b44e2` and its subject), the models it goes to with their
 versions and what each does (`Opus 5.5` for the analysis and writing,
 sorting the changes — one line when they are the same), which repository, how many files and
 kilobytes of diff, its size in story-relevant changed lines, what else is

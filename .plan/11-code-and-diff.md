@@ -143,7 +143,7 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
 - [x] Collapsed mechanical files with reasons. Expand on click
 - [ ] Renamed/moved/binary/mode-change file rows
 - [x] Virtualized rendering for large diffs
-      _2026-10-04: no line virtualization — files far from the viewport are skipped with `content-visibility: auto` (height estimated from the line count) and a hunk is highlighted only once it comes near the viewport (one shared IntersectionObserver). bovi's Diff page: ~80 ms of long tasks (was ~330); a 117-file diff: ~110–170 ms (was ~580–700)_
+      _2026-10-04: no line virtualization — files far from the viewport are skipped with `content-visibility: auto` (height estimated from the line count) and a hunk is highlighted only once it comes near the viewport (one shared IntersectionObserver). bolt's Diff page: ~80 ms of long tasks (was ~330); a 117-file diff: ~110–170 ms (was ~580–700)_
 - [x] Deep links (`#F3:new:41`, `#R5`), plus highlight flash on arrival
       _`#ref=R7` with a highlight flash, centered; `#file-F3` (the story's `diff ↗`, the file tree) opens the file even when collapsed and lands it just below the top bar, re-checked each frame while the files around it render; `#F3:new:41` not yet_
 - [ ] Keyboard: `n`/`p` next or previous file, `]`/`[` next or previous
@@ -151,7 +151,7 @@ DiffView line F3.H2.L3 ◀── unitToConcept[U17] = {conceptId: C3, tier: mean
       region)
       _2026-10-04: `d` and "← Back to the story" go back in history when the story opened the Diff page (`state.from === "story"`; the story restores its place), else to the story's start; `n`/`p`/`]`/`[` not yet_
 - [x] Long lines: a "Wrap lines" toggle (on below a 1600 px window, remembered in `himyc-diff-wrap`); wrapped, a hunk's shared indentation is hidden ("indent −N"), lines hang under their own indent (half width on phones) and lines longer than the code column — at most 60 columns — offer `<wbr>` at member accesses, brackets and commas
-      _2026-10-04 (review): the first row's indent is drawn by `text-indent` and the indentation's spaces are kept hidden in the text (they still copy) — a wrap opportunity after leading spaces or an inline box left an empty first row whenever a line's first name did not fit beside its indent (bovi at 1024 px: 12 such lines). The columns that fit are measured by an invisible line in the files' own styles (`ColumnProbe`), so a 1024 px window offers break points from ~44 columns instead of splitting `lowercas|e()`_
+      _2026-10-04 (review): the first row's indent is drawn by `text-indent` and the indentation's spaces are kept hidden in the text (they still copy) — a wrap opportunity after leading spaces or an inline box left an empty first row whenever a line's first name did not fit beside its indent (bolt at 1024 px: 12 such lines). The columns that fit are measured by an invisible line in the files' own styles (`ColumnProbe`), so a 1024 px window offers break points from ~44 columns instead of splitting `lowercas|e()`_
 - [x] A visually hidden h1 ("Diff of …"); on phones the file list folds away behind "N changed files"
 
 ### Other Changes integration

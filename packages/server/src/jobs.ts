@@ -22,7 +22,7 @@ export interface Job {
   storyId?: string;
   /** The change: as asked for, then as resolved. */
   source?: SourceRef;
-  /** "bovi@85b44e2" and its subject, once the change is read. */
+  /** "bolt@85b44e2" and its subject, once the change is read. */
   change?: { label: string; subject?: string };
   /** The commit the change ends at, once read. */
   headSha?: string;

@@ -2,7 +2,7 @@
  * Prompt assets (Epic 07 D7.6). Versioned: bump PROMPT_VERSION on any change
  * so stage caches invalidate and eval reports stay comparable.
  */
-export const PROMPT_VERSION = "8";
+export const PROMPT_VERSION = "9";
 
 /**
  * Lengths the prompts ask for, in visible characters. They sit clearly below
@@ -122,7 +122,7 @@ export const STRUCTURE = `TASK: design the story's structure.
  */
 export const DIAGRAMS = `Diagrams:
 - Nodes are real components, actors, data or states from this change — never generic boxes like "Frontend → Backend → Database" unless those are literally the pieces involved.
-- "group" names the application, service or library that owns the node: what a developer deploys or opens as a project ("venu-app", "restaurant-service", "payments-lib"). The reader must see where each component runs. Find it in the file paths, the module and package names and the repository; for code outside this repository, in the client, URL, topic or queue the code uses to reach it. Write it as the code or the repository names it. Use the same group for the same application in every diagram of the story. Give a group also when all nodes are in one application. Use "" only for a person (role "actor") or when the owner is not known.
+- "group" names the application, service or library that owns the node: what a developer deploys or opens as a project ("menu-app", "restaurant-service", "payments-lib"). The reader must see where each component runs. Find it in the file paths, the module and package names and the repository; for code outside this repository, in the client, URL, topic or queue the code uses to reach it. Write it as the code or the repository names it. Use the same group for the same application in every diagram of the story. Give a group also when all nodes are in one application. Use "" only for a person (role "actor") or when the owner is not known.
 - "kind": "flow" for a path through a few components (the default); "architecture" for the parts and their connections; "state" for states and their transitions; "sequence" for an end-to-end flow across applications or services, with calls and replies in a fixed order. Use "sequence" only for at least 3 participants and 5 messages. A short path of 2–4 steps is clearer as a "flow".
 - In a "sequence": the nodes are the participants (≤ 7), left to right in the order they first act — the person or the first application at the left. The edges are the messages (≤ 16) in time order, from top to bottom. Each label says what the message does ("GET /menus/published", "returns the published menu"). style "sync" is a call that waits for its reply, "async" is an event or a queue message that does not wait, "data" is a reply that returns data. A message from a node to itself is a step inside that node.`;
 

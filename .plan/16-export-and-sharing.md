@@ -151,7 +151,7 @@ collaboration.
       questions, provenance with model versions (packages/export)
       _review: fits GitHub's 65,536-character PR description (a 181-file change was 640 KB): the whole story when it fits, else as many snippets per step as fit (the notes' code always shows) and a by-file list of the rest; inline code is never rewritten_
 - [x] Review fixes (2026-10-04): file names and summaries name the resolved
-      commit (`bovi-39fb74b`, not `bovi-head`); fonts with a `.woff` fallback
+      commit (`bolt-39fb74b`, not `bolt-head`); fonts with a `.woff` fallback
       (Nord, Gruvbox, Tokyo Night, Rosé Pine) are inlined without it, so no
       theme's page asks for a file outside itself; keys typed in the Export
       menu or dialog no longer move the story behind them (`d` left the page
@@ -164,7 +164,7 @@ collaboration.
       notes"); `markdownInfo()` gives `{markdown, length, limit, fits, level}`
       and the colophon says "fits a pull request description" only when true,
       else states the length (tested with a 150-block story noted on every
-      block and a 266-block one; bovi: 58,416 characters)
+      block and a 266-block one; bolt: 58,416 characters)
       _PR-description shape: "In short" (the seven answers) after the source
       line, each step's code in `<details>`, `answered by` with the served
       model's version, `<` escaped in questions, answers' headings demoted;

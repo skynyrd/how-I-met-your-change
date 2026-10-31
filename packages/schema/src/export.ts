@@ -226,7 +226,7 @@ const RELATIVE = /^(HEAD|@|ORIG_HEAD|FETCH_HEAD)$|[~^]/i;
 
 /**
  * The commit a story's change names, as a short sha when the source used a
- * moving name: `himyc ~/bovi` stores rev "HEAD", the metadata the commit it
+ * moving name: `himyc ~/bolt` stores rev "HEAD", the metadata the commit it
  * resolved to.
  */
 export function changeRevs(
@@ -254,7 +254,7 @@ export function changeRevs(
   }
 }
 
-/** "bovi-5975565", "shop-pr482": the repository and the change, for file names. */
+/** "bolt-5975565", "shop-pr482": the repository and the change, for file names. */
 export function exportBaseName(
   source: SourceRef,
   meta?: { baseSha?: string; headSha?: string },
@@ -266,7 +266,7 @@ export function exportBaseName(
   return slug(base ? `${repo}-${base}-${head}` : `${repo}-${head}`);
 }
 
-/** "bovi-5975565-story.html" */
+/** "bolt-5975565-story.html" */
 export function exportFileName(
   story: { source: SourceRef; meta?: { baseSha?: string; headSha?: string } },
   ext: "html" | "md" | "json",
@@ -295,7 +295,7 @@ export function exportedCode(bundle: DiffBundle): {
 
 const folderOf = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
-/** "acme/shop on GitHub", "bovi (a local repository)": for the privacy summary. */
+/** "acme/shop on GitHub", "bolt (a local repository)": for the privacy summary. */
 export function describeExportRepo(s: SourceRef): string {
   if ("owner" in s) return `${s.owner}/${s.repo} on GitHub`;
   return `${folderOf(s.repoPath)} (a local repository)`;
@@ -355,7 +355,7 @@ export function describeExportChange(story: {
 /**
  * The story as an offline page carries it (D16.5): a teammate reads the
  * change, not this computer. The repository's path becomes its folder name
- * ("/Users/me/Workspace/bovi" → "bovi"); authors keep their names (the page
+ * ("/Users/me/Workspace/bolt" → "bolt"); authors keep their names (the page
  * shows them) but not their emails; cost estimates and token counts are left
  * out. The result is still a valid ChangeStory.
  */

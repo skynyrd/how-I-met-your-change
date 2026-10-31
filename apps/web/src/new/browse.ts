@@ -42,7 +42,7 @@ export function crumbs(path: string): { name: string; path: string }[] {
   return out;
 }
 
-/** The last part of a path: "/home/me/code/bovi" → "bovi". */
+/** The last part of a path: "/home/me/code/bolt" → "bolt". */
 export const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 /**

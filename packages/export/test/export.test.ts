@@ -303,7 +303,7 @@ describe("Markdown export", () => {
     expect(list.level).toBe("note-list");
     expect(step(list.markdown)).not.toContain("```");
     expect(step(list.markdown)).toContain(
-      "- `services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service/order/PaymentIntentService1.kt:24` — In `PaymentIntentService1.kt`, a lunch paid at the counter",
+      "- `services/restaurant-service/src/main/kotlin/com/bolt/restaurant/service/order/PaymentIntentService1.kt:24` — In `PaymentIntentService1.kt`, a lunch paid at the counter",
     );
     expect(step(list.markdown)).toContain("*The code isn't shown here: 40 changes in 10 files — ");
 
@@ -359,10 +359,10 @@ describe("Markdown export", () => {
   it("names a local commit by the sha its revision resolved to", () => {
     const head = ChangeStory.parse({
       ...story,
-      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "HEAD" },
+      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bolt/bolt", rev: "HEAD" },
       meta: { ...story.meta, headSha: "5975565".padEnd(40, "c") },
     });
-    expect(storyToMarkdown(head, bundle)).toContain("**bovi@5975565** · commit");
+    expect(storyToMarkdown(head, bundle)).toContain("**bolt@5975565** · commit");
   });
 
   it("renders a partial story with what it has", () => {
@@ -378,7 +378,7 @@ describe("offline page and story data", () => {
   it("leaves this computer out of the offline page: no repository path, no costs", () => {
     const local = ChangeStory.parse({
       ...story,
-      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "HEAD" },
+      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bolt/bolt", rev: "HEAD" },
       meta: { ...story.meta, authors: [{ name: "Ann", email: "ann@example.com" }] },
       provenance: {
         ...story.provenance,
@@ -401,7 +401,7 @@ describe("offline page and story data", () => {
     const env = buildEnvelope({ story: local, bundle, exportedBy: "engine" });
     expect(ExportEnvelope.parse(env).story.source).toEqual({
       kind: "local-commit",
-      repoPath: "bovi",
+      repoPath: "bolt",
       rev: "HEAD",
     });
     const json = JSON.stringify(env);
@@ -536,7 +536,7 @@ describe("offline page and story data", () => {
           base: "main",
           head: "feat/x",
         },
-        { kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "5975565" },
+        { kind: "local-commit", repoPath: "/Users/me/Workspace/Bolt/bolt", rev: "5975565" },
         {
           kind: "local-range",
           repoPath: "C:\\code\\my app",
@@ -550,7 +550,7 @@ describe("offline page and story data", () => {
       "shop-pr482-story.html",
       "shop-5975565-story.html",
       "shop-main-feat-x-story.html",
-      "bovi-5975565-story.html",
+      "bolt-5975565-story.html",
       "my-app-head-3-head-story.html",
     ]);
   });
@@ -558,19 +558,19 @@ describe("offline page and story data", () => {
   it("names a moving revision (HEAD, HEAD~3, a branch) by the commit it resolved to", () => {
     const meta = { baseSha: "1111111".padEnd(40, "a"), headSha: "39fb74b".padEnd(40, "b") };
     const local = (rev: string) =>
-      exportFileName({ source: { kind: "local-commit", repoPath: "/w/bovi", rev }, meta }, "md");
-    expect(local("HEAD")).toBe("bovi-39fb74b-story.md");
-    expect(local("main")).toBe("bovi-39fb74b-story.md");
-    expect(local("39fb74b".padEnd(40, "b"))).toBe("bovi-39fb74b-story.md");
+      exportFileName({ source: { kind: "local-commit", repoPath: "/w/bolt", rev }, meta }, "md");
+    expect(local("HEAD")).toBe("bolt-39fb74b-story.md");
+    expect(local("main")).toBe("bolt-39fb74b-story.md");
+    expect(local("39fb74b".padEnd(40, "b"))).toBe("bolt-39fb74b-story.md");
     const range = (base: string, head: string) =>
       exportFileName(
-        { source: { kind: "local-range", repoPath: "/w/bovi", base, head, mergeBase: true }, meta },
+        { source: { kind: "local-range", repoPath: "/w/bolt", base, head, mergeBase: true }, meta },
         "html",
       );
     // branch names read better than shas in a range; relative names don't
-    expect(range("main", "feature/lunch")).toBe("bovi-main-feature-lunch-story.html");
-    expect(range("HEAD~3", "HEAD")).toBe("bovi-1111111-39fb74b-story.html");
-    expect(changeRevs({ kind: "local-commit", repoPath: "/w/bovi", rev: "HEAD" }, meta)).toEqual({
+    expect(range("main", "feature/lunch")).toBe("bolt-main-feature-lunch-story.html");
+    expect(range("HEAD~3", "HEAD")).toBe("bolt-1111111-39fb74b-story.html");
+    expect(changeRevs({ kind: "local-commit", repoPath: "/w/bolt", rev: "HEAD" }, meta)).toEqual({
       head: "39fb74b",
     });
   });

@@ -166,7 +166,7 @@ describe("validateStory", () => {
       ],
       edges: [{ from: "a", to: "b" }],
       groups: [
-        { id: "g1", label: "venu-app", nodeIds: ["a", "x"] },
+        { id: "g1", label: "menu-app", nodeIds: ["a", "x"] },
         { id: "g2", label: "restaurant-service", nodeIds: ["b", "a"] },
       ],
     };
@@ -320,7 +320,7 @@ describe("diagram groups and sequence participants", () => {
     ],
     edges: [],
     groups: [
-      { id: "g1", label: "venu-app", nodeIds: ["screen", "resolver", "gone"] },
+      { id: "g1", label: "menu-app", nodeIds: ["screen", "resolver", "gone"] },
       { id: "g2", label: "restaurant-service", nodeIds: ["api", "screen"] },
       { id: "g3", label: "empty", nodeIds: [] },
     ],
@@ -328,10 +328,10 @@ describe("diagram groups and sequence participants", () => {
 
   it("draws only known nodes, each in its first group, and no empty group", () => {
     expect(diagramGroups(spec)).toEqual([
-      { id: "g1", label: "venu-app", nodeIds: ["screen", "resolver"] },
+      { id: "g1", label: "menu-app", nodeIds: ["screen", "resolver"] },
       { id: "g2", label: "restaurant-service", nodeIds: ["api"] },
     ]);
-    expect(groupOfNode(spec).get("screen")?.label).toBe("venu-app");
+    expect(groupOfNode(spec).get("screen")?.label).toBe("menu-app");
     expect(groupOfNode(spec).has("guest")).toBe(false);
   });
 
