@@ -1,4 +1,4 @@
-/* ── the big picture: seven answers ────────────────────── */
+/* the big picture */
 .answers {
   max-width: 60rem;
   margin-top: var(--s-5);
@@ -24,7 +24,6 @@
   margin: 0;
 }
 
-/* each answer a card */
 .qa {
   padding: var(--s-3) var(--s-4);
   border: var(--rule-w) solid var(--rule);
@@ -118,7 +117,7 @@
   color: var(--mark-ink);
 }
 
-/* ── appendix: other changes ────────────────────────────── */
+/* other changes */
 .appendix {
   scroll-margin-top: var(--topbar-h);
 }

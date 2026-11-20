@@ -76,8 +76,7 @@ textarea {
   background: var(--mark-wash-strong);
 }
 
-/* ── one page frame: home, new story, doctor, run, specimen, messages ──
-   Left-aligned with the top bar's brand (the same gutter), one title size. */
+/* Shared page frame, left-aligned with the top bar's brand */
 .page-frame {
   max-width: calc(var(--page-wide) + 2 * var(--s-6));
   margin: 0 auto;
@@ -107,11 +106,7 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-/*
- * A toggle or a switch (Wrap lines, Auto · Split · Unified, Keyboard
- * shortcuts): sentence case and quiet; pressed, it is underlined in the
- * accent. Caps with letter spacing are for kickers and labels only.
- */
+/* Toggles (Wrap lines, Split / Unified): sentence case, underlined in the accent when pressed */
 .control {
   padding: 1px 0;
   border-bottom: 1px solid transparent;

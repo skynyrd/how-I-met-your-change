@@ -1,6 +1,6 @@
-// The story as Markdown (Epic 16): readable on its own and fit for a pull
-// request description — prose, each step's notes beside the code they explain
-// as fenced diff snippets, diagrams as Mermaid, other changes as a table.
+// The story as Markdown, readable on its own and short enough for a pull
+// request description: notes beside fenced diff snippets, diagrams as Mermaid,
+// other changes as a table.
 import {
   type Answer,
   type Block,
@@ -9,10 +9,13 @@ import {
   type CodeRef,
   type Concept,
   changeRevs,
+  type DiagramGroup,
   type DiagramSpec,
   type DiffBundle,
   type DiffLine,
   describeSource,
+  diagramGroups,
+  groupOfNode,
   type Hunk,
   type Inline,
   type InventoryIndex,
@@ -22,6 +25,7 @@ import {
   parseRichText,
   type ResolvedRef,
   resolveRef,
+  sequenceParticipants,
   storyModelNames,
   storyModelsText,
 } from "@himyc/schema";
@@ -29,16 +33,14 @@ import {
 export { PR_DESCRIPTION_LIMIT };
 
 export interface MarkdownOptions {
-  /** Saved questions and answers to append (Epic 12). */
   answers?: Answer[];
-  /** Most lines of one diff snippet before it is shortened (default 40). */
+  /** Default 40. */
   maxSnippetLines?: number;
-  /** Most diff snippets under one step; the code its notes explain always shows (default: all). */
+  /** The code a step's notes explain always shows. Default: all. */
   maxSnippetsPerStep?: number;
   /**
-   * Longest the Markdown may be (default {@link PR_DESCRIPTION_LIMIT}). Above
-   * it the story is told with less code, level by level (see {@link MarkdownLevel});
-   * `Infinity` keeps every snippet.
+   * Default {@link PR_DESCRIPTION_LIMIT}. Above it the story is told with less
+   * code, level by level (see {@link MarkdownLevel}); `Infinity` keeps every snippet.
    */
   maxLength?: number;
 }
@@ -46,25 +48,24 @@ export interface MarkdownOptions {
 /**
  * How much code the Markdown shows, from all of it to none:
  * - `whole`: every change of every step (long snippets shortened to 40 lines);
- * - `snippets`: shorter snippets, and only as many per step as fit — the code
- *   the notes explain always shows, the rest is listed by file;
+ * - `snippets`: shorter snippets, as many per step as fit (the code the notes
+ *   explain always shows, the rest is listed by file);
  * - `noted-lines`: only the lines the notes point at (±2), the rest listed;
- * - `note-list`: the notes as `path:line — note` bullets, no code;
+ * - `note-list`: the notes as `path:line: note` bullets, no code;
  * - `capped-notes`: the first notes of each step, then "…and N more notes".
  */
 export type MarkdownLevel = "whole" | "snippets" | "noted-lines" | "note-list" | "capped-notes";
 
 export interface MarkdownInfo {
   markdown: string;
-  /** Characters (UTF-16 code units, as GitHub and JavaScript count them). */
+  /** UTF-16 code units, as GitHub and JavaScript count them. */
   length: number;
-  /** The length it had to fit (default: GitHub's PR description limit). */
   limit: number;
   fits: boolean;
   level: MarkdownLevel;
 }
 
-/** Most lines of one snippet: in full, then shorter and shorter until the story fits. */
+/** Snippet lengths to try, longest first, until the story fits. */
 const SNIPPET_LINES = [40, 24, 16, 10];
 /** Lines kept around a noted line at the `noted-lines` level. */
 const NOTED_RADIUS = 2;
@@ -120,19 +121,13 @@ const plural = (n: number, word: string) =>
   `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 const hunkOf = (lineId: string) => lineId.split(".").slice(0, 2).join(".");
 
-/**
- * Which models wrote the story, by readable name: the writing models first,
- * then the ones that sorted the changes (["Opus 5.5", "Haiku 4.5"]).
- */
+/** Writing models first, then sorting ones: ["Opus 5.5", "Haiku 4.5"]. */
 export function storyModels(story: ChangeStory): string[] {
   const { writing, sorting } = storyModelNames(story.provenance.stages);
   return [...new Set([...writing, ...sorting])];
 }
 
-/**
- * Headings inside a saved answer sit under the question, not beside the
- * story's own sections: `# x` becomes `#### x`. Code fences are left alone.
- */
+/** `# x` becomes `#### x` so an answer's headings sit under its question. Code fences are left alone. */
 function demoteHeadings(md: string): string {
   let fenceMark: string | null = null;
   return md
@@ -152,18 +147,17 @@ function demoteHeadings(md: string): string {
     .join("\n");
 }
 
-/** A step's code: its changes, the notes on them, and the unchanged code it cites. */
 interface StepCode {
   hunkIds: string[];
   notes: { at: string; text: string }[];
-  /** Hunks a note points into: their code always shows (until no code shows at all). */
+  /** Hunks a note points into; their code always shows (until no code shows at all). */
   noted: Set<string>;
   contextRefs: string[];
   /** Lines worth keeping when a snippet is shortened. */
   interesting: Set<string>;
 }
 
-/** What every rendering of one story shares: indexes, numbering, claims, steps' code. */
+/** What every rendering of one story shares. */
 class Prepared {
   readonly idx: InventoryIndex;
   readonly refs = new Map<string, CodeRef>();
@@ -172,7 +166,7 @@ class Prepared {
   readonly claims = new Map<string, Claim>();
   readonly context = new Map<string, Map<number, string>>();
   readonly code = new Map<string, StepCode>();
-  /** Most hunks without a note, and most notes, one step has (bounds of the searches below). */
+  /** Upper bounds for the searches in storyToMarkdown. */
   readonly maxUnnoted: number;
   readonly maxNotes: number;
 
@@ -219,7 +213,6 @@ class Prepared {
     return r?.ok ? r.value : null;
   }
 
-  /** The hunks of a step's units, refs and notes, in that order. */
   private stepCode(c: Concept): StepCode {
     const hunkIds: string[] = [];
     const add = (id: string | undefined) => id && !hunkIds.includes(id) && hunkIds.push(id);
@@ -266,11 +259,9 @@ class Writer {
   get idx() {
     return this.p.idx;
   }
-  /** Lines of one snippet. */
   get maxLines() {
     return this.level.kind === "snippets" ? this.level.lines : SNIPPET_LINES.at(-1)!;
   }
-  /** Code fences for steps' changes and cited code (not at the note-list levels). */
   get showsCode() {
     return this.level.kind === "snippets" || this.level.kind === "noted-lines";
   }
@@ -290,8 +281,6 @@ class Writer {
     const lines = r.startLine === r.endLine ? `${r.startLine}` : `${r.startLine}–${r.endLine}`;
     return `${base}:${lines}${r.side === "old" && !r.isContext ? " (before)" : ""}`;
   }
-
-  // ── rich text ───────────────────────────────────────────────────
 
   inline(xs: Inline[]): string {
     let out = "";
@@ -348,8 +337,6 @@ class Writer {
       )
       .join("\n\n");
   }
-
-  // ── code ────────────────────────────────────────────────────────
 
   diffLine(l: DiffLine): string {
     return `${l.kind === "add" ? "+" : l.kind === "del" ? "-" : " "}${l.text}`;
@@ -452,25 +439,8 @@ class Writer {
     );
   }
 
-  // ── diagrams ────────────────────────────────────────────────────
-
   mermaid(d: DiagramSpec, title?: string) {
-    const id = new Map(d.nodes.map((n, i) => [n.id, `n${i}`]));
-    const q = (s: string) => s.replace(/"/g, "#quot;").replace(/[<>]/g, " ");
-    const mark: Record<string, string> = { added: " (new)", removed: " (removed)", failing: " ✕" };
-    const lines = [d.kind === "state" || d.nodes.length <= 3 ? "flowchart LR" : "flowchart TD"];
-    for (const n of d.nodes)
-      lines.push(
-        `  ${id.get(n.id)}["${q(n.label)}${n.sublabel ? `<br/><small>${q(n.sublabel)}</small>` : ""}${mark[n.status ?? ""] ?? ""}"]`,
-      );
-    for (const e of d.edges) {
-      const a = id.get(e.from);
-      const b = id.get(e.to);
-      if (!a || !b) continue;
-      const arrow = e.style === "async" || e.status === "removed" ? "-.->" : "-->";
-      const label = [e.label, mark[e.status ?? ""]?.trim()].filter(Boolean).join(" ");
-      lines.push(`  ${a} ${arrow}${label ? `|"${q(label)}"|` : ""} ${b}`);
-    }
+    const lines = d.kind === "sequence" ? sequenceMermaid(d) : flowMermaid(d);
     const head = title ?? d.title;
     this.push(...(head ? [`*${head}*`, ""] : []), "```mermaid", ...lines, "```");
     if (d.caption) this.push(this.rich(d.caption));
@@ -507,8 +477,6 @@ class Writer {
     return ids;
   }
 
-  // ── chapters ────────────────────────────────────────────────────
-
   header() {
     const s = this.story;
     const kind =
@@ -519,7 +487,7 @@ class Writer {
           : "range";
     const date = s.meta.mergedAt ?? s.meta.createdAt;
     const st = this.p.bundle.inventory.stats;
-    // `himyc ~/bovi` tells HEAD: name the commit it was
+    // `himyc ~/bolt` tells HEAD: name the commit it was
     const src =
       s.source.kind === "local-commit"
         ? `${describeSource(s.source, { short: true }).replace(/@[^@]*$/, "")}@${changeRevs(s.source, s.meta).head}`
@@ -577,7 +545,7 @@ class Writer {
     if (!p) return;
     this.push(`## ${this.p.numeral.get("problem")} · The problem`);
     this.push(`**${this.rich(p.headline)}**`);
-    this.push(`*${PERSPECTIVE[p.perspective] ?? ""} — ${EVIDENCE[p.evidenceSummary] ?? ""}.*`);
+    this.push(`*${PERSPECTIVE[p.perspective] ?? ""} · ${EVIDENCE[p.evidenceSummary] ?? ""}.*`);
     this.push(this.rich(p.affected));
     this.blocks(p.body, true);
     for (const r of this.citedRefs(p.body)) this.refSnippet(r);
@@ -614,7 +582,7 @@ class Writer {
         : []),
       ...(contextRefs.length ? [plural(contextRefs.length, "excerpt")] : []),
     ].join(", and ");
-    // folded: a pull request's reader opens the code they want
+    // folded, so a PR reader opens only the code they want
     this.push("<details>", `<summary>The code: ${what}</summary>`);
 
     if (this.level.kind === "snippets" || this.level.kind === "noted-lines") {
@@ -636,7 +604,7 @@ class Writer {
         if (here.length)
           this.push(
             here
-              .map((a) => `${++n}. **${this.noteLine(a.at, false)}** — ${this.noteText(a.text)}`)
+              .map((a) => `${++n}. **${this.noteLine(a.at, false)}**: ${this.noteText(a.text)}`)
               .join("\n"),
           );
       }
@@ -652,13 +620,13 @@ class Writer {
       if (listed.length)
         this.push(
           listed
-            .map((a) => `- ${inlineCode(this.noteLine(a.at, true))} — ${this.noteText(a.text)}`)
+            .map((a) => `- ${inlineCode(this.noteLine(a.at, true))}: ${this.noteText(a.text)}`)
             .join("\n"),
         );
       const more = notes.length - listed.length;
       if (more) {
         this.trimmed += more;
-        this.push(`*…and ${plural(more, "more note")} — the offline page (.html) has them all.*`);
+        this.push(`*…and ${plural(more, "more note")}; the offline page (.html) has them all.*`);
       }
       this.notShown(hunkIds, "The code isn't shown here");
     }
@@ -681,7 +649,6 @@ class Writer {
     return this.rich(text).replace(/\n+/g, " ");
   }
 
-  /** A step's changes that aren't shown, by file. */
   notShown(hunkIds: string[], lead: string) {
     const hunks = hunkIds.flatMap((id) => this.idx.hunkById.get(id) ?? []);
     if (!hunks.length) return;
@@ -699,7 +666,7 @@ class Writer {
     const list = [...files].slice(0, 6).map(([p, f]) => `${inlineCode(p)} +${f.add} −${f.del}`);
     const more = files.size > 6 ? `, and ${files.size - 6} more` : "";
     this.push(
-      `*${lead}: ${plural(hunks.length, lead.startsWith("Also") ? "more change" : "change")} in ${plural(files.size, "file")} — ${list.join(", ")}${more}.*`,
+      `*${lead}: ${plural(hunks.length, lead.startsWith("Also") ? "more change" : "change")} in ${plural(files.size, "file")} (${list.join(", ")}${more}).*`,
     );
   }
 
@@ -762,7 +729,7 @@ class Writer {
     }
   }
 
-  /** Footnotes for the claims the text marked: the claim and its evidence. */
+  /** Footnotes for the claims the text marked, with their evidence. */
   footnotes() {
     const LEVEL: Record<string, string> = {
       observed: "Observed",
@@ -785,12 +752,12 @@ class Writer {
       const why = [sources.join("; "), ev.reasoning ?? ""].filter(Boolean).join(". ");
       // claim text may itself carry tokens; never nest footnotes
       const text = this.rich(c.text.replace(/\{\{claim:[^}]+\}\}/g, "")).replace(/\n+/g, " ");
-      return `[^${id}]: ${text} *${LEVEL[ev.level] ?? ev.level}*${why ? ` — ${why.replace(/\s+/g, " ")}` : ""}`;
+      return `[^${id}]: ${text} *${LEVEL[ev.level] ?? ev.level}*${why ? ` · ${why.replace(/\s+/g, " ")}` : ""}`;
     });
     if (defs.length) this.push(defs.join("\n"));
   }
 
-  /** What the shortened Markdown leaves out, said truthfully. */
+  /** What the shortened Markdown leaves out. */
   shortened(): string {
     switch (this.level.kind) {
       case "snippets":
@@ -864,9 +831,8 @@ function levelName(level: Level): MarkdownLevel {
 }
 
 /**
- * The story as Markdown, and how it fits: the most code that keeps it under
- * `maxLength` (default: GitHub's 65,536-character PR description), with a
- * colophon that says truthfully whether it fits a pull request description.
+ * Shows the most code that keeps the Markdown under `maxLength`, with a
+ * colophon that says whether it fits a pull request description.
  */
 export function markdownInfo(
   story: ChangeStory,
@@ -877,10 +843,9 @@ export function markdownInfo(
   const answers = opts.answers ?? [];
   const limit = opts.maxLength ?? PR_DESCRIPTION_LIMIT;
 
-  /** The Markdown at this level, its colophon true to its length. */
   const final = (level: Level, md = render(p, answers, level, null)): string => {
     if (md.length <= PR_DESCRIPTION_LIMIT) return md;
-    // too long for GitHub: say so, with the length the saying makes
+    // the colophon states the length, and stating it changes the length: iterate
     let n = md.length;
     let out = md;
     for (let i = 0; i < 4; i++) {
@@ -897,7 +862,6 @@ export function markdownInfo(
     fits: md.length <= limit,
     level: levelName(level),
   });
-  /** The Markdown at this level when it fits the limit, else null. */
   const attempt = (level: Level): string | null => {
     const md = render(p, answers, level, null);
     if (md.length <= PR_DESCRIPTION_LIMIT) return md.length <= limit ? md : null;
@@ -930,7 +894,7 @@ export function markdownInfo(
     attempt({ kind: "capped-notes", notes }),
   );
   if (capped) return info({ kind: "capped-notes", notes: capped.n }, capped.md);
-  // even the shortest telling is too long: say how long it is
+  // even the shortest version is too long
   const last: Level = { kind: "capped-notes", notes: 0 };
   return info(last, final(last));
 }
@@ -950,11 +914,74 @@ function search(hi: number, at: (n: number) => string | null): { n: number; md: 
   return best;
 }
 
-/** The whole story as Markdown, short enough for a pull request description. */
 export function storyToMarkdown(
   story: ChangeStory,
   bundle: DiffBundle,
   opts: MarkdownOptions = {},
 ): string {
   return markdownInfo(story, bundle, opts).markdown;
+}
+
+const MARK: Record<string, string> = { added: " (new)", removed: " (removed)", failing: " ✕" };
+
+/** A flowchart; each application is a subgraph around its nodes. */
+function flowMermaid(d: DiagramSpec): string[] {
+  const id = new Map(d.nodes.map((n, i) => [n.id, `n${i}`]));
+  const q = (s: string) => s.replace(/"/g, "#quot;").replace(/[<>]/g, " ");
+  const node = (n: DiagramSpec["nodes"][number]) =>
+    `${id.get(n.id)}["${q(n.label)}${n.sublabel ? `<br/><small>${q(n.sublabel)}</small>` : ""}${MARK[n.status ?? ""] ?? ""}"]`;
+  const lines = [d.kind === "state" || d.nodes.length <= 3 ? "flowchart LR" : "flowchart TD"];
+  const groups = diagramGroups(d);
+  const owned = groupOfNode(d);
+  groups.forEach((g, i) => {
+    lines.push(`  subgraph g${i}["${q(g.label)}"]`);
+    for (const n of d.nodes) if (owned.get(n.id)?.id === g.id) lines.push(`    ${node(n)}`);
+    lines.push("  end");
+  });
+  for (const n of d.nodes) if (!owned.has(n.id)) lines.push(`  ${node(n)}`);
+  for (const e of d.edges) {
+    const a = id.get(e.from);
+    const b = id.get(e.to);
+    if (!a || !b) continue;
+    const arrow = e.style === "async" || e.status === "removed" ? "-.->" : "-->";
+    const label = [e.label, MARK[e.status ?? ""]?.trim()].filter(Boolean).join(" ");
+    lines.push(`  ${a} ${arrow}${label ? `|"${q(label)}"|` : ""} ${b}`);
+  }
+  return lines;
+}
+
+/**
+ * A sequence diagram, numbered like the reader's: each application is a box
+ * around its participants; a call is a solid arrow, a reply with data a
+ * dashed one, an event an open arrow.
+ */
+function sequenceMermaid(d: DiagramSpec): string[] {
+  const id = new Map(d.nodes.map((n, i) => [n.id, `n${i}`]));
+  // `;` and `#` end a statement or start an entity; `<`, `>` read as markup
+  const t = (s: string) => s.replace(/[;#<>\n]/g, " ").trim();
+  const lines = ["sequenceDiagram", "  autonumber"];
+  const owned = groupOfNode(d);
+  let box: DiagramGroup | undefined;
+  for (const n of sequenceParticipants(d)) {
+    const g = owned.get(n.id);
+    if (g !== box) {
+      if (box) lines.push("  end");
+      // "transparent" first, so a name that starts with a color stays a name
+      if (g) lines.push(`  box transparent ${t(g.label)}`);
+      box = g;
+    }
+    lines.push(
+      `${box ? "    " : "  "}${n.role === "actor" ? "actor" : "participant"} ${id.get(n.id)} as ${t(n.label)}${MARK[n.status ?? ""] ?? ""}`,
+    );
+  }
+  if (box) lines.push("  end");
+  for (const e of d.edges) {
+    const a = id.get(e.from);
+    const b = id.get(e.to);
+    if (!a || !b) continue;
+    const arrow = e.style === "async" ? "-)" : e.style === "data" ? "-->>" : "->>";
+    const label = [e.label, MARK[e.status ?? ""]?.trim()].filter(Boolean).join(" ");
+    lines.push(`  ${a}${arrow}${b}: ${t(label) || "·"}`);
+  }
+  return lines;
 }

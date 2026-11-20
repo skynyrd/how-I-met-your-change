@@ -1,10 +1,7 @@
 /*
- * Syntax colors (D11.1): a token's class (code/syntax.ts) names a role, and
- * the active theme (design/themes.ts) colors it with its `--syn-*` variable.
- *
- * Plain tokens render as bare text (Tok.tsx), so lines of code carry the
- * plain color themselves: the story's diff lines ([data-line], SplitDiff)
- * here; the Diff page's and code excerpts' text cells in their own modules.
+ * A token's class names a role; the active theme colors it with its `--syn-*`
+ * variable. Plain tokens render as bare text (Tok.tsx), so code lines set the
+ * plain color themselves.
  */
 [data-line],
 .syn-fg {

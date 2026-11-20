@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Local data dir, story/stage cache, settings, secrets",
+  "description": "Local data directory: story library, stage cache, settings, secrets",
   "exports": {
     ".": "./src/index.ts"
   },

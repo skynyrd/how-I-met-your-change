@@ -1,15 +1,9 @@
-/*
- * The Diff page: a file list panel on the left (sticky, its own scroll),
- * the files as cards on the right. Phones: the list folds away above them.
- */
 .page {
   --side-w: 18.5rem;
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
   min-height: calc(100dvh - var(--topbar-h));
 }
-
-/* ── the file list ─────────────────────────────────────────── */
 
 .side {
   position: sticky;
@@ -196,8 +190,6 @@
   color: var(--ink-2);
 }
 
-/* ── the files ─────────────────────────────────────────────── */
-
 .main {
   position: relative;
   min-width: 0;
@@ -279,8 +271,6 @@
   flex-direction: column;
   gap: var(--s-4);
 }
-
-/* ── phones and narrow windows ─────────────────────────────── */
 
 @media (max-width: 900px) {
   .page {

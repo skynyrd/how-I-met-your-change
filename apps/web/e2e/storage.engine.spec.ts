@@ -364,7 +364,7 @@ test.describe("export file names", () => {
         .analyze()
         .then((r) => r.violations);
     expect(await axe()).toEqual([]);
-    await page.getByRole("button", { name: "Browse…" }).click();
+    await folderCard(page).getByRole("button", { name: "Browse…" }).click();
     await expect(page.getByRole("dialog", { name: "Choose a folder" })).toBeVisible();
     expect(await axe()).toEqual([]);
   });

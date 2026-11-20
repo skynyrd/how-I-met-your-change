@@ -42,11 +42,11 @@ function repoAt(prefix: string) {
 /** One commit of 60 Kotlin services, 140 lines each, 16 spaces deep: 8,400 lines. */
 function bigKotlinRepo(): string {
   const r = repoAt("himyc-flows-big-");
-  r.commit("base", { "README.md": "bovi\n" });
+  r.commit("base", { "README.md": "bolt\n" });
   const files: Record<string, string> = {};
   for (let f = 0; f < 60; f++)
-    files[`services/orders/src/main/kotlin/bovi/orders/OrderService${f}.kt`] = [
-      `package bovi.orders.s${f}`,
+    files[`services/orders/src/main/kotlin/bolt/orders/OrderService${f}.kt`] = [
+      `package bolt.orders.s${f}`,
       "",
       `class OrderService${f}(private val repository: OrderRepository) {`,
       "    fun total(orderId: String, tenantId: String): Int {",
@@ -99,7 +99,6 @@ test("a big change: the stop names its size, and 'Tell it anyway' tells it", asy
   test.setTimeout(150_000);
   const repo = bigKotlinRepo();
   await withToken(page, `/new?path=${encodeURIComponent(repo)}`);
-  // a repository opens straight at its history
   await page
     .getByRole("list", { name: "Commits" })
     .getByRole("button", { name: /Split order totals/ })
@@ -107,13 +106,13 @@ test("a big change: the stop names its size, and 'Tell it anyway' tells it", asy
   await page.getByRole("button", { name: "Tell the story →" }).first().click();
   const consent = page.getByRole("region", { name: "Before anything is sent" });
   await expect(consent).toContainText("8,400 changed lines to read");
-  // the size is above the limit: the preview says what comes before any model reads it
+  // above the limit: the preview warns before any model reads it
   await expect(consent).toContainText("More than the 8,000 stories work best with");
   await consent.getByRole("button", { name: "Send and tell the story" }).click();
 
   const stop = page.getByRole("region", { name: "This change is big" });
   await expect(stop).toContainText(
-    "This change has 8,400 story-relevant lines in 60 changes — stories work best below 8,000.",
+    "This change has 8,400 story-relevant lines in 60 changes. Stories work best below 8,000.",
     { timeout: 30_000 },
   );
   await expect(page.getByRole("alert")).toHaveCount(0); // a decision, not an error
@@ -123,13 +122,12 @@ test("a big change: the stop names its size, and 'Tell it anyway' tells it", asy
   );
   const before = page.url();
   await stop
-    .getByRole("button", { name: "Tell it anyway — takes longer and uses more of your plan" })
+    .getByRole("button", { name: "Tell it anyway (takes longer and uses more of your plan)" })
     .click();
   await expect(page).not.toHaveURL(before);
   await expect(page).toHaveURL(/\/run\/[0-9a-f-]{36}$/);
   await expect(page).toHaveURL(/\/s\/[0-9a-f]{16}$/, { timeout: 120_000 });
   await expect(page.locator("main[data-kind='problem']")).toBeVisible();
-  // the stopped run made way: Back doesn't return to it (the new run replaced it)
 });
 
 test("Stop is calm, and 'Try again' starts a new run that finishes", async ({ page }) => {
@@ -141,7 +139,6 @@ test("Stop is calm, and 'Try again' starts a new run that finishes", async ({ pa
   await page.getByRole("button", { name: "Send and tell the story" }).click();
   const progress = page.getByRole("list", { name: "Progress" });
   await expect(progress.locator('li[data-state="current"]').first()).toBeVisible();
-  // Stop sits next to the overall bar
   const bar = await page.getByRole("progressbar", { name: "Overall progress" }).boundingBox();
   const stopButton = page.getByRole("button", { name: "Stop" });
   const at = await stopButton.boundingBox();
@@ -177,7 +174,6 @@ test("browse: one pick per tab, a live range, and a slim bar that tells the pick
   const commits = page.getByRole("list", { name: "Commits" }).getByRole("button");
   await expect(commits).toHaveCount(40);
 
-  // a range of one point can't be told, and says why
   await page.getByRole("tab", { name: "A range" }).click();
   await page.getByRole("textbox", { name: "From", exact: true }).fill("main");
   await page.getByRole("textbox", { name: "To", exact: true }).fill("main");
@@ -188,7 +184,7 @@ test("browse: one pick per tab, a live range, and a slim bar that tells the pick
   await expect(step3.getByRole("button", { name: "Tell the story →" })).toBeEnabled();
   await expect(step3).toContainText(`${name} HEAD~2..main`);
 
-  // the commits tab keeps its own pick: none yet, so no step 3
+  // the commits tab keeps its own pick (none yet)
   await page.getByRole("tab", { name: "A commit" }).click();
   await expect(step3).toHaveCount(0);
   const twentyFirst = commits.nth(20); // the list is newest first: commit 20
@@ -196,14 +192,14 @@ test("browse: one pick per tab, a live range, and a slim bar that tells the pick
   await twentyFirst.click();
   await expect(twentyFirst).toHaveAttribute("aria-pressed", "true");
 
-  // step 3 is far below: the slim bar carries the pick, the models and the button
+  // step 3 is far below, so the slim bar carries the pick, the models and the button
   const bar = page.getByRole("complementary", { name: "The change you picked" });
   await expect(bar).toBeVisible();
   await expect(bar).toContainText(`${name}@${shas[19]!.slice(0, 7)}`);
   await expect(bar).toContainText(
     "Opus 5.5 · default effort for the analysis, writing and sorting",
   );
-  // the models are never cut short: the pick gives way first, on a phone too
+  // the pick gives way before the models get cut, on a phone too
   const clipped = () =>
     bar
       .getByText("Opus 5.5 · default effort for the analysis, writing and sorting")
@@ -226,7 +222,6 @@ test("browse: one pick per tab, a live range, and a slim bar that tells the pick
   await consent.getByRole("button", { name: "Send and tell the story" }).click();
   await expect(page).toHaveURL(/\/s\/[0-9a-f]{16}$/, { timeout: 60_000 });
 
-  // back in the browser, the commit says it has a story
   await withToken(page, `/new?path=${encodeURIComponent(r.dir)}`);
   const told = page
     .getByRole("list", { name: "Commits" })
@@ -289,7 +284,6 @@ test("back to the library lands where the reader left it", async ({ page, reques
   await page.waitForTimeout(150); // the position is kept as the page scrolls
   const scrolled = await page.evaluate(() => scrollY);
 
-  // open a story whose card is on screen
   const links = library.getByRole("link");
   let opened = false;
   for (let i = 0; i < (await links.count()) && !opened; i++) {

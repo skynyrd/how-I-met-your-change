@@ -1,6 +1,4 @@
-/* The story reader's smaller pieces: the notes list and the Files overview. */
-
-/* ── the walkthrough, as a list beside the code ─────────── */
+/* the notes list */
 .note-list {
   display: grid;
   gap: 1px;
@@ -186,7 +184,7 @@
   border-bottom: var(--rule-w) solid var(--rule);
 }
 
-/* ── Files (14) ─────────────────────────────────────────── */
+/* Files (14) */
 .files {
   position: relative;
   flex: none;

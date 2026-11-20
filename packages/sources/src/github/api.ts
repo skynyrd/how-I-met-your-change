@@ -15,6 +15,15 @@ export interface PullInfo {
   state: string;
   base: { sha: string; ref: string };
   head: { sha: string; ref: string };
+  /** The commit a merged pull request became on its base branch. */
+  merge_commit_sha?: string | null;
+  commits?: number;
+}
+
+export interface RepoInfo {
+  /** The size of the whole repository on GitHub, in KB. */
+  size: number;
+  default_branch: string;
 }
 
 export interface CommitApiInfo {
@@ -34,7 +43,7 @@ export interface IssueInfo {
   pull_request?: unknown;
 }
 
-/** Thin GitHub REST client with typed error mapping (Epic 04). */
+/** Thin GitHub REST client with typed error mapping. */
 export class GitHubApi {
   private readonly fetch: FetchLike;
   private readonly baseUrl: string;
@@ -99,6 +108,9 @@ export class GitHubApi {
     });
   }
 
+  repo(owner: string, repo: string, signal?: AbortSignal) {
+    return this.get<RepoInfo>(`/repos/${owner}/${repo}`, signal);
+  }
   pull(owner: string, repo: string, n: number, signal?: AbortSignal) {
     return this.get<PullInfo>(`/repos/${owner}/${repo}/pulls/${n}`, signal);
   }
@@ -114,7 +126,7 @@ export class GitHubApi {
 }
 
 /**
- * Same-repo issue references in PR/commit text (A5): "#12", "fixes #12",
+ * Same-repo issue references in PR/commit text: "#12", "fixes #12",
  * "GH-12", and https://github.com/<owner>/<repo>/issues/12.
  */
 export function issueRefs(text: string, owner: string, repo: string, self?: number): number[] {

@@ -7,17 +7,17 @@ import { SYNTAX_CLASSES, shikiLang, type Tok } from "./syntax";
 export { SYNTAX_CLASSES, type SyntaxClass, type Tok } from "./syntax";
 
 /**
- * Syntax highlighting (D11.1). Shiki runs in a worker (code/highlight.worker.ts);
- * only when no worker can run (tests, a failed worker) does it run here, on
- * the main thread. Tokens carry a class (code/syntax.ts), which code/syntax.css
- * colors with the theme's `--syn-*` variables. The offline page highlights
- * from precomputed tokens only (below).
+ * Syntax highlighting. Shiki runs in a worker (code/highlight.worker.ts) and
+ * falls back to the main thread only when no worker can run (tests, a failed
+ * worker). Tokens carry a class from code/syntax.ts that code/syntax.css
+ * colors with the theme's `--syn-*` variables. The offline page uses
+ * precomputed tokens only.
  */
 
 keepCodeFacesWarm();
 
 const cache = new Map<string, Tok[][]>();
-/** Requests in flight, shared by every view of the same code. */
+/** In-flight requests, shared by every view of the same code. */
 const inflight = new Map<string, Promise<Tok[][] | null>>();
 /** Languages Shiki does not know (asked once). */
 const unknown = new Set<string>();
@@ -29,9 +29,8 @@ const onMainThread = async (code: string, lang: string) => {
 };
 
 /**
- * Requests made in one task (one render's effects) share a generation;
- * later generations — the view the reader just opened — are highlighted and
- * delivered first.
+ * Requests made in one task (one render's effects) share a generation. Newer
+ * generations (the view the reader just opened) are highlighted first.
  */
 let generation = 0;
 let generationOpen = false;
@@ -60,7 +59,6 @@ async function highlight(code: string, lang: string): Promise<Tok[][] | null> {
 
 const keyOf = (code: string, language: string) => `${shikiLang(language)}\u0000${code}`;
 
-/** Code no highlighter will color: no language, plain text, or one Shiki does not know. */
 const plain = (language: string) => {
   const lang = shikiLang(language);
   return !lang || lang === "text" || unknown.has(lang);
@@ -84,11 +82,10 @@ export async function tokenize(code: string, language: string): Promise<Tok[][] 
   return out;
 }
 
-/** Tokens already at hand: precomputed, or highlighted before. */
 const peek = (code: string, language: string): Tok[][] | null =>
   precomputed ? fromPrecomputed(code, language) : (cache.get(keyOf(code, language)) ?? null);
 
-/** About eight blocks' tokens per frame (code/delivery.ts). */
+/** About eight blocks' tokens per frame. */
 const deliver = createDelivery({ perFrame: 8, nextFrame });
 
 /** Tokens for a list of lines, or null while loading / for unknown languages. */
@@ -105,8 +102,7 @@ export function useTokens(lines: string[], language: string): Tok[][] | null {
       );
       return;
     }
-    // nothing will arrive: no highlighter for this code (or the offline
-    // page's table has no colors for it) — no delivery to wait for
+    // no highlighter for this code (or no precomputed colors): nothing will arrive
     if (precomputed || plain(language)) return;
     let alive = true;
     const generation = currentGeneration();
@@ -129,9 +125,8 @@ export function useTokens(lines: string[], language: string): Tok[][] | null {
   return state.code === code && state.language === language ? state.tokens : peek(code, language);
 }
 
-// ── precomputed tokens (Epic 16, D16.3) ─────────────────────────────
-// The offline page ships no Shiki: the exporting reader tokenizes every diff
-// line with the code above and embeds the result; the page looks lines up.
+// Precomputed tokens. The offline page ships no Shiki: the exporting reader
+// tokenizes every diff line with the code above and embeds the result.
 
 const BOLD = 16;
 const ITALIC = 32;
@@ -223,9 +218,9 @@ export function installPrecomputedTokens(table: TokenTable) {
 }
 
 /**
- * Tokens for export: each block is highlighted as a whole (so multi-line
- * strings and comments color right), then stored per line. Plain lines are
- * left out — the page shows them plain anyway.
+ * Tokens for export. Each block is highlighted as a whole so multi-line
+ * strings and comments color right, then stored per line. Plain lines are
+ * left out.
  */
 export async function precomputeTokens(
   blocks: { language: string; lines: string[] }[],

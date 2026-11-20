@@ -1,5 +1,4 @@
-// The two fonts (SIL Open Font License, self-hosted via Fontsource): Inter for
-// the UI and the prose, JetBrains Mono for code.
+// Self-hosted via Fontsource (SIL Open Font License).
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/inter/wght-italic.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";

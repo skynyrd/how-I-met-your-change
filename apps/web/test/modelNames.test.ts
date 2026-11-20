@@ -50,10 +50,10 @@ describe("model names in the reader", () => {
     const pinned = byFamily(offered.slice(4));
     expect(aliases.map((m) => m.id)).toEqual(["opus", "sonnet", "haiku", "fable"]);
     expect(pinned.map((m) => optionLabel(m, true))).toEqual([
-      "Opus 5.5 — claude-opus-5-5",
-      "Sonnet 5.5 — claude-sonnet-5-5",
-      "Haiku 4.5 — claude-haiku-4-5-20251001",
-      "Fable 5.1 — claude-fable-5-1",
+      "Opus 5.5 (claude-opus-5-5)",
+      "Sonnet 5.5 (claude-sonnet-5-5)",
+      "Haiku 4.5 (claude-haiku-4-5-20251001)",
+      "Fable 5.1 (claude-fable-5-1)",
     ]);
     expect(optionLabel(aliases[0]!, false)).toBe("Opus 5.5 · always the latest");
     // an unknown model keeps its place after the known families, and its id once
@@ -69,6 +69,6 @@ describe("model names in the reader", () => {
       "Haiku 4.5",
     );
     expect(callModel({ model: "claude-opus-5-5", effort: "xhigh" })).toBe("Opus 5.5 at xhigh");
-    expect(callModel({})).toBe("—");
+    expect(callModel({})).toBe("-");
   });
 });

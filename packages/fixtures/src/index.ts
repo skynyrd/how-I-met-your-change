@@ -1,4 +1,3 @@
-// @himyc/fixtures — test fixtures and fixture builders (Epic 03 / Epic 14).
 import { fileURLToPath } from "node:url";
 
 export { type FileSpec, FixtureRepo } from "./git-repo";

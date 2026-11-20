@@ -2,9 +2,6 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { blankFirstRows, syntheticStory } from "./diff-fixtures";
 import { serveStory } from "./story-fixtures";
 
-// The Diff page on a phone (Pixel 7): deep links land below the top bar,
-// the file list folds away, and long lines wrap without sideways scrolling.
-
 const STORY = "/fixture/retry-idempotency";
 
 async function settledTop(section: Locator): Promise<number> {

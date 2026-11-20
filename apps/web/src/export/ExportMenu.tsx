@@ -47,7 +47,7 @@ const FORMATS: { id: Format; label: string; detail: string; icon: typeof IconDow
   {
     id: "html",
     label: "Offline page",
-    detail: "One file a teammate opens in any browser — no app, no network.",
+    detail: "One file a teammate opens in any browser, with no app and no network.",
     icon: IconFileTypeHtml,
   },
   {
@@ -70,22 +70,17 @@ const TITLE: Record<Format, string> = {
   json: "Export the story data",
 };
 
-/** How long "Downloading …" stays under the button. */
 const STATUS_MS = 6000;
 
 /**
- * Export the story (Epic 16): an offline page, Markdown or JSON. Every export
- * first shows what it contains (D16.5); nothing is written until the reader
- * confirms. Inside an exported page the same place says what the page is.
+ * Every export first shows what it contains and writes nothing until the reader
+ * confirms. Inside an exported page the same spot says what the page is.
  */
 export function ExportMenu(props: { model: StoryModel; storyId: string | null }) {
   return isOfflinePage() ? <OfflineMark story={props.model.story} /> : <Menu {...props} />;
 }
 
-/**
- * "Offline copy · exported Oct 4, 2026": the page is a read-only export, not
- * the app. It opens a small note on what the file is and who wrote it.
- */
+/** "Offline copy · exported Oct 4, 2026", with a note on what the file is and who wrote it. */
 function OfflineMark({ story }: { story: ChangeStory }) {
   const at = offlineExportedAt();
   const [open, setOpen] = useState(false);
@@ -100,7 +95,6 @@ function OfflineMark({ story }: { story: ChangeStory }) {
     const el = root.current;
     if (!open || !el) return;
     note.current?.focus();
-    // a click or tap anywhere else closes it
     const onDown = (e: PointerEvent) => {
       if (!el.contains(e.target as Node)) setOpen(false);
     };
@@ -117,7 +111,7 @@ function OfflineMark({ story }: { story: ChangeStory }) {
 
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     if (!open) return;
-    // the note's keys stay here: Escape closes it, not the story's open note
+    // Escape closes this note, not the story's open note
     e.stopPropagation();
     if (e.key === "Escape") {
       e.preventDefault();
@@ -182,17 +176,15 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
   const labelId = useId();
   const engine = !!storyId && api.connected;
 
-  // "Downloading …" says the file is on its way, then goes
   useEffect(() => {
     if (!status) return;
     const t = setTimeout(() => setStatus(null), STATUS_MS);
     return () => clearTimeout(t);
   }, [status]);
 
-  /** The menu's keys stay in the menu: the story's own keys (←, →, [, ], d) must not act behind it. */
+  /** Keep keys in the menu so the story's shortcuts don't fire behind it. */
   const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    // Tab leaves the menu (it closes; focus goes back to the button)
     if (e.key === "Tab") {
       e.preventDefault();
       setOpen(false);
@@ -255,7 +247,7 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
           })}
         </MantineMenu.Dropdown>
       </MantineMenu>
-      {/* under the button, taking no room in the row: the button never moves */}
+      {/* takes no room in the row, so the button never moves */}
       <span className={styles.status} role="status">
         {status ? (
           <>
@@ -283,14 +275,13 @@ function Menu({ model, storyId }: { model: StoryModel; storyId: string | null })
 const plural = (n: number, word: string) =>
   `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
-/** The Markdown as the engine writes it, measured against GitHub's limit. */
+/** Measured against GitHub's description limit. */
 interface Measured {
   qa: boolean;
   blob: Blob;
   length: number;
 }
 
-/** One fact of the privacy summary: a row of its table. */
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Table.Tr>
@@ -302,7 +293,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The privacy summary (D16.5), then the export itself. */
+/** The privacy summary, then the export itself. */
 function ExportDialog({
   model,
   storyId,
@@ -310,14 +301,14 @@ function ExportDialog({
   onDone,
 }: {
   model: StoryModel;
-  /** Set when the local engine has this story (saved questions, Markdown). */
+  /** Set when the local engine has this story. */
   storyId: string | null;
   format: Format;
   onDone: (status: string | null) => void;
 }) {
   // opened after mounting, so the dialog comes in with its transition
   const [opened, setOpened] = useState(false);
-  /** What to report once the dialog has closed (null: cancelled). */
+  /** null: cancelled */
   const result = useRef<string | null>(null);
   const [answers, setAnswers] = useState<Answer[] | null>(storyId ? null : []);
   const [includeQA, setIncludeQA] = useState(true);
@@ -364,7 +355,7 @@ function ExportDialog({
     };
   }, [storyId, format]);
 
-  // Markdown: fetch it now, to say how long it is and whether a PR description takes it
+  // fetch the Markdown up front to tell whether it fits in a PR description
   useEffect(() => {
     if (format !== "md" || !storyId || answers === null) return;
     const qa = includeQA && answers.some((a) => a.status === "done");
@@ -383,7 +374,6 @@ function ExportDialog({
     };
   }, [format, storyId, answers, includeQA]);
 
-  /** Escape, a click outside, Cancel: not while the file is being made. */
   const close = () => {
     if (!busy) setOpened(false);
   };
@@ -423,7 +413,7 @@ function ExportDialog({
       <Modal.Overlay />
       <Modal.Content className={styles.dialog}>
         <Modal.Header className={styles.dialogHead}>
-          {/* the dialog starts at its title (it opens at its top at any zoom) */}
+          {/* focus the title so the dialog opens at its top at any zoom */}
           <Modal.Title data-autofocus tabIndex={-1} className={styles.title}>
             {TITLE[format]}
           </Modal.Title>
@@ -507,7 +497,7 @@ function ExportDialog({
             <Button variant="default" disabled={!!busy} onClick={close}>
               Cancel
             </Button>
-            {/* indigo 7 in both schemes: white text keeps 4.5:1 (the dark theme's primary is lighter) */}
+            {/* indigo 7 in both schemes keeps white text at 4.5:1 */}
             <Button
               color="indigo.7"
               loading={!!busy}

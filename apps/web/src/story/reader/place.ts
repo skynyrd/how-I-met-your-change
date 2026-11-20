@@ -1,8 +1,6 @@
 /**
- * The reader's place in a story (pure helpers + best-effort storage): the
- * step and the note, kept in the address (`#c-C1/7`) and in this tab's
- * session, so a reload, the Diff page's `d` and the top bar's Story link all
- * come back to the same note.
+ * The reader's place (step and note), kept in the URL hash (`#c-C1/7`) and in
+ * session storage so a reload, the Diff page and the Story link return to it.
  */
 
 export interface Place {
@@ -11,10 +9,7 @@ export interface Place {
   note: number | null;
 }
 
-/**
- * `#c-C1/7` → step c-C1, note 7; `#c-C1` → step c-C1. Anything that is not a
- * known step (`#diff`, `#file-…`, `#ref=…`, `#token=…`) is not a place.
- */
+/** `#c-C1/7` is step c-C1, note 7. Hashes that are not a known step id return null. */
 export function parsePlace(hash: string, stepIds: readonly string[]): Place | null {
   const raw = hash.startsWith("#") ? hash.slice(1) : hash;
   if (!raw) return null;
@@ -24,7 +19,6 @@ export function parsePlace(hash: string, stepIds: readonly string[]): Place | nu
   return { stepId: m[1]!, note: n !== null && n >= 1 ? n : null };
 }
 
-/** The address fragment for a place. */
 export function placeHash(stepId: string, note: number | null): string {
   return note && note >= 1 ? `#${stepId}/${note}` : `#${stepId}`;
 }
@@ -46,15 +40,12 @@ export function storePlace(basePath: string, place: Place) {
   } catch {}
 }
 
-/**
- * Writes the place into the address without a history entry. The router's
- * own entry state is kept (Back from the Diff page relies on it).
- */
+/** replaceState, keeping the router's entry state (Back from the Diff page relies on it). */
 export function writePlace(place: Place, storyAddress: string) {
   const hash = placeHash(place.stepId, place.note);
   if (location.hash === hash) return;
-  // a late move must not land on another page's address: `d` changes it to the
-  // Diff page (or, offline, to `#diff`) before React runs this step's last effects
+  // `d` may already have navigated to the Diff page (or `#diff` offline) before
+  // this step's last effects run; don't overwrite that address
   if (
     `${location.pathname}${location.search}` !== storyAddress ||
     location.hash.startsWith("#diff")

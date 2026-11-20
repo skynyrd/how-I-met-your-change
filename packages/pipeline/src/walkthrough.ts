@@ -1,6 +1,6 @@
-// The walkthrough of a step (Epic 07 S7 / Epic 09): the reader shows a
-// concept's change as one diff block per hunk and the PRESENT notes as
-// numbered tooltips. Every hunk on screen should have a note, in reading order.
+// The walkthrough of a step: the reader shows a concept's change as one diff
+// block per hunk and the PRESENT notes as numbered tooltips. Every hunk on
+// screen should have a note, in reading order.
 import { detectLanguage, isCommentLine } from "@himyc/inventory";
 import {
   type ChangeInventory,
@@ -166,11 +166,10 @@ export function unannotatedHunks(
 }
 
 /**
- * Advisory checks of a step's notes (listed in a repair round that hard
- * problems need anyway; a gap left after that is filled by a small
- * follow-up call): every hunk the reader will show has a note, a
- * deletion-only hunk's note sits on a deleted line, the notes run top to
- * bottom, hunk by hunk, and no note is longer than the reader's cap.
+ * Advisory checks of a step's notes: every hunk the reader will show has a
+ * note, a deletion-only hunk's note sits on a deleted line, the notes run top
+ * to bottom, hunk by hunk, and no note is longer than the reader's cap. A gap
+ * left after the repair round is filled by a small follow-up call.
  */
 export function walkthroughAdvice(
   v: PresentCall,

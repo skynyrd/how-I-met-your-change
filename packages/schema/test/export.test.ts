@@ -9,6 +9,7 @@ import {
   DiffBundle,
   describeExportChange,
   describeExportRepo,
+  EXPORT_FORMAT_VERSION,
   EXPORT_NAME_PRESETS,
   EXPORT_NAME_SAMPLE,
   type ExportNamed,
@@ -16,6 +17,7 @@ import {
   exportCodeText,
   exportFileName,
   exportNameParts,
+  exportPageCard,
   fontFaceInfo,
   fontFacesIn,
   HOUSE_FONTS,
@@ -29,11 +31,10 @@ import {
   storyModelsText,
 } from "../src";
 
-const fixture = ChangeStory.parse(
-  JSON.parse(
-    readFileSync(join(import.meta.dirname, "../../fixtures/data/retry-idempotency.json"), "utf8"),
-  ).story,
+const raw = JSON.parse(
+  readFileSync(join(import.meta.dirname, "../../fixtures/data/retry-idempotency.json"), "utf8"),
 );
+const fixture = ChangeStory.parse(raw.story);
 
 const stage = (name: string, model: string, over: Partial<StageRecord> = {}): StageRecord => ({
   name,
@@ -51,7 +52,7 @@ describe("who wrote an exported story", () => {
       stage("triage:1", "haiku", { servedModel: "claude-haiku-4-5-20251001" }),
       stage("narrative", "opus", { servedModel: "claude-opus-5-5" }),
       stage("synthesis", "claude-sonnet-5-5"),
-      stage("hand", "—", { runner: "human" }),
+      stage("hand", "-", { runner: "human" }),
       stage("cache", " "),
     ];
     expect(storyModelNames(stages)).toEqual({
@@ -61,7 +62,7 @@ describe("who wrote an exported story", () => {
     expect(storyModelsText(stages)).toBe("Opus 5.5 and Sonnet 5.5, changes sorted by Haiku 4.5");
     expect(storyModelsText([stage("narrative", "opus")])).toBe("Opus");
     expect(storyModelsText([stage("triage:1", "haiku")])).toBe("changes sorted by Haiku");
-    expect(storyModelsText([stage("hand", "—", { runner: "human" })])).toBe("");
+    expect(storyModelsText([stage("hand", "-", { runner: "human" })])).toBe("");
   });
 });
 
@@ -71,7 +72,7 @@ describe("Markdown for a pull request description", () => {
     expect(markdownFitText(58_790)).toBe("58,790 characters · fits a pull request description");
     expect(markdownFitText(65_536)).toBe("65,536 characters · fits a pull request description");
     expect(markdownFitText(124_318)).toBe(
-      "124k characters — longer than a GitHub PR description allows (65,536)",
+      "124k characters, longer than a GitHub PR description allows (65,536)",
     );
   });
 });
@@ -126,20 +127,20 @@ describe("what an offline page carries", () => {
 
   it("describes the repository and the change for the privacy summary", () => {
     expect(describeExportRepo(fixture.source)).toBe("acme/shop on GitHub");
-    expect(describeExportRepo({ kind: "local-commit", repoPath: "/w/bovi", rev: "HEAD" })).toBe(
-      "bovi (a local repository)",
+    expect(describeExportRepo({ kind: "local-commit", repoPath: "/w/bolt", rev: "HEAD" })).toBe(
+      "bolt (a local repository)",
     );
     expect(describeExportChange(fixture)).toBe("pull request #482");
     const head = "85b44e2".padEnd(40, "c");
     expect(
       describeExportChange({
-        source: { kind: "local-commit", repoPath: "/w/bovi", rev: "HEAD" },
+        source: { kind: "local-commit", repoPath: "/w/bolt", rev: "HEAD" },
         meta: { headSha: head },
       }),
     ).toBe("commit 85b44e2 (HEAD)");
     expect(
       describeExportChange({
-        source: { kind: "local-range", repoPath: "/w/bovi", base: "main", head: "feat" },
+        source: { kind: "local-range", repoPath: "/w/bolt", base: "main", head: "feat" },
       }),
     ).toBe("main…feat");
   });
@@ -162,7 +163,7 @@ describe("what an offline page carries", () => {
     expect(exportAlsoText(fixture)).toBe("Author names");
     const local = ChangeStory.parse({
       ...fixture,
-      source: { kind: "local-commit", repoPath: "/w/bovi", rev: "HEAD" },
+      source: { kind: "local-commit", repoPath: "/w/bolt", rev: "HEAD" },
       meta: { ...fixture.meta, authors: [{ name: "Ann", email: "ann@example.com" }] },
       provenance: {
         ...fixture.provenance,
@@ -218,7 +219,7 @@ describe("export file names", () => {
     meta: { title, ...over },
   });
   const local = (title: string, over: ExportNamed["meta"] = {}): ExportNamed => ({
-    source: { kind: "local-commit", repoPath: "/Users/me/Workspace/bovi", rev: "HEAD" },
+    source: { kind: "local-commit", repoPath: "/Users/me/Workspace/bolt", rev: "HEAD" },
     meta: { title, headSha: "39fb74b".padEnd(40, "b"), ...over },
   });
 
@@ -228,7 +229,7 @@ describe("export file names", () => {
     expect(exportFileName(pr("Add retries"), "md", DEFAULT_EXPORT_NAME)).toBe(
       "shop-pr482-story.md",
     );
-    expect(exportFileName(local("x"), "json")).toBe("bovi-39fb74b-story.json");
+    expect(exportFileName(local("x"), "json")).toBe("bolt-39fb74b-story.json");
   });
 
   it("makes every name the Settings page offers", () => {
@@ -254,7 +255,7 @@ describe("export file names", () => {
   it("names a local repository by its folder and a change by its title", () => {
     // "folder or repo, then the title of the change"
     expect(exportFileName(local("Fix the retry loop"), "html", "{repo}-{title}")).toBe(
-      "bovi-fix-the-retry-loop.html",
+      "bolt-fix-the-retry-loop.html",
     );
     expect(exportFileName(pr("Fix the retry loop"), "html", "{repo}-{title}")).toBe(
       "shop-fix-the-retry-loop.html",
@@ -336,5 +337,61 @@ describe("export file names", () => {
     expect(checkExportName("{repo")).toMatch(/not “\{”/);
     expect(checkExportName("{repo}.HTML")).toMatch(/Leave out the extension/);
     expect(checkExportName("{repo}-".repeat(20))).toMatch(/too long/);
+  });
+});
+
+describe("pages in watched folders", () => {
+  const envelope = {
+    kind: "himyc-export",
+    formatVersion: EXPORT_FORMAT_VERSION,
+    exportedAt: "2026-10-06T09:00:00Z",
+    exportedBy: "reader",
+    story: fixture,
+    bundle: DiffBundle.parse(raw.bundle),
+    answers: [],
+  };
+
+  it("makes a full library card of a page this version reads", () => {
+    const card = exportPageCard(envelope)!;
+    expect(card.exportedAt).toBe("2026-10-06T09:00:00Z");
+    expect(card.story).toMatchObject({
+      id: fixture.id,
+      title: fixture.headline,
+      status: fixture.status,
+      repo: { name: "acme/shop" },
+    });
+    expect(card.story.files).toBeGreaterThan(0);
+    expect(card.story.steps).toBeGreaterThan(0);
+  });
+
+  it("still lists a page from another version: headline, repository, change and dates", () => {
+    const later = {
+      ...envelope,
+      formatVersion: EXPORT_FORMAT_VERSION + 1,
+      story: { ...fixture, schemaVersion: 99, steps: "a shape this version does not know" },
+    };
+    const card = exportPageCard(later)!;
+    expect(card.story).toEqual({
+      id: fixture.id,
+      title: fixture.headline,
+      source: "acme/shop#482",
+      generatedAt: fixture.provenance.generatedAt,
+      status: fixture.status,
+      repo: { name: "acme/shop", full: "github.com/acme/shop", kind: "github" },
+      sourceKind: "pr",
+      sourceLabel: "PR #482",
+    });
+    // even less: the headline is enough
+    expect(
+      exportPageCard({ kind: "himyc-export", story: { id: "x", headline: "Retry safely" } }),
+    ).toEqual({
+      story: { id: "x", title: "Retry safely", source: "", generatedAt: "", status: "complete" },
+    });
+  });
+
+  it("is null for anything that isn't a page from himyc", () => {
+    expect(exportPageCard(null)).toBeNull();
+    expect(exportPageCard({ kind: "something-else", story: fixture })).toBeNull();
+    expect(exportPageCard({ kind: "himyc-export", story: { id: "x" } })).toBeNull();
   });
 });

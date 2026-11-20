@@ -1,6 +1,6 @@
-// Live progress per stage (Epic 15 "waiting is part of the story"): a fraction
-// where it can be counted honestly, and a one-line summary of what the model
-// is doing right now, read from its partially streamed answer.
+// Live progress per stage: a fraction where it can be counted honestly, and a
+// one-line summary of what the model is doing right now, read from its
+// partially streamed answer.
 import type { ActivityPhase, RunnerEvent, ToolCallRecord } from "@himyc/models";
 import { modelLabel } from "@himyc/schema";
 
@@ -87,7 +87,7 @@ function describe(
       // the unit being written now is not finished until its summary arrives
       const done = Math.max(0, n - (countKey(json, "summary") < n ? 1 : 0));
       if (!unit) return { done, summary: "Sorting the changes" };
-      return { done, summary: `${path ?? unit}${summary ? ` — ${quote(summary)}` : ""}` };
+      return { done, summary: `${path ?? unit}${summary ? `: ${quote(summary)}` : ""}` };
     }
     case "investigate": {
       const q = lastString(json, "question");
@@ -125,7 +125,7 @@ function describe(
           : blocks
             ? `paragraph ${blocks}`
             : "starting";
-      return { summary: `${title ? quote(title, 60) : id} — ${what}` };
+      return { summary: `${title ? quote(title, 60) : id}: ${what}` };
     }
     case "synthesis":
       if (json.includes('"answers"')) return { summary: "Answering the seven questions" };

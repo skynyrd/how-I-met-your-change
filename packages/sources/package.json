@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "ChangeSource: GitHub + local git ingestion",
+  "description": "Reads changes from GitHub and local git repositories",
   "exports": {
     ".": "./src/index.ts"
   },

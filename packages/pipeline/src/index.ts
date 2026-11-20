@@ -1,4 +1,3 @@
-// @himyc/pipeline — staged analysis: change → ChangeStory (Epic 07).
 export { Checker, localRef } from "./checks";
 export { changeHeader, type RepoContextLike, repoGist, section } from "./context";
 export { IdSpace, Scope } from "./convert";

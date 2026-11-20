@@ -39,11 +39,11 @@ export function zodIssues(error: z.ZodError, limit = 25): string[] {
 }
 
 /**
- * The shared validate/repair loop (D6.2): native or extracted JSON → Zod →
- * semantic checks → at most one targeted repair round → MODEL_OUTPUT_INVALID.
- * Advisory problems (`advise`) never start a repair on their own — a second
- * full call costs as much as the first, and the caller fixes advisory issues
- * more cheaply. When hard problems already need the repair, the advice is
+ * The shared validate/repair loop: native or extracted JSON, then Zod, then
+ * semantic checks, then at most one targeted repair round, else
+ * MODEL_OUTPUT_INVALID. Advisory problems (`advise`) never start a repair on
+ * their own: a second full call costs as much as the first, and the caller
+ * fixes advisory issues more cheaply. When hard problems already need the repair, the advice is
  * listed with them (the model rewrites the answer anyway), and a repaired
  * answer is accepted with whatever advice remains.
  */

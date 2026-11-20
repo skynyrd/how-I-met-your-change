@@ -30,7 +30,7 @@ function setup(withReader: boolean) {
     ChangeStory.parse({
       ...raw.story,
       id: LOCAL,
-      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/bovi", rev: "HEAD" },
+      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/bolt", rev: "HEAD" },
       provenance: {
         ...raw.story.provenance,
         stages: [
@@ -86,7 +86,7 @@ function setup(withReader: boolean) {
     );
 }
 
-describe("story export over HTTP (Epic 16)", () => {
+describe("story export over HTTP", () => {
   const get = setup(true);
 
   it("writes Markdown with the saved questions, as a download", async () => {
@@ -127,12 +127,12 @@ describe("story export over HTTP (Epic 16)", () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     const env = ExportEnvelope.parse(JSON.parse(readExportData(html)!.data));
-    expect(env.story.source).toMatchObject({ kind: "local-commit", repoPath: "bovi" });
+    expect(env.story.source).toMatchObject({ kind: "local-commit", repoPath: "bolt" });
     expect(html).not.toContain("/Users/me/Workspace");
     expect(html).not.toMatch(/costUsd|inputTokens/);
     // the story data keeps everything (the dialog says so)
     const json = await (await get(`/api/stories/${LOCAL}/export?format=json`)).text();
-    expect(json).toContain("/Users/me/Workspace/bovi");
+    expect(json).toContain("/Users/me/Workspace/bolt");
     expect(json).toContain("costUsd");
   });
 

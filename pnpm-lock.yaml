@@ -166,15 +166,6 @@ importers:
         specifier: workspace:*
         version: link:../sources
 
-  packages/qa:
-    dependencies:
-      '@himyc/models':
-        specifier: workspace:*
-        version: link:../models
-      '@himyc/schema':
-        specifier: workspace:*
-        version: link:../schema
-
   packages/schema:
     dependencies:
       zod:
@@ -195,9 +186,6 @@ importers:
       '@himyc/pipeline':
         specifier: workspace:*
         version: link:../pipeline
-      '@himyc/qa':
-        specifier: workspace:*
-        version: link:../qa
       '@himyc/schema':
         specifier: workspace:*
         version: link:../schema

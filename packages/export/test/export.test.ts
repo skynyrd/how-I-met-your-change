@@ -93,8 +93,8 @@ describe("Markdown export", () => {
     expect(step).toContain('```diff\n import { db } from "../db/client";');
     expect(step).toContain('+import { idempotencyKey } from "./keys";');
     expect(step).toContain("-  const result = await stripe.charges.create({");
-    expect(step).toMatch(/1\. \*\*line \d+\*\* — our side: already recorded\?/);
-    expect(step).toMatch(/2\. \*\*line \d+\*\* — Stripe's side: same key, same charge/);
+    expect(step).toMatch(/1\. \*\*line \d+\*\*: our side: already recorded\?/);
+    expect(step).toMatch(/2\. \*\*line \d+\*\*: Stripe's side: same key, same charge/);
     expect(step.indexOf("```diff")).toBeLessThan(step.indexOf("1. **line"));
   });
 
@@ -102,14 +102,22 @@ describe("Markdown export", () => {
     expect(md).toContain("`keys.ts:7–9`"); // {{ref:…}} → file:lines
     expect(md).toContain("*One key per payment attempt* (step 03)"); // {{concept:…}}
     expect(md).toMatch(
-      /\[\^P2\]: 14 double charges were reported in one week\. \*Observed\* — issue #212/,
+      /\[\^P2\]: 14 double charges were reported in one week\. \*Observed\* · issue #212/,
     );
     expect(md).not.toMatch(/\{\{(ref|concept|claim):/);
   });
 
   it("draws diagrams as Mermaid and lists other changes with their reasons", () => {
-    expect(md).toContain("```mermaid\nflowchart");
-    expect(md).toContain('n2 -->|"retry = new charge ✕"| n3');
+    // each application is a subgraph around its nodes
+    expect(md).toContain(
+      '```mermaid\nflowchart TD\n  subgraph g0["shop"]\n    n0["Payment worker"]\n    n1["charge()"]\n  end\n  subgraph g1["Postgres"]\n    n3["payments table"]\n  end\n  n2["Stripe"]\n',
+    );
+    expect(md).toContain('n1 -->|"new charge ✕"| n2');
+    // a sequence: numbered, an application a box around its participants;
+    // a call, an event, a message to itself, a reply with data
+    expect(md).toContain(
+      "```mermaid\nsequenceDiagram\n  autonumber\n  actor n0 as Customer\n  box transparent shop\n    participant n1 as Checkout\n    participant n2 as Payment worker\n  end\n  participant n3 as Stripe\n  n0->>n1: pays\n  n1-)n2: payment job\n  n2->>n3: charge\n  n2->>n2: no answer in time ✕\n  n2->>n3: retry = new charge ✕\n  n3-->>n2: a second charge\n```",
+    );
     expect(md).toContain("| Change | Why it isn't in the story | Files | Lines |");
     expect(md).toContain("| 1 dependency bump | Bumps the Stripe SDK from 14.2 to 14.5");
     expect(md).toContain("`pnpm-lock.yaml` | +2 −2 |");
@@ -248,12 +256,12 @@ describe("Markdown export", () => {
     const step4 = tight.slice(tight.indexOf("## 04 ·"), tight.indexOf("## 05 ·"));
     expect(step4).not.toContain("```diff");
     expect(step4).toContain(
-      "*Also in this step, not shown here: 2 more changes in 2 files — `db/migrations/0007_payment_idempotency_key.sql` +3 −0, `src/db/client.ts` +3 −0.*",
+      "*Also in this step, not shown here: 2 more changes in 2 files (`db/migrations/0007_payment_idempotency_key.sql` +3 −0, `src/db/client.ts` +3 −0).*",
     );
     // step 05's notes still sit under the code they explain
     const step5 = tight.slice(tight.indexOf("## 05 ·"), tight.indexOf("## 06 ·"));
     expect(step5).toContain("`src/payments/service.ts`");
-    expect(step5).toMatch(/1\. \*\*line \d+\*\* — our side: already recorded\?/);
+    expect(step5).toMatch(/1\. \*\*line \d+\*\*: our side: already recorded\?/);
     expect(tight).toContain(
       "Some steps list changes instead of showing them, so this fits a pull request description; the offline page (.html) has the whole story.",
     );
@@ -290,20 +298,20 @@ describe("Markdown export", () => {
       "Steps show only the lines their notes point at, so this fits",
     );
 
-    // the notes as `path:line` — note, without code
+    // the notes as `path:line: note`, without code
     const list = at(Math.round(whole.length * 0.4));
     expect(list.level).toBe("note-list");
     expect(step(list.markdown)).not.toContain("```");
     expect(step(list.markdown)).toContain(
-      "- `services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service/order/PaymentIntentService1.kt:24` — In `PaymentIntentService1.kt`, a lunch paid at the counter",
+      "- `services/restaurant-service/src/main/kotlin/com/bolt/restaurant/service/order/PaymentIntentService1.kt:24`: In `PaymentIntentService1.kt`, a lunch paid at the counter",
     );
-    expect(step(list.markdown)).toContain("*The code isn't shown here: 40 changes in 10 files — ");
+    expect(step(list.markdown)).toContain("*The code isn't shown here: 40 changes in 10 files (");
 
     // the first notes, then how many more
     const capped = at(Math.round(whole.length * 0.2));
     expect(capped.level).toBe("capped-notes");
     expect(step(capped.markdown)).toMatch(
-      /\*…and \d+ more notes — the offline page \(\.html\) has them all\.\*/,
+      /\*…and \d+ more notes; the offline page \(\.html\) has them all\.\*/,
     );
     for (const info of [shorter, lines, list, capped]) {
       expect(info.fits).toBe(true);
@@ -351,10 +359,10 @@ describe("Markdown export", () => {
   it("names a local commit by the sha its revision resolved to", () => {
     const head = ChangeStory.parse({
       ...story,
-      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "HEAD" },
+      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bolt/bolt", rev: "HEAD" },
       meta: { ...story.meta, headSha: "5975565".padEnd(40, "c") },
     });
-    expect(storyToMarkdown(head, bundle)).toContain("**bovi@5975565** · commit");
+    expect(storyToMarkdown(head, bundle)).toContain("**bolt@5975565** · commit");
   });
 
   it("renders a partial story with what it has", () => {
@@ -370,7 +378,7 @@ describe("offline page and story data", () => {
   it("leaves this computer out of the offline page: no repository path, no costs", () => {
     const local = ChangeStory.parse({
       ...story,
-      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "HEAD" },
+      source: { kind: "local-commit", repoPath: "/Users/me/Workspace/Bolt/bolt", rev: "HEAD" },
       meta: { ...story.meta, authors: [{ name: "Ann", email: "ann@example.com" }] },
       provenance: {
         ...story.provenance,
@@ -393,7 +401,7 @@ describe("offline page and story data", () => {
     const env = buildEnvelope({ story: local, bundle, exportedBy: "engine" });
     expect(ExportEnvelope.parse(env).story.source).toEqual({
       kind: "local-commit",
-      repoPath: "bovi",
+      repoPath: "bolt",
       rev: "HEAD",
     });
     const json = JSON.stringify(env);
@@ -464,7 +472,7 @@ describe("offline page and story data", () => {
     // only the template's own script tag remains
     expect(html.match(/<script/g)).toHaveLength(2);
     expect(html).toContain(
-      "<title>A &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &quot;title&quot; — How I Met Your Change</title>",
+      "<title>A &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &quot;title&quot; · How I Met Your Change</title>",
     );
     expect(html).toContain('<html lang="en" data-theme="dark">');
     expect(html).toContain('<style id="himyc-fonts">@font-face{font-family:X}</style>');
@@ -528,7 +536,7 @@ describe("offline page and story data", () => {
           base: "main",
           head: "feat/x",
         },
-        { kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "5975565" },
+        { kind: "local-commit", repoPath: "/Users/me/Workspace/Bolt/bolt", rev: "5975565" },
         {
           kind: "local-range",
           repoPath: "C:\\code\\my app",
@@ -542,7 +550,7 @@ describe("offline page and story data", () => {
       "shop-pr482-story.html",
       "shop-5975565-story.html",
       "shop-main-feat-x-story.html",
-      "bovi-5975565-story.html",
+      "bolt-5975565-story.html",
       "my-app-head-3-head-story.html",
     ]);
   });
@@ -550,19 +558,19 @@ describe("offline page and story data", () => {
   it("names a moving revision (HEAD, HEAD~3, a branch) by the commit it resolved to", () => {
     const meta = { baseSha: "1111111".padEnd(40, "a"), headSha: "39fb74b".padEnd(40, "b") };
     const local = (rev: string) =>
-      exportFileName({ source: { kind: "local-commit", repoPath: "/w/bovi", rev }, meta }, "md");
-    expect(local("HEAD")).toBe("bovi-39fb74b-story.md");
-    expect(local("main")).toBe("bovi-39fb74b-story.md");
-    expect(local("39fb74b".padEnd(40, "b"))).toBe("bovi-39fb74b-story.md");
+      exportFileName({ source: { kind: "local-commit", repoPath: "/w/bolt", rev }, meta }, "md");
+    expect(local("HEAD")).toBe("bolt-39fb74b-story.md");
+    expect(local("main")).toBe("bolt-39fb74b-story.md");
+    expect(local("39fb74b".padEnd(40, "b"))).toBe("bolt-39fb74b-story.md");
     const range = (base: string, head: string) =>
       exportFileName(
-        { source: { kind: "local-range", repoPath: "/w/bovi", base, head, mergeBase: true }, meta },
+        { source: { kind: "local-range", repoPath: "/w/bolt", base, head, mergeBase: true }, meta },
         "html",
       );
     // branch names read better than shas in a range; relative names don't
-    expect(range("main", "feature/lunch")).toBe("bovi-main-feature-lunch-story.html");
-    expect(range("HEAD~3", "HEAD")).toBe("bovi-1111111-39fb74b-story.html");
-    expect(changeRevs({ kind: "local-commit", repoPath: "/w/bovi", rev: "HEAD" }, meta)).toEqual({
+    expect(range("main", "feature/lunch")).toBe("bolt-main-feature-lunch-story.html");
+    expect(range("HEAD~3", "HEAD")).toBe("bolt-1111111-39fb74b-story.html");
+    expect(changeRevs({ kind: "local-commit", repoPath: "/w/bolt", rev: "HEAD" }, meta)).toEqual({
       head: "39fb74b",
     });
   });

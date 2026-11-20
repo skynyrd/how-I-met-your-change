@@ -1,4 +1,3 @@
-/* a diagram is a card: its title, the drawing, its caption */
 .figure {
   margin: 0 0 var(--s-4);
   padding: var(--s-4) var(--s-5) var(--s-5);
@@ -41,7 +40,6 @@
   color: var(--ink-2);
 }
 
-/* ── nodes ─────────────────────────────────────────────── */
 .node {
   transition:
     transform var(--dur-4) var(--ease-in-out),
@@ -129,7 +127,39 @@
   outline: none;
 }
 
-/* ── edges ─────────────────────────────────────────────── */
+/* applications and lifelines, behind the nodes */
+.decor {
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+
+.decor[data-visible] {
+  opacity: 1;
+}
+
+/* an application, service or library: a dashed boundary with its name (C4-style) */
+.group-box {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.group-label {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--ink-2);
+  letter-spacing: 0.01em;
+}
+
+.lifeline {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+  vector-effect: non-scaling-stroke;
+}
+
 .edges {
   opacity: 0;
   transition: opacity var(--dur-3) var(--ease-out);
@@ -180,6 +210,10 @@
   stroke-width: 1.3;
 }
 
+.edge-label-bg {
+  fill: var(--paper);
+}
+
 .edge-label {
   font-size: 12px;
   fill: var(--ink-2);
@@ -194,7 +228,7 @@
   fill: var(--mark-ink);
 }
 
-/* ── before / after switch: a segmented control ────────── */
+/* before/after switch */
 .switch {
   display: flex;
   width: fit-content;

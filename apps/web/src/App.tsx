@@ -68,9 +68,8 @@ export function App() {
 }
 
 /**
- * A new page starts at its top. Not when the new address has a hash (the story
- * and Diff pages scroll to their anchors themselves), and not when only the
- * hash or the query changed (the library's filters live in the query).
+ * Skipped when the address has a hash (story and Diff pages scroll to their own
+ * anchors) and when only the hash or query changed (library filters live there).
  */
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -95,7 +94,7 @@ function RunRoute() {
   return (
     <>
       <TopBar />
-      {/* a new run ("Try again") is a new page: nothing carries over */}
+      {/* a new run ("Try again") must not carry state over */}
       <RunningStory
         key={jobId}
         api={api}
@@ -107,7 +106,7 @@ function RunRoute() {
   );
 }
 
-/** "bovi@85b44e2": a commit named by a revision ("HEAD") shows the commit it resolved to. */
+/** A commit named by a revision ("HEAD") shows the commit it resolved to. */
 function sourceLabel(story: ChangeStory): string {
   const ref = story.source;
   const head = story.meta.headSha;
@@ -160,7 +159,7 @@ function StoryRoute({
   );
   const basePath = `${prefix}/${encodeURIComponent(id)}`;
   useEffect(() => {
-    if (model) document.title = `${model.story.meta.title} — How I Met Your Change`;
+    if (model) document.title = `${model.story.meta.title} · How I Met Your Change`;
   }, [model]);
 
   if (error) return <StoryError error={error} />;
@@ -192,7 +191,6 @@ function StoryRoute({
   );
 }
 
-/** Why a story could not be opened, and where to go instead. */
 function StoryError({ error }: { error: Error }) {
   const status = error instanceof ApiRequestError ? error.status : 0;
   const code = error instanceof ApiRequestError ? error.error.code : "";
@@ -225,7 +223,6 @@ function StoryError({ error }: { error: Error }) {
   );
 }
 
-/** A page that only says something, in the shared page frame, with ways on. */
 function Message({
   kicker,
   title,

@@ -21,11 +21,11 @@
    "createdAt": "2026-09-21T10:12:00Z",
    "mergedAt": "2026-09-23T08:40:00Z",
    "baseSha": "179d46ec5dce167f1b992b00a43cbf377302e52d",
-   "headSha": "345b915e66a93064e95c2728e60179ba36238227",
+   "headSha": "136381519994e21a3652e079b13fc53b2ac12ed2",
    "mergeBaseSha": "179d46ec5dce167f1b992b00a43cbf377302e52d",
    "commits": [
     {
-     "sha": "345b915e66a93064e95c2728e60179ba36238227",
+     "sha": "136381519994e21a3652e079b13fc53b2ac12ed2",
      "subject": "Make payment retries idempotent",
      "author": {
       "name": "Ada Lovelace",
@@ -55,17 +55,17 @@
   "problem": {
    "headline": "A retried payment could charge the customer twice.",
    "perspective": "end-user",
-   "affected": "Customers whose checkout timed out while Stripe was still processing — {{claim:P2}} — and the support team handling the refunds.",
+   "affected": "Customers whose checkout timed out while Stripe was still processing {{claim:P2}}, and the support team handling the refunds.",
    "body": [
     {
      "type": "prose",
-     "text": "When checkout times out, the payment worker doesn't know whether Stripe charged the card. It retries — up to three times {{ref:R1}} — and each retry is a brand-new charge request. If the first one actually went through, the customer pays twice. {{claim:P1}}"
+     "text": "When checkout times out, the payment worker doesn't know whether Stripe charged the card. It retries up to three times {{ref:R1}}, and each retry is a brand-new charge request. If the first one actually went through, the customer pays twice. {{claim:P1}}"
     },
     {
      "type": "diagram",
      "diagram": {
       "id": "problem-flow",
-      "kind": "flow",
+      "kind": "sequence",
       "caption": "Before: a timeout looks like a failure, so the worker charges again.",
       "nodes": [
        {
@@ -103,6 +103,7 @@
        {
         "from": "checkout",
         "to": "worker",
+        "label": "payment job",
         "style": "async"
        },
        {
@@ -112,9 +113,31 @@
        },
        {
         "from": "worker",
+        "to": "worker",
+        "label": "no answer in time",
+        "status": "failing"
+       },
+       {
+        "from": "worker",
         "to": "stripe",
         "label": "retry = new charge",
         "status": "failing"
+       },
+       {
+        "from": "stripe",
+        "to": "worker",
+        "label": "a second charge",
+        "style": "data"
+       }
+      ],
+      "groups": [
+       {
+        "id": "g1",
+        "label": "shop",
+        "nodeIds": [
+         "checkout",
+         "worker"
+        ]
        }
       ]
      }
@@ -217,6 +240,23 @@
        "to": "payments",
        "label": "insert"
       }
+     ],
+     "groups": [
+      {
+       "id": "g1",
+       "label": "shop",
+       "nodeIds": [
+        "worker",
+        "charge"
+       ]
+      },
+      {
+       "id": "g2",
+       "label": "Postgres",
+       "nodeIds": [
+        "payments"
+       ]
+      }
      ]
     },
     "after": {
@@ -281,6 +321,24 @@
        "label": "charge + key",
        "status": "changed"
       }
+     ],
+     "groups": [
+      {
+       "id": "g1",
+       "label": "shop",
+       "nodeIds": [
+        "worker",
+        "charge",
+        "key"
+       ]
+      },
+      {
+       "id": "g2",
+       "label": "Postgres",
+       "nodeIds": [
+        "payments"
+       ]
+      }
      ]
     }
    },
@@ -298,7 +356,7 @@
     "body": [
      {
       "type": "prose",
-      "text": "Everything in this change rests on a small function {{ref:R3}}. It builds a key from the order id and the payment *attempt* — not from the time, and not from a random number. Calling it twice for the same attempt gives the same key; that's the whole point."
+      "text": "Everything in this change rests on a small function {{ref:R3}}. It builds a key from the order id and the payment *attempt*, not from the time and not from a random number. Calling it twice for the same attempt gives the same key; that's the whole point."
      },
      {
       "type": "prose",
@@ -865,7 +923,7 @@
     {
      "name": "hand-written",
      "runner": "human",
-     "model": "—",
+     "model": "-",
      "durationMs": 0,
      "cached": false
     }
@@ -1375,7 +1433,7 @@
       {
        "id": "F7.H1.L5",
        "kind": "add",
-       "text": " * Stripe — and our own payments table — can recognise a repeated request.",
+       "text": " * Stripe (and our own payments table) can recognise a repeated request.",
        "newNo": 5
       },
       {

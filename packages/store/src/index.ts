@@ -1,4 +1,3 @@
-// @himyc/store — local data directory, stories, stage cache, settings (Epic 02 / 13).
 import {
   accessSync,
   chmodSync,
@@ -29,7 +28,7 @@ import {
   type StoriesFolder,
 } from "@himyc/schema";
 
-/** Platform data directory (XDG / macOS / Windows), overridable via HIMYC_DATA_DIR. */
+/** XDG / macOS / Windows data directory, overridable with HIMYC_DATA_DIR. */
 export function dataDir(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
@@ -49,7 +48,7 @@ export function dataDir(
   );
 }
 
-/** Atomic JSON write (write-temp + rename), private permissions (Epic 13). */
+/** Atomic (write temp, then rename) and readable by the user only. */
 export function writeJson(path: string, value: unknown) {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const tmp = `${path}.${process.pid}.tmp`;
@@ -77,7 +76,7 @@ export class Store {
     return join(this.root, "repos");
   }
 
-  /** Content-addressed stage cache shared by all stories (keys are hashes). */
+  /** Content-addressed, shared by all stories. */
   stageCache() {
     const dir = join(this.root, "stages");
     return {
@@ -121,9 +120,8 @@ export class Store {
   }
 
   /**
-   * The library, newest first (Epic 16 D16.6). Each card comes from
-   * `stories/index.json`; a story the index doesn't know yet (or that changed
-   * since) is read once and added, so listing stays fast with many stories.
+   * Newest first. Cards come from `stories/index.json`; only stories the index
+   * doesn't know yet (or that changed since) are read, so listing stays fast.
    */
   listStories(): LibraryItem[] {
     const dir = this.storiesDir;
@@ -172,7 +170,6 @@ export class Store {
     } catch {}
   }
 
-  /** A story's card, from its files (the diff only for its file and line counts). */
   private indexEntry(
     id: string,
     story?: ChangeStory,
@@ -196,7 +193,7 @@ export class Store {
     this.writeIndex(index);
   }
 
-  /** Questions and answers about a story (Epic 12), oldest first. */
+  /** Oldest first. */
   answers<T = unknown>(storyId: string): T[] {
     return readJson<T[]>(join(this.storyDir(storyId), "questions.json")) ?? [];
   }
@@ -213,8 +210,6 @@ export class Store {
     this.updateIndex(id);
   }
 
-  // ── settings & consent (Epic 13) ──────────────────────────────
-
   settings(): Settings {
     return { consents: [], ...readJson<Partial<Settings>>(join(this.root, "settings.json")) };
   }
@@ -223,7 +218,6 @@ export class Store {
     writeJson(join(this.root, "settings.json"), s);
   }
 
-  /** The models for every story and question; empty: the defaults. */
   modelSettings(): ModelSettings {
     return this.settings().models ?? {};
   }
@@ -232,7 +226,6 @@ export class Store {
     this.saveSettings({ ...this.settings(), models });
   }
 
-  /** Explain test code in stories? Off unless chosen. */
   explainTests(): boolean {
     return this.settings().explainTests === true;
   }
@@ -313,7 +306,15 @@ export class Store {
     return result;
   }
 
-  /** Local repositories stories were made from, newest first (for the repository browser). */
+  exportFolders(): string[] {
+    return this.settings().exportFolders ?? [];
+  }
+
+  saveExportFolders(folders: string[]) {
+    this.saveSettings({ ...this.settings(), exportFolders: folders });
+  }
+
+  /** Newest first, for the repository browser. */
   recentRepos(): string[] {
     return this.settings().recentRepos ?? [];
   }
@@ -487,7 +488,7 @@ function moveStories(from: string, to: string): { moved: number; left: number } 
 /** Cards built by another version of `libraryItem()` are built again. */
 const INDEX_VERSION = LIBRARY_CARD_VERSION;
 
-/** Changes whenever the file is rewritten (mtime alone can be coarse on some file systems). */
+/** mtime alone can be coarse on some file systems, so the size is part of the stamp. */
 function stampOf(path: string): string | undefined {
   try {
     const s = statSync(path);
@@ -497,10 +498,7 @@ function stampOf(path: string): string | undefined {
   }
 }
 
-/**
- * `stories/index.json`: one card per story, valid while its story.json is
- * unchanged (`null` for a story that couldn't be read).
- */
+/** One card per story, valid while its story.json is unchanged (`null`: couldn't be read). */
 interface LibraryIndex {
   version: number;
   items: Record<string, { stamp: string; item: LibraryItem | null }>;
@@ -511,12 +509,12 @@ export interface Settings {
   recentRepos?: string[];
   activeProfile?: string;
   investigation?: { enabled: boolean; maxCalls: number; maxBytes: number };
-  /** The models for every story and question (Settings page, `himyc settings`). */
   models?: ModelSettings;
-  /** Explain test code in stories (default off). */
   explainTests?: boolean;
   /** Where stories are saved (absolute); unset: `<data dir>/stories`. */
   storiesDir?: string;
   /** The file name template of an export (`exportFileName`); unset: the default. */
   exportName?: string;
+  /** Absolute paths. */
+  exportFolders?: string[];
 }

@@ -1,5 +1,5 @@
-// Assembly helpers (Epic 07 S9): cosmetic length problems are fitted, not
-// failed, and what remains to tell the reader is said once per kind, in words.
+// Cosmetic length problems are fitted, not failed, and what remains to tell
+// the reader is said once per kind, in words.
 import {
   type Block,
   type ChangeStory,
@@ -57,7 +57,7 @@ export function fitText(text: string, max: number): string {
       : part > 0 && enough(room.slice(0, part))
         ? room.slice(0, part)
         : room;
-  return finish(cut.replace(/[\s,;:—–-]+$/, ""), true);
+  return finish(cut.replace(/[\s,;:\u2014\u2013-]+$/, ""), true);
 }
 
 /**
@@ -79,10 +79,10 @@ function balance(s: string, ellipsis: boolean, close = true): string {
   // an opener with nothing after it is dropped; the innermost (latest) closes first
   for (const c of closers.sort((a, b) => b.at - a.at)) {
     if (!close || out.slice(c.at + c.mark.length).trim() === "") out = out.slice(0, c.at).trimEnd();
-    else out = `${out.replace(/[\s,;:—–-]+$/, "")}${c.mark}`;
+    else out = `${out.replace(/[\s,;:\u2014\u2013-]+$/, "")}${c.mark}`;
   }
   if (!ellipsis) return out;
-  return `${out.replace(/[\s,;:—–-]+$/, "")}…`;
+  return `${out.replace(/[\s,;:\u2014\u2013-]+$/, "")}…`;
 }
 
 export type FitKind = "headline" | "thesis" | "bridge" | "note" | "label" | "emphasis";
@@ -104,6 +104,7 @@ export function fitStory(story: ChangeStory): Partial<Record<FitKind, number>> {
       n.label = fit("label", n.label, LIMITS.diagramLabel);
       if (n.sublabel) n.sublabel = fit("label", n.sublabel, LIMITS.diagramSublabel);
     }
+    for (const g of d.groups ?? []) g.label = fit("label", g.label, LIMITS.diagramGroupLabel);
   };
   const blocks = (bs: Block[]) => {
     for (const b of bs) {

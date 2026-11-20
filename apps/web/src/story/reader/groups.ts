@@ -1,13 +1,12 @@
 import type { DiffBlock, Note } from "../walkthrough";
 
 /**
- * A big step at a glance (pure): consecutive blocks of one file form a
- * group — the first shows the file, later hunks only how far they are from
- * the previous one — and an overview lists each file once.
+ * Consecutive blocks of one file form a group: the first shows the file
+ * header, later hunks only how far they are from the previous one.
  */
 
 export interface GroupPlace {
-  /** The first block of its file's run: the full file header. */
+  /** First block of its file's run: gets the full file header. */
   first: boolean;
   /** Unchanged lines between this hunk and the previous one of the file, when known. */
   gap: number | null;
@@ -60,17 +59,15 @@ export function groupBlocks(blocks: readonly DiffBlock[]): Map<string, GroupPlac
 export interface FileEntry {
   path: string;
   fileId: string;
-  /** The first block of the file in the step. */
   firstBlock: string;
   additions: number;
   deletions: number;
-  /** Note numbers on the file's blocks, in order. */
   notes: number[];
   /** Only unchanged code the model read. */
   context: boolean;
 }
 
-/** Each file of the step once, in the order it first appears. */
+/** Each file of the step once, in order of first appearance. */
 export function fileOverview(blocks: readonly DiffBlock[], notes: readonly Note[]): FileEntry[] {
   const byPath = new Map<string, FileEntry>();
   const blockPath = new Map(blocks.map((b) => [b.key, b.path]));

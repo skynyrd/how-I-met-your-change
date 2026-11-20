@@ -15,7 +15,7 @@ pnpm himyc doctor  # checks node, git, Claude Code and GitHub access
 ```
 
 `himyc doctor` (and the **Doctor** page in the browser) only run
-`claude --version` and `claude auth status` — they never call a model, so they
+`claude --version` and `claude auth status`. They never call a model, so they
 cost no quota.
 
 ## Telling a story
@@ -44,14 +44,14 @@ folder that isn't a git repository (with a link to browse it) or a revision
 that names no commit is explained right under the box, and what you typed
 stays there. Bare revisions such as `HEAD~1` or `main...feature` are read in
 the repository himyc was started in; the line under the box names it
-("Revisions and ranges are read in bovi") with a **change** link to pick
+("Revisions and ranges are read in bolt") with a **change** link to pick
 another. GitHub links are checked when the run starts.
 
 Or follow **Browse a repository** (`/new`) and pick:
 
 1. a repository (recently used ones are listed; you can browse folders),
 2. **A commit**, **A branch** (everything since it left the default branch) or
-   **A range** — each tab keeps its own pick; a range is read as you type and
+   **A range**. Each tab keeps its own pick; a range is read as you type and
    can't be told when both ends are the same commit or one doesn't exist.
    Commits that already have a story say **Told · Open story →**.
 3. Once you pick, step 3 and a slim bar at the bottom show your pick, the
@@ -62,7 +62,7 @@ Or follow **Browse a repository** (`/new`) and pick:
 ### Before anything is sent
 
 The first time a repository is used, a preview says what would leave your
-computer: the change (`bovi@85b44e2 · Capture a lunch paid at the counter`),
+computer: the change (`bolt@85b44e2 · Capture a lunch paid at the counter`),
 which models it is sent to with their versions and what each does (`Opus 5.5
 for the analysis, writing and sorting`), the
 repository, how many files and kilobytes of diff, the size in changed lines,
@@ -82,8 +82,19 @@ again for that repository. The terminal prints the same preview and asks
 A change with more than about 8,000 story-relevant lines (mechanical changes
 such as lockfiles and formatting don't count) stops before any model reads
 it. The preview's **Size** row warns you first. The stop gives the size and
-two ways on: **Tell it anyway — takes longer and uses more of your plan**, or
+two ways on: **Tell it anyway (takes longer and uses more of your plan)**, or
 **Pick a smaller range**. In the terminal, add `--allow-large`.
+
+### A repository that is too big to clone
+
+For a GitHub link, himyc first asks GitHub how big the repository is. Above
+1 GB it does not clone it on its own. A dialog asks whether to **clone it
+anyway** or to **use a copy on this computer**. For a copy, browse to the
+folder where you cloned the repository. himyc finds the change there by its
+commit ids (it reads the folder and changes nothing in it), shows the commits
+it found, and asks whether to get a story from them. If a commit is missing,
+it tells you what to fetch, for example `git fetch origin pull/12/head`. In
+the terminal, add `--clone-large`, or give the folder of your copy.
 
 ### Settings
 
@@ -103,8 +114,8 @@ the next story or question. A story told again with other models becomes a
 new story; the old one stays in your library.
 
 **Explain the tests** (off by default): when it is off, test files are set
-aside under *Other changes* — never sent to the model, never annotated — and
-their diff stays one click away in the Diff view. Turn it on to have tests
+aside under *Other changes*. They are never sent to the model or annotated,
+and their diff stays one click away in the Diff view. Turn it on to have tests
 explained like the rest of the change.
 
 #### Where stories are saved
@@ -143,12 +154,12 @@ always added.
 
 | Name | A pull request | A commit of a local repository |
 |---|---|---|
-| Repository, change, “story” (default) | `shop-pr482-story.html` | `bovi-5975565-story.html` |
-| Repository, change | `shop-pr482.html` | `bovi-5975565.html` |
-| Repository, title | `shop-add-checkout-retries.html` | `bovi-fix-the-retry-loop.html` |
-| Repository, change, title | `shop-pr482-add-checkout-retries.html` | `bovi-5975565-fix-the-retry-loop.html` |
+| Repository, change, “story” (default) | `shop-pr482-story.html` | `bolt-5975565-story.html` |
+| Repository, change | `shop-pr482.html` | `bolt-5975565.html` |
+| Repository, title | `shop-add-checkout-retries.html` | `bolt-fix-the-retry-loop.html` |
+| Repository, change, title | `shop-pr482-add-checkout-retries.html` | `bolt-5975565-fix-the-retry-loop.html` |
 | Title | `add-checkout-retries.html` | `fix-the-retry-loop.html` |
-| Date, repository, title | `2026-10-04-shop-add-checkout-retries.html` | `2026-10-03-bovi-fix-the-retry-loop.html` |
+| Date, repository, title | `2026-10-04-shop-add-checkout-retries.html` | `2026-10-03-bolt-fix-the-retry-loop.html` |
 
 A pattern of your own is made of these parts, written in curly braces, with
 letters, digits, spaces and `-` `_` `.` between them (for example
@@ -156,7 +167,7 @@ letters, digits, spaces and `-` `_` `.` between them (for example
 
 | Part | Is | Example |
 |---|---|---|
-| `{repo}` | the repository, or the folder of a local repository | `shop`, `bovi` |
+| `{repo}` | the repository, or the folder of a local repository | `shop`, `bolt` |
 | `{change}` | `pr482` for a pull request; the short sha of a commit; both ends of a range | `pr482`, `5975565`, `main-feature` |
 | `{title}` | the title of the change (a pull request's title, a commit's first line) in lower case, words joined by `-`, cut at 60 characters | `add-checkout-retries` |
 | `{date}` | the day the change was made (merged, opened or committed) | `2026-10-04` |
@@ -179,15 +190,22 @@ himyc settings --model opus --effort xhigh       # analysis and writing
 himyc settings --sorting-model sonnet            # a cheaper model for sorting
 himyc settings --questions-model same            # back to "same as analysis"
 himyc settings --explain-tests on                # explain test files too
-himyc settings --reset                           # the models back to the defaults
 himyc settings --stories-dir ~/Documents/change-stories   # save stories there; the saved ones move
 himyc settings --stories-dir default --no-move   # the default folder again, leaving the stories
 himyc settings --export-name "{repo}-{title}"    # shop-add-checkout-retries.html
 himyc settings --export-name default             # back to {repo}-{change}-story
+himyc settings --watch ~/Downloads               # list the exported pages in a folder
+himyc settings --unwatch ~/Downloads             # stop listing them
+himyc settings --reset                           # the models back to the defaults
 ```
 
-`--reset` is for the models: your stories folder and export file names stay as
-they are.
+`--reset` is for the models: your stories folder, export file names and
+watched folders stay as they are.
+
+**Exported pages**: the folders whose offline pages the home page lists (see
+[Exported pages](#exported-pages)). **Browse…** walks your folders: it opens in
+Downloads, where your browser saves the pages you export, and **Watch** adds
+the folder you are in. You can also type a path. Remove a folder with ×.
 
 ### Options
 
@@ -198,6 +216,7 @@ they are.
 | `--no-investigation` | Don't let the model read files beyond the diff |
 | `--yes` | Accept the egress preview without asking |
 | `--allow-large` | Tell a change above the size limit (> 8,000 relevant lines) anyway |
+| `--clone-large` | Clone a GitHub repository over 1 GB (otherwise: use a local copy of it) |
 | `--no-open` | Don't open the browser; print the reader's address |
 | `--port <n>` | Serve the reader on this port |
 | `--json`, `--out <file>` | Print the story JSON / also write `{story, bundle}` to a file |
@@ -218,10 +237,10 @@ calls, Claude Code's cost estimate, a line such as "Model use: 132k tokens in
 
 The progress page lists the stages, each with a mark: ✓ done, a short bar for
 the stage running now, ○ still to come. It says what Claude is doing at that
-moment ("src/api/pagination.ts — “Rounds the page count up”", "The problem:
+moment ("src/api/pagination.ts: “Rounds the page count up”", "The problem:
 “…”", "Opus 5.5 is thinking · 14s") and which model is working on each stage
-("with Opus 5.5"). If Claude Code prints nothing for 45 seconds you'll see **Claude
-Code is quiet** — see [troubleshooting](troubleshooting.md).
+("with Opus 5.5"). If Claude Code prints nothing for 45 seconds you'll see
+**Claude Code is quiet** (see [troubleshooting](troubleshooting.md)).
 
 On a wide screen, a **Models** column sits beside the progress:
 
@@ -254,7 +273,7 @@ for stories started elsewhere (another tab, a terminal) when you come back to
 the page.
 
 A card shows the headline, the repository (`owner/repo`, or the folder name
-of a local repository — hover it for the full path; two folders of the same
+of a local repository; hover it for the full path, and two folders of the same
 name are told apart by their parent folder, `work/catalog-api`), the change
 (`PR #123`, `commit 5975565`, `branch feature`, `main..topic`), its status
 (**Partial** and **Failed** stand out), the models that wrote it with their
@@ -264,25 +283,42 @@ to open it.
 
 A run that failed saved no story: its card has **Dismiss**, which removes the
 card and deletes nothing. A change stopped for its size reads "A big change in
-bovi waits for your OK" and is marked **Waiting for your OK**: open it to tell
+bolt waits for your OK" and is marked **Waiting for your OK**: open it to tell
 it anyway or pick a smaller range, or dismiss it.
 
 With five or more stories you can filter by repository and by words in the
 headline; the filters are kept in the address. **Delete** (on hover, or
 keyboard focus) removes a story and its saved questions after you confirm.
 
+### Exported pages
+
+Below your stories, **Exported pages** lists the offline pages in the
+folders you watch: the ones you exported and the ones people sent you. Each
+card shows the repository, the change, the headline, the file name and size,
+when it was exported and in which folder. Click a card to open the page in
+your default browser, as the file itself (like a double-click on it): it
+reads with its own reader, so a page from an older or newer himyc opens just
+as it was exported. Nothing is copied into your library. When the same story
+is in your library too, the card says **In your library**.
+
+Choose the folders on the Settings page (or `himyc settings --watch
+<folder>`). While none is watched, the section offers **Watch Downloads**,
+where browsers save the pages you export. Only the `.html` files directly in
+a watched folder are read, not its subfolders; a folder that was moved or
+deleted is named in a warning and stays watched until you remove it.
+
 ## Reading a story
 
 ### Steps and your place
 
 - The **outline** on the left lists the steps: The problem, The solution,
-  one step per concept, Big picture, Other changes — each with its number,
+  one step per concept, Big picture, Other changes. Each shows its number,
   its whole title and how many notes it has. Click any step; the current one
   is highlighted. Below 1400 px wide (where a sidebar would leave the code too
   narrow) the outline becomes a row of steps above the story.
 - The header above names the repository and the change, the date, the author
   and the files, then the headline, with **Export** on the right.
-- **Your place is kept.** The address names the step and the note
+- Your place is kept. The address names the step and the note
   (`…#c-C1/7`), so a reload or a shared link opens that note, and a link to
   another note of the same step opens it in view. This browser tab also
   remembers it, so the Diff page (`d`), Back and the top bar's **Story** link
@@ -296,10 +332,10 @@ keyboard focus) removes a story and its saved questions after you confirm.
 ### Two panes
 
 The story uses the whole window. On a wide screen (from about 1100 px wide
-and 560 px tall) a step is two panes that **scroll on their own**: the
+and 560 px tall) a step is two panes that scroll on their own: the
 explanation on the left, the code on the right; the window itself doesn't
-scroll. Drag the divider between them — or focus it and use ← / → (Shift for
-bigger steps, Home / End for the limits) — to give either side more room;
+scroll. Drag the divider between them to give either side more room, or focus
+it and use ← / → (Shift for bigger steps, Home / End for the limits);
 double-click resets it. The width is remembered in this browser and is the
 same for every step. On a very large step the divider moves alone while you
 drag and the panes follow when you let go. Steps without code (the problem,
@@ -311,11 +347,11 @@ names and paths wrap without widening the page.
 
 ### Diff blocks
 
-Code steps show the change as **diff blocks**. The switch at the top of the
+Code steps show the change as diff blocks. The switch at the top of the
 code pane reads **Auto · Split · Unified**, and your choice is remembered.
 Auto decides per file: a file is shown before | after side by side when its
-lines fit, and in one column when they are long — its header then says
-"unified · long lines". New and deleted files, and blocks that only add or
+lines fit, and in one column when they are long (its header then says
+"unified · long lines"). New and deleted files, and blocks that only add or
 only remove lines, are always one column ("new file", "deleted", "added
 lines", "removed lines"). Split still falls back to one column when a side
 would be too narrow to read ("unified · narrow").
@@ -324,8 +360,9 @@ Each file is a card. Its header shows the file name (its folders, cut from
 the left when long), the hunk, the +/− counts and an **Open in Diff** button
 (↗); side-by-side blocks add a Before | After row. Further hunks of the same
 file follow in the same card with a slim header that says how many lines lie
-between them ("⋯ 18 unchanged lines"). **Files (14)** above the code lists every file of the step with its
-+/− counts and note numbers; choose one to go to its first note.
+between them ("⋯ 18 unchanged lines"). **Files (14)** above the code lists
+every file of the step with its +/− counts and note numbers; choose one to go
+to its first note.
 
 Indentation every line of a block shares is hidden ("indent −12" in the
 block's header). Long lines wrap at a dot, bracket or comma where they can,
@@ -335,11 +372,11 @@ numbers are slimmer.
 
 ### Notes
 
-Numbered markers (small accent badges) sit on the lines the notes explain, next to the line's +/−
-sign. They are numbered top to bottom (a removed line before the line
-replacing it), so **Next note** walks down the page. The open note appears as
-a callout card right under its line, and the code below moves down so nothing is
-covered; the line keeps its added or removed tint and gets an accent bar. In
+Numbered markers (small accent badges) sit on the lines the notes explain,
+next to the line's +/− sign. They are numbered top to bottom (a removed line
+before the line replacing it), so **Next note** walks down the page. The open
+note appears as a callout card right under its line, and the code below moves
+down so nothing is covered; the line keeps its added or removed tint and gets an accent bar. In
 side-by-side view the note spans both sides, with a small tick under the side
 it belongs to. It has ↑ Previous / Next ↓, × and **Ask about this note**.
 
@@ -362,6 +399,15 @@ at its end the wheel goes on to the explanation below it.
   in their tooltip) open what a claim is based on.
 - **Big picture** has a flow diagram and the seven answers as cards, with a
   "Check yourself" mode that hides them until you reveal each one.
+- Diagrams say where each component runs: the components of one
+  application, service or library sit inside a dashed region with its name, and hovering a component names it
+  too. A flow that crosses applications with calls and replies in order is a
+  sequence diagram: the participants side by side, grouped by
+  application, each with a lifeline, and the messages numbered from top to
+  bottom (a solid arrow is a call, a dashed one an event, a dotted one a
+  reply with data, a loop a step inside one participant). Short flows stay
+  flow diagrams. Screen readers hear the applications first, then the
+  messages in order.
 - **Other changes** lists everything set aside as cards with a category
   (Dependencies, Lockfile, Generated…) and the reason; every one expands to
   its diff.
@@ -402,9 +448,10 @@ returns to the note you were on.
 - Every file is a card with a sticky header: fold it with the chevron; it
   shows the path, new or deleted, the counts and its step ("Step 4 · …"),
   which goes back to the story.
-- The **Wrap lines** switch is on below 1600 px wide and remembered. Wrapped, a hunk's
-  shared indentation is hidden ("indent −4") and long lines wrap under their
-  own indentation (at half width on a phone); unwrapped, they scroll sideways.
+- The **Wrap lines** switch is on below 1600 px wide and remembered. Wrapped,
+  a hunk's shared indentation is hidden ("indent −4") and long lines wrap
+  under their own indentation (at half width on a phone); unwrapped, they
+  scroll sideways.
 - Files set aside start folded, with a gray "Other · lockfile" badge and
   their reason.
 - A reference followed with ⌘/Ctrl-click, or **Open in Diff** on a block,
@@ -413,10 +460,10 @@ returns to the note you were on.
 ## Asking questions
 
 Under every step there's **Ask about this step**; every note's **Ask about
-this note** opens a small box right under the note. Pick the model and effort
-next to the box (default: Sonnet; your choice is remembered in this browser),
-type, press Enter. The answer streams in with the model and its version, the
-time it took and any files Claude read ("Sonnet 5.5 · 4s · read
+this note** opens a small box right under the note. Type and press Enter.
+The model that answers is the questions model from [Settings](#settings); the
+box names it and links there. The answer streams in with the model and its
+version, the time it took and any files Claude read ("Opus 5.5 · 4s · read
 README.md"). Answers about a note stay under it, and its row in the notes list
 counts them ("· 1 answer"). Follow-up questions on the same step see the
 earlier ones. Questions work for stories `himyc` told (the built-in example
@@ -426,36 +473,37 @@ stories can't be asked about).
 
 The **Export** button sits at the right of the story's header. Its menu
 offers three formats, each with a line on what it is for. Each format first
-shows, in a dialog, what the file will contain — the repository, the change, how many
-files and lines of code, whether saved questions are included — because anyone
-with the file can read that code. Nothing is written until you press Export;
-then "Downloading bovi-85b44e2-story.html (1.2 MB)" shows under the button for
+shows a dialog with what the file will contain (the repository, the change,
+how many files and lines of code, whether saved questions are included),
+because anyone with the file can read that code. Nothing is written until you press Export;
+then "Downloading bolt-85b44e2-story.html (1.2 MB)" shows under the button for
 a few seconds.
 
 | Format | What you get |
 |---|---|
 | **Offline page** (`.html`) | One self-contained file a teammate opens in any browser, from disk, without the app or a network: the outline of steps, the diff blocks with their notes, the big picture, other changes, the Diff page and your saved questions (read-only), in the scheme on your screen. Highlighting, diagram layouts and the fonts are inside the file; it loads nothing from anywhere. It names the repository by its folder only, and leaves out the authors' emails and cost estimates. |
-| **Markdown** (`.md`) | The story as a pull request description: the headline, "In short" (the seven answers), the problem and the solution, each step with its code folded under "The code: N changes in M files" and its notes under the code they explain (fenced `diff` blocks), diagrams as Mermaid, other changes as a table, saved questions and the models that wrote it. The dialog measures it first ("58,416 characters · fits a pull request description"). To stay under GitHub's 65,536 characters a big change is told with less code, step by step: shorter snippets, then only the lines the notes point at, then the notes as `path:line — note` without code, then the first notes of each step ("…and 40 more notes"). Its last lines say whether it fits; when even that is too long they say how long it is. Needs the local engine (stories `himyc` told; the built-in examples can't). |
-| **Story data** (`.json`) | `{story, bundle}`, the same as `himyc <input> --out` — for tools, or to open again with himyc. Saved questions are not included; it does carry what the other formats leave out: the repository's path on this computer, the authors' emails and cost estimates. |
+| **Markdown** (`.md`) | The story as a pull request description: the headline, "In short" (the seven answers), the problem and the solution, each step with its code folded under "The code: N changes in M files" and its notes under the code they explain (fenced `diff` blocks), diagrams as Mermaid, other changes as a table, saved questions and the models that wrote it. The dialog measures it first ("58,416 characters · fits a pull request description"). To stay under GitHub's 65,536 characters a big change is told with less code, step by step: shorter snippets, then only the lines the notes point at, then only the notes with their `path:line`, without code, then the first notes of each step ("…and 40 more notes"). Its last lines say whether it fits; when even that is too long they say how long it is. Needs the local engine (stories `himyc` told; the built-in examples can't). |
+| **Story data** (`.json`) | `{story, bundle}`, the same as `himyc <input> --out`, for tools or to open again with himyc. Saved questions are not included; it does carry what the other formats leave out: the repository's path on this computer, the authors' emails and cost estimates. |
 
 Files are named as you chose in [Settings](#export-file-names). Out of the box
-that is the repository and the commit, e.g. `bovi-5975565-story.html` — also
+that is the repository and the commit, e.g. `bolt-5975565-story.html`, also
 when the story was told for `HEAD` or a branch. The dialog shows the name
 under **File** before anything is written.
 
 ### The offline page
 
 Where the Export button is, an exported page says **Offline copy · exported
-Oct 4, 2026** (on a phone just "Offline copy"). Click or tap it — or press
-Enter on it — for a small note: when the file was exported, which models wrote
+Oct 4, 2026** (on a phone just "Offline copy"). Click it, tap it or press
+Enter on it for a small note: when the file was exported, which models wrote
 the story (the writing models first, then the one that sorted the changes, as
 in the Markdown), that it is read-only, and that anyone with the file can read
 the code in it. Escape or a click elsewhere closes it.
 
-The page fills the window like the app. Its Diff page is a step in the browser's
-history: Back returns to the story at the step you were on, Forward to the Diff
-page again. It opens in the scheme it was exported in and offers System, Light and Dark
-like the app; the choice is kept for that story when you open the file again.
+The page fills the window like the app. Its Diff page is a step in the
+browser's history: Back returns to the story at the step you were on, Forward
+to the Diff page again. It opens in the scheme it was exported in and offers
+System, Light and Dark like the app; the choice is kept for that story when
+you open the file again.
 
 ### From a terminal
 
@@ -468,10 +516,11 @@ himyc export 2faa -o story.md --yes               # don't ask before writing
 `himyc export` prints the same summary as the dialog (for Markdown with its
 length) and asks before writing when the terminal is interactive; `--yes`
 skips the question. Without `-o` the file is named as Settings say (see
-[Export file names](#export-file-names)) and written in the current folder. It warns when the `-o` name ends in another format's
-extension. Its offline pages embed the fonts (Inter and JetBrains Mono) but show
-code without syntax highlighting and lay diagrams out more simply; the reader's
-Export menu includes both.
+[Export file names](#export-file-names)) and written in the current folder. It
+warns when the `-o` name ends in another format's extension. Its offline pages
+embed the fonts (Inter and JetBrains Mono) but show code without syntax
+highlighting and lay diagrams out more simply; the reader's Export menu
+includes both.
 
 ## Light and dark
 

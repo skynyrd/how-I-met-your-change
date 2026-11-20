@@ -1,4 +1,4 @@
-// Contextual questions (Epic 12): one streamed answer per question, persisted
+// Contextual questions: one streamed answer per question, persisted
 // next to the story; replayable over SSE like generation jobs.
 import { randomUUID } from "node:crypto";
 import { answerQuestion, type RepoReader } from "@himyc/pipeline";

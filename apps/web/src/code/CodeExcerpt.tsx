@@ -10,14 +10,13 @@ export interface ExcerptProps {
   annotations?: { at: string; text: string }[];
   /** Dim lines that aren't emphasized (when the ref has emphasis). */
   dimUnrelated?: boolean;
-  /** Hovered/focused from the prose. */
   active?: boolean;
   caption?: string;
   onOpenDiff?: () => void;
   compact?: boolean;
 }
 
-/** Code as an exhibit (Epic 08/11): focused, quiet, with the change marked. */
+/** A focused code excerpt with the change marked. */
 export function CodeExcerpt({
   model,
   resolved,

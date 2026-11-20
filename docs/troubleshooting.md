@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with `pnpm himyc doctor` (or the **Doctor** page — the "Claude Code"
+Start with `pnpm himyc doctor`, or the **Doctor** page (the "Claude Code"
 dot in the top bar links to it). It checks Node.js, git, Claude Code (version
 and login) and GitHub access, and lists the most recent Claude Code calls.
 None of these checks uses model quota.
@@ -17,13 +17,13 @@ Look at the step's live line and at **Recent Claude Code calls** in Doctor:
 | "Claude is writing" with a moving count | Output is arriving | Wait |
 | Doctor shows the call ended with an error | The error is listed | See below |
 
-Each call's log is in `<data dir>/logs/` (timings, event types, stderr — no
+Each call's log is in `<data dir>/logs/` (timings, event types, stderr; no
 code, no answers). If you report a problem, that file is the most useful thing
 to attach.
 
 ## Common errors
 
-- **Claude Code took too long to answer** — one call (10 minutes each by
+- **Claude Code took too long to answer**: one call (10 minutes each by
   default) got no answer. The failure lists the facts:
 
   | Fact | Example |
@@ -43,47 +43,47 @@ to attach.
   When one call fails, the calls running beside it are stopped as well, so
   they don't keep using your plan.
 
-- **Claude Code is not installed** — install it and make sure `claude` is on
+- **Claude Code is not installed**: install it and make sure `claude` is on
   your PATH (the same PATH the terminal running `himyc` has).
-- **Claude Code is not logged in** — run `claude auth login`.
-- **Your Claude plan's usage limit was reached** — wait for the reset and run
+- **Claude Code is not logged in**: run `claude auth login`.
+- **Your Claude plan's usage limit was reached**: wait for the reset and run
   the same command again: finished stages are cached.
-- **This change is big** — stories work best below ~8,000 story-relevant
+- **This change is big**: stories work best below ~8,000 story-relevant
   lines, so a bigger change stops before any model reads it (the consent
   preview's Size row warns you first). Pick a smaller range, press **Tell it
   anyway** in the browser, or pass `--allow-large` in the terminal. In your
   library the run waits as "A big change in <repo> waits for your OK".
-- **himyc can't save stories in …** — the stories folder (Settings → Where
+- **himyc can't save stories in …**. The stories folder (Settings → Where
   stories are saved) is missing or can't be written to, for example a disk that
   is not connected. A story stops with this before any model is called, so no
   plan usage is lost. Connect the disk, or choose another folder in Settings or
   with `himyc settings --stories-dir`; `himyc doctor` shows the folder in use.
   Stories left in the old folder come back when you point the setting at it.
-- **The library is empty after I changed the stories folder** — you left the
+- **The library is empty after I changed the stories folder**. You left the
   stories in the old folder (*Move the stories* was off), so they are no longer
   listed. Choose the old folder again in Settings, or move its story folders
   into the new one. When the chosen folder is missing, the library says "Your
   stories folder can't be used now" above the (empty) list.
-- **Refusing to run: unexpected tools were loaded** — Claude Code loaded
+- **Refusing to run: unexpected tools were loaded**. Claude Code loaded
   something the isolation check didn't expect (for example a newer Claude Code
   with a new built-in). Update How I Met Your Change, or report the message.
-- **The browser shows an old version of the reader** — `himyc` rebuilds the
+- **The browser shows an old version of the reader**: `himyc` rebuilds the
   reader automatically when its source is newer than the build (you'll see
   "Building the reader…"). If you run it from somewhere else, run
   `pnpm build:web` yourself.
-- **N changes could not be classified** — the sorting answer for those units
+- **N changes could not be classified**: the sorting answer for those units
   stayed unusable even after retries; they are listed under Other changes. A
-  different sorting model (Settings → Sorting the changes) usually helps on very large
-  changes.
-- **Open stories through the link himyc prints** — the page was opened without
+  different sorting model (Settings → Sorting the changes) usually helps on
+  very large changes.
+- **Open stories through the link himyc prints**: the page was opened without
   the launch token. Use the link from the terminal, or run `pnpm himyc open`.
-- **Reader link expired** (in the top bar, or as a page) — the page's link is
+- **Reader link expired** (in the top bar, or as a page): the page's link is
   from an earlier launch of himyc; each launch has its own token. Run
   `pnpm himyc open` for a fresh link. Your stories are all still there.
-- **Claude Code (login not confirmed)** with a grey dot — `claude auth status`
+- **Claude Code (login not confirmed)** with a grey dot: `claude auth status`
   didn't say whether you are logged in. Stories may still work; if they fail
   to start, run `claude auth login`.
-- **A story used more of your plan than expected** — run `himyc usage` (or
+- **A story used more of your plan than expected**: run `himyc usage` (or
   `himyc usage <id>`) to see each call: its input, how much came from the
   prompt cache, output (thinking included) and turns. Effort and the size of
   the change matter most; a call marked "needed a second full call" had to

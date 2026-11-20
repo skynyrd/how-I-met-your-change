@@ -16,11 +16,11 @@ import {
 } from "@playwright/test";
 import { ENGINE_TOKEN } from "./engine-env";
 
-// Export (Epic 16). Needs `pnpm build:web` first: the offline reader template
-// is dist/export/reader.html (the dev server reads it as text, the engine serves it).
+// Needs `pnpm build:web` first: the offline reader template is
+// dist/export/reader.html (the dev server reads it as text, the engine serves it).
 
 const ENGINE = `http://127.0.0.1:${process.env.E2E_ENGINE_PORT ?? 5196}`;
-const BUDGET = 3 * 1024 * 1024; // a medium story stays under 3 MB (D16.3)
+const BUDGET = 3 * 1024 * 1024; // a medium story stays under 3 MB
 
 function trackErrors(page: Page) {
   const errors: string[] = [];
@@ -125,7 +125,7 @@ test("a story exports as one offline page that reads without any network", async
   await expect(off.getByRole("heading", { level: 1 })).toContainText("idempotency key");
   const steps = off.getByRole("navigation", { name: "Steps" });
   await expect(steps.locator('[aria-current="step"]')).toContainText("Charging at most once");
-  // the split diff with its notes, highlighted from precomputed tokens
+  // highlighted from precomputed tokens
   const block = off.getByRole("figure", { name: "src/payments/service.ts" });
   await expect(block).toBeVisible();
   await expect(block).toContainText("idempotencyKey(order)");
@@ -142,15 +142,12 @@ test("a story exports as one offline page that reads without any network", async
   await expect(aboutFile(off)).toContainText("Anyone with this file can read the code in it.");
   await off.getByRole("heading", { level: 1 }).click();
   await expect(aboutFile(off)).toHaveCount(0);
-  // diagrams come with their layout
   await steps.getByRole("button", { name: /Big picture/ }).click();
   await expect(off.locator("svg[role=img]").first()).toBeVisible();
-  // Other changes and Diff mode work too
   await steps.getByRole("button", { name: /Other changes/ }).click();
   await expect(off.locator("#other")).toContainText("pnpm-lock.yaml");
   await off.getByRole("link", { name: "Diff" }).click();
   await expect(off.getByRole("navigation", { name: "Changed files" })).toContainText("service.ts");
-  // the Diff page keeps its note at the end
   await expect(off.getByRole("complementary", { name: "About this file" })).toContainText(
     "read-only",
   );
@@ -174,14 +171,14 @@ test("the offline page fills the window, its note opens with Enter, Back leaves 
   const { context, requests } = await offline(browser, { viewport: { width: 1280, height: 800 } });
   const { page: off, errors } = await openOffline(context, file, "#c-C3");
   await expect(off.getByRole("figure", { name: "src/payments/service.ts" })).toBeVisible();
-  // the full-window reader: nothing below it, the page itself doesn't scroll
+  // nothing below the reader: the page itself doesn't scroll
   expect(await off.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
   await off.mouse.move(400, 90);
   await off.mouse.wheel(0, 800);
   await off.waitForTimeout(200);
   expect(await off.evaluate(() => scrollY)).toBe(0);
 
-  // the note about the file, by keyboard: Enter opens it, Escape closes it (not the story's note)
+  // Escape closes the file note, not the story's note
   const tooltip = off.getByRole("note", { name: /^Note \d+ of \d+$/ });
   await expect(tooltip).toHaveAccessibleName("Note 1 of 2");
   await offlineMark(off).focus();
@@ -193,7 +190,6 @@ test("the offline page fills the window, its note opens with Enter, Back leaves 
   await expect(offlineMark(off)).toBeFocused();
   await expect(tooltip).toHaveAccessibleName("Note 1 of 2");
 
-  // story → Diff → Back: the same step; Forward: Diff again
   const current = off.getByRole("navigation", { name: "Steps" }).locator('[aria-current="step"]');
   await expect(current).toContainText("Charging at most once");
   await off.getByRole("link", { name: "Diff" }).click();
@@ -204,7 +200,6 @@ test("the offline page fills the window, its note opens with Enter, Back leaves 
   await expect(off.getByRole("figure", { name: "src/payments/service.ts" })).toBeVisible();
   await off.goForward();
   await expect(off.getByRole("navigation", { name: "Changed files" })).toBeVisible();
-  // and back by the Story link: still the same step
   await off.getByRole("link", { name: "Story", exact: true }).click();
   await expect(current).toContainText("Charging at most once");
 
@@ -226,7 +221,6 @@ test("on a phone the Offline copy note opens with a tap and the mark stays small
   await offlineMark(off).tap();
   await expect(aboutFile(off)).toBeVisible();
   await expect(aboutFile(off)).toBeInViewport({ ratio: 1 });
-  // a tap anywhere else closes it
   await off.touchscreen.tap(20, 700);
   await expect(aboutFile(off)).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -274,7 +268,6 @@ test("an offline page carries its fonts inside, and opens in the exported scheme
   const { page: off, errors } = await openOffline(context, file, "#c-C3");
   await expect(off.getByRole("figure", { name: "src/payments/service.ts" })).toBeVisible();
   await expect(off.locator("html")).toHaveAttribute("data-theme", "dark");
-  // the body text is set in the embedded face, loaded from the file itself
   await expect
     .poll(() =>
       off.evaluate(() =>
@@ -295,7 +288,7 @@ test("the export menu offers what this story can do, and Cancel writes nothing",
   await exportButton(page).click();
   const menu = page.getByRole("menu", { name: "Export the story" });
   await expect(menu.getByRole("menuitem")).toHaveCount(3);
-  // a built-in example isn't in the engine: no Markdown, and it says why
+  // a built-in example isn't in the engine, so there is no Markdown
   await expect(menu.getByRole("menuitem", { name: /Markdown/ })).toBeDisabled();
   await expect(menu.getByRole("menuitem", { name: /Markdown/ })).toContainText(
     "Only for stories himyc told; this is a built-in example.",
@@ -307,7 +300,7 @@ test("the export menu offers what this story can do, and Cancel writes nothing",
   await expect(menu).toHaveCount(0);
   await expect(exportButton(page)).toBeFocused();
 
-  // the story's keys (→ ] d) don't act behind the menu or the dialog; Tab leaves the menu
+  // the story's keys (→ ] d) don't act behind the menu or the dialog
   const current = page.getByRole("navigation", { name: "Steps" }).locator('[aria-current="step"]');
   const before = (await current.textContent()) ?? "";
   await exportButton(page).click();
@@ -319,7 +312,7 @@ test("the export menu offers what this story can do, and Cancel writes nothing",
   await expect(menu).toHaveCount(0);
   await exportButton(page).click();
   await page.getByRole("menuitem", { name: /Offline page/ }).click();
-  // the dialog starts at its title (it opens at its top at any zoom)
+  // focus on the title so the dialog opens at its top at any zoom
   await expect(page.getByRole("heading", { name: "Export an offline page" })).toBeFocused();
   for (const key of ["]", "j", "d"]) await page.keyboard.press(key);
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -336,7 +329,7 @@ test("the export menu offers what this story can do, and Cancel writes nothing",
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(downloads).toBe(0);
 
-  // the story data says what else it carries; the button doesn't move for the status
+  // the button doesn't move when the status appears
   const x = (await exportButton(page).boundingBox())!.x;
   const file = await exportAs(page, /Story data/, [
     "catalog (a local repository)",
@@ -347,7 +340,6 @@ test("the export menu offers what this story can do, and Cancel writes nothing",
   const data = JSON.parse(readFileSync(file, "utf8")) as { story: { id: string }; bundle: object };
   expect(data.story.id).toBe("fixture-pagination-fix");
   expect(data.bundle).toHaveProperty("inventory");
-  // "Downloading …" goes after a few seconds
   await expect(exportStatus(page)).toHaveText("", { timeout: 10_000 });
 });
 
@@ -428,8 +420,8 @@ test("stories from the engine export as Markdown and as an offline page", async 
   await page.goto(`${ENGINE}/s/${id}#token=${ENGINE_TOKEN}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-  // the story was told for HEAD: files and summaries name the commit it was;
-  // the dialog measures the Markdown against GitHub's limit before it is written
+  // told for HEAD, so the summary names the commit; the size is checked
+  // against GitHub's limit before anything is written
   const mdFile = await exportAs(page, /Markdown/, [
     "No saved questions",
     `commit ${short} (HEAD)`,
@@ -446,7 +438,6 @@ test("stories from the engine export as Markdown and as an offline page", async 
   expect(by).toBeTruthy();
   expect(md).not.toContain("your Claude Code");
 
-  // a saved question travels with the offline page, read-only
   const headers = { authorization: `Bearer ${ENGINE_TOKEN}` };
   const step = page.getByRole("navigation", { name: "Steps" }).getByRole("button").nth(2);
   await step.click();
@@ -468,7 +459,7 @@ test("stories from the engine export as Markdown and as an offline page", async 
     "Include 1 saved question",
   ]);
   expect(file.endsWith(`-${short}-story.html`)).toBe(true);
-  // the repository's place on this computer stays here
+  // the local repository path must not leak into the file
   expect(readFileSync(file, "utf8")).not.toContain(dir);
   expect(errors).toEqual([]);
   const { context, requests } = await offline(browser);
@@ -479,7 +470,7 @@ test("stories from the engine export as Markdown and as an offline page", async 
   await expect(saved).toContainText("Why read A from the environment?");
   await expect(saved).toContainText("Fake answer");
   await expect(off.getByRole("textbox")).toHaveCount(0);
-  // the offline page names the same models, in the same order, as the Markdown
+  // same models, same order as the Markdown
   await offlineMark(off).click();
   await expect(aboutFile(off)).toContainText(`Written by ${by}.`);
   expect(await cspViolations(off)).toEqual([]);

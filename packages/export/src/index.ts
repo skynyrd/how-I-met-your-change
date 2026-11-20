@@ -1,4 +1,3 @@
-// @himyc/export — story export (Epic 16): Markdown, the offline page, JSON.
 export {
   buildEnvelope,
   type EnvelopeInput,

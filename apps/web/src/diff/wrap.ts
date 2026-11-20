@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
-/** The reader's choice, remembered in this browser. */
 export const WRAP_KEY = "himyc-diff-wrap";
 
 /** Below this window width long lines wrap unless the reader chose otherwise. */
 export const WRAP_BELOW_PX = 1600;
 
-/** The stored choice ("on" / "off"), or the default for a window this wide. */
 export function initialWrap(stored: string | null, width: number): boolean {
   if (stored === "on") return true;
   if (stored === "off") return false;
@@ -39,7 +37,6 @@ export function useWrapLines(): [boolean, (wrap: boolean) => void] {
 
 const NARROW = "(max-width: 700px)";
 
-/** A phone-sized window (the Diff page's narrow layout). */
 export function useNarrow(): boolean {
   const [narrow, setNarrow] = useState(
     () => typeof matchMedia === "function" && matchMedia(NARROW).matches,

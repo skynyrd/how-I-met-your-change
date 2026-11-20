@@ -1,4 +1,3 @@
-// @himyc/sources — ChangeSource implementations (Epic 04).
 export { EMPTY_TREE, GitRunner, redact } from "./git";
 export {
   type CommitApiInfo,
@@ -7,6 +6,7 @@ export {
   type IssueInfo,
   issueRefs,
   type PullInfo,
+  type RepoInfo,
 } from "./github/api";
 export {
   type GitHubToken,
@@ -21,7 +21,8 @@ export {
   pollDeviceFlow,
   startDeviceFlow,
 } from "./github/device-flow";
-export { GitHubSource, type GitHubSourceOptions } from "./github/source";
+export { locateChange } from "./github/locate";
+export { DEFAULT_MAX_CLONE_KB, GitHubSource, type GitHubSourceOptions } from "./github/source";
 export { assertSafeRevs, INPUT_EXAMPLES, isSafeRev, parseInput } from "./input";
 export { LocalGitSource, MERGE_WARNING } from "./local";
 export { GitRepo } from "./repo";

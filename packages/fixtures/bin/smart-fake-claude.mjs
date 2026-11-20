@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A fake `claude` that answers ANY pipeline stage with minimal valid JSON by
+// A fake `claude` that answers any pipeline stage with minimal valid JSON by
 // parsing the prompt (labelled diff format). Used by CLI, server and browser
 // end-to-end tests (`SMART_FAKE_CLAUDE`).
 import { appendFileSync, readFileSync } from "node:fs";
@@ -181,6 +181,7 @@ const dia = (cid) => ({
       id: "a",
       label: "Caller",
       sublabel: "",
+      group: "",
       role: "component",
       status: "unchanged",
       conceptId: "",
@@ -189,6 +190,7 @@ const dia = (cid) => ({
       id: "b",
       label: "Changed code",
       sublabel: "",
+      group: "",
       role: "component",
       status: "changed",
       conceptId: cid,

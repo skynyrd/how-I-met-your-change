@@ -1,4 +1,4 @@
-// The story library (Epic 16): saved stories plus the ones being told right now.
+// The story library: saved stories plus the ones being told right now.
 import {
   describeSource,
   type JobInfo,
@@ -89,7 +89,7 @@ export function library(engine: Engine, jobs: JobRunner): LibraryItem[] {
           : tooLarge
             ? `A big change in ${about} waits for your OK`
             : `A story about ${about} could not be told`),
-      // like a saved story's: the change in full ("/Users/me/bovi@85b44e2"), once known
+      // like a saved story's: the change in full ("/Users/me/bolt@85b44e2"), once known
       source: ref
         ? describeSource(
             ref.kind === "local-commit" && job?.headSha ? { ...ref, rev: job.headSha } : ref,

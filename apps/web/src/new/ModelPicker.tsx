@@ -37,9 +37,8 @@ const GROUPS: {
 ];
 
 /**
- * The models for every story and question: one model and effort per group
- * of calls, passed to Claude Code as `--model` / `--effort`. Sorting and
- * questions follow the analysis model unless given their own.
+ * One model and effort per group of calls, passed to Claude Code as `--model` /
+ * `--effort`. Sorting and questions follow the analysis model unless set.
  */
 export function ModelSettingsForm({
   models,
@@ -125,12 +124,11 @@ export function ModelSettingsForm({
   );
 }
 
-/** "Opus 5.5 · xhigh effort": one group as it will run. */
+/** "Opus 5.5 · xhigh effort" */
 export function effectiveText(e: { label: string; effort?: string | undefined }): string {
   return `${e.label} · ${e.effort ? `${e.effort} effort` : "default effort"}`;
 }
 
-/** "Opus 5.5 · xhigh effort, sorting with Sonnet 5.5 · default effort" for the start line. */
 export function modelsSummary(e: SettingsResponse["effective"]): string {
   const main = effectiveText(e.main);
   const sorting = effectiveText(e.light);

@@ -1,5 +1,5 @@
-// The engine: input → raw change → inventory → (consent) → story. Used by the
-// HTTP job runner and, through it, by the CLI (Epic 02).
+// The engine: input -> raw change -> inventory -> (consent) -> story. Used by the
+// HTTP job runner and, through it, by the CLI.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { buildInventory, isHardMechanical } from "@himyc/inventory";
@@ -29,6 +29,7 @@ import {
   EngineError,
   isExcludedModel,
   isModelAlias,
+  type LocateRequest,
   type ModelChoice,
   type ModelOption,
   type ModelSetting,
@@ -39,13 +40,16 @@ import {
 } from "@himyc/schema";
 import {
   assertSafeRevs,
+  GitHubApi,
   GitHubSource,
   LocalGitSource,
+  locateChange,
   parseInput,
   type RawChange,
   TokenChain,
 } from "@himyc/sources";
 import type { Store } from "@himyc/store";
+import { checkFolders } from "./pages";
 
 /** A model name as Claude Code reports it ("claude-opus-5-5", "claude-opus-5-5[1m]"). */
 const SAFE_MODEL = /^[\w.:\-[\]@/]{1,100}$/;
@@ -74,7 +78,7 @@ export interface PreparedChange {
 
 export type RunModel = NonNullable<EgressPreview["models"]>[number];
 
-/** "bovi@85b44e2" (the commit a revision resolved to) and the change's subject. */
+/** "bolt@85b44e2" (the commit a revision resolved to) and the change's subject. */
 export function changeOf(p: Pick<PreparedChange, "raw">): { label: string; subject?: string } {
   const ref = p.raw.source;
   const head = p.raw.meta.headSha;
@@ -114,10 +118,11 @@ export class Engine {
       });
   }
 
-  /** Resolve the input and build its inventory. No model is involved yet. */
+  /** Resolves the input and builds its inventory. No model is involved yet. */
   async prepare(
     input: string | SourceRef,
     onProgress?: (phase: string, detail?: string) => void,
+    opts: { allowLargeClone?: boolean } = {},
   ): Promise<PreparedChange> {
     const ref = typeof input === "string" ? parseInput(input) : input;
     assertSafeRevs(ref);
@@ -127,7 +132,7 @@ export class Engine {
         ? await new LocalGitSource().resolve(ref, { onProgress: progress })
         : await new GitHubSource({ cacheDir: this.store.reposDir, auth: new TokenChain() }).resolve(
             ref,
-            { onProgress: progress },
+            { onProgress: progress, ...(opts.allowLargeClone ? { allowLargeClone: true } : {}) },
           );
     onProgress?.("Listing the changes");
     const inventory = await buildInventory(raw.unifiedDiff, {
@@ -137,6 +142,13 @@ export class Engine {
     const repoKey = this.repoKeyOf(ref);
     if ("repoPath" in ref) this.store.addRecentRepo(ref.repoPath);
     return { ref, raw, inventory, repoKey };
+  }
+
+  /** Finds a GitHub change in a repository on this computer, by its commit ids. */
+  locate(ref: LocateRequest["source"], folder: string) {
+    if (ref.kind !== "github-pr" && ref.kind !== "github-commit" && ref.kind !== "github-compare")
+      throw new EngineError("INPUT_INVALID", "Only a GitHub change can be looked for locally");
+    return locateChange(new GitHubApi(new TokenChain()), ref, folder);
   }
 
   /** Fails with a typed error when the model provider can't be used. */
@@ -151,10 +163,8 @@ export class Engine {
     return status;
   }
 
-  /** The default profile with the user's model and effort choices applied. */
   /**
-   * The profile for a run: the saved settings (Settings page, `himyc
-   * settings`), with a run's own choice (CLI flags) on top. Sorting and
+   * The saved settings with a run's own choice (CLI flags) on top. Sorting and
    * questions follow the analysis model and its effort unless set.
    */
   profile(choice: ModelChoice = {}): Profile {
@@ -191,7 +201,6 @@ export class Engine {
     };
   }
 
-  /** Profile for answering questions: the settings' questions model and effort. */
   questionProfile(setting?: ModelSetting): Profile {
     const base = this.profile();
     if (!setting?.model && !setting?.effort) return base;
@@ -218,6 +227,7 @@ export class Engine {
       explainTests: this.store.explainTests(),
       storiesFolder: this.store.storiesFolder(),
       exportName: this.store.exportName(),
+      exportFolders: this.store.exportFolders(),
       effective: {
         main: of(p.roles.writing ?? p.default, p.effort?.writing),
         light: of(p.roles.light ?? p.default, p.effort?.light),
@@ -233,6 +243,11 @@ export class Engine {
           hint: "Choose Opus, Sonnet or Fable.",
         });
     this.store.saveModelSettings(models);
+  }
+
+  /** Folders whose exported pages the home page lists; a new one must be a folder. */
+  saveExportFolders(folders: string[]) {
+    this.store.saveExportFolders(checkFolders(this.store.exportFolders(), folders));
   }
 
   repoKeyOf(ref: SourceRef): string {
@@ -285,7 +300,6 @@ export class Engine {
     }
   }
 
-  /** Remember what an alias resolved to (called whenever a call reports its model). */
   rememberServed(requested: string, served: string) {
     const alias = requested.trim().toLowerCase();
     if (!isModelAlias(alias) || !SAFE_MODEL.test(served)) return;
@@ -300,7 +314,6 @@ export class Engine {
     }
   }
 
-  /** A router for one run, which learns what the aliases resolve to. */
   router(profile: Profile): ModelRouter {
     return new ModelRouter(
       new Map([[this.runner.info.id, this.runner]]),
@@ -320,10 +333,7 @@ export class Engine {
     return this.servedModels()[id]?.model ?? LATEST_MODELS[id] ?? id;
   }
 
-  /**
-   * The two models a run uses, named with their version ("Opus 5.5"): one for
-   * the analysis and the writing, one for sorting the changes.
-   */
+  /** The two models a run uses: analysis and writing, and sorting. */
   runModels(choice: ModelChoice = {}): RunModel[] {
     const p = this.profile(choice);
     const entry = (role: RunModel["role"], model: string, effort?: string): RunModel => ({
@@ -337,7 +347,7 @@ export class Engine {
     ];
   }
 
-  /** What would leave the machine (Epic 13 D13.1). */
+  /** What would leave the machine, shown before consent. */
   preview(
     p: PreparedChange,
     status: RunnerStatus,
@@ -393,7 +403,7 @@ export class Engine {
     this.store.recordConsent(p.repoKey, this.runner.info.id);
   }
 
-  /** Run the analysis and save the story. The caller has checked consent. */
+  /** The caller has checked consent. */
   async generate(
     p: PreparedChange,
     opts: GenerateOptions = {},

@@ -8,7 +8,6 @@ const LOOK: Record<string, { color: string; label: string }> = {
   waiting: { color: "yellow", label: "Waiting for your OK" },
 };
 
-/** A story's or a run's state, in one colored word (DESIGN.md "Status"). */
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const look = LOOK[status] ?? { color: "gray", label: status };
   return (

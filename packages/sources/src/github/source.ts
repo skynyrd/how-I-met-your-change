@@ -12,17 +12,25 @@ const isSha = (s: string) => /^[0-9a-f]{7,40}$/i.test(s);
 type GitHubRef = Extract<SourceRef, { kind: "github-pr" | "github-commit" | "github-compare" }>;
 
 export interface GitHubSourceOptions {
-  /** Directory holding cached blobless clones (Epic 02 data dir `repos/`). */
+  /** Directory holding cached blobless clones (`repos/` in the data dir). */
   cacheDir: string;
   auth: GitHubTokenProvider;
   api?: GitHubApi;
   git?: GitRunner;
   /** Override the clone URL (tests point this at a local fixture repo). */
   remoteUrl?: (owner: string, repo: string) => string;
+  /** A repository above this many KB (as GitHub reports it) is not cloned unasked. Default 1 GB. */
+  maxCloneKb?: number;
 }
 
+/** 1 GB, in the KB GitHub reports a repository's size in. */
+export const DEFAULT_MAX_CLONE_KB = 1024 * 1024;
+
+const formatSize = (kb: number) =>
+  kb >= 1024 * 1024 ? `${(kb / 1024 / 1024).toFixed(1)} GB` : `${Math.round(kb / 1024)} MB`;
+
 /**
- * GitHub source (D4.1–D4.8): metadata from the REST API, code from a cached
+ * GitHub source: metadata from the REST API, code from a cached
  * blobless bare clone. Tokens are passed per git command, never stored.
  */
 export class GitHubSource implements ChangeSource {
@@ -43,6 +51,7 @@ export class GitHubSource implements ChangeSource {
 
     const token = await this.opts.auth.getToken();
     const authHeader = token ? gitAuthHeader(token.token) : undefined;
+    await this.checkSize(owner, name, ro);
     const repo = await this.ensureClone(owner, name, authHeader, ro);
 
     ro.onProgress?.({ phase: "fetching" });
@@ -183,6 +192,30 @@ export class GitHubSource implements ChangeSource {
       }
     }
     return out;
+  }
+
+  /**
+   * A repository that is not cloned yet and is bigger than the limit stops the
+   * run before the clone, so the user can choose (REPO_TOO_LARGE). The size is
+   * a hint: when GitHub does not answer, the clone goes ahead.
+   */
+  private async checkSize(owner: string, name: string, ro: ResolveOptions) {
+    if (ro.allowLargeClone) return;
+    if (existsSync(join(this.opts.cacheDir, "github.com", owner, `${name}.git`, "HEAD"))) return;
+    const limit = this.opts.maxCloneKb ?? DEFAULT_MAX_CLONE_KB;
+    const info = await this.api.repo(owner, name, ro.signal).catch((e: unknown) => {
+      if (e instanceof EngineError && e.code === "CANCELLED") throw e;
+      return null;
+    });
+    if (!info || info.size <= limit) return;
+    throw new EngineError(
+      "REPO_TOO_LARGE",
+      `${owner}/${name} is ${formatSize(info.size)} on GitHub. Cloning it can take a long time and a lot of disk space.`,
+      {
+        hint: "Clone it anyway, or point to a copy you already have on this computer.",
+        details: { owner, repo: name, sizeKb: info.size, limitKb: limit },
+      },
+    );
   }
 
   private async ensureClone(

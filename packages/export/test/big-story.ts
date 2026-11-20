@@ -1,6 +1,5 @@
 // A big change for the Markdown size tests: Kotlin services with deep
-// indentation and long lines (like the owner's 255-change commit), every block
-// with a note, spread over a few steps.
+// indentation and long lines, every block with a note, spread over a few steps.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ChangeStory, DiffBundle } from "@himyc/schema";
@@ -37,7 +36,7 @@ export function bigStory(blocks: number, opts: { steps?: number; noteEvery?: num
     if (b % 4 === 0)
       files.push({
         id: fileId,
-        path: `services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service/order/PaymentIntentService${f}.kt`,
+        path: `services/restaurant-service/src/main/kotlin/com/bolt/restaurant/service/order/PaymentIntentService${f}.kt`,
         status: "modified",
         language: "kotlin",
         isBinary: false,

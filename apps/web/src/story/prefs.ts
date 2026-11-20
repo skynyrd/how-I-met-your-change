@@ -1,9 +1,6 @@
 import { useCallback, useState } from "react";
 
-/**
- * A reader preference kept in this browser (per viewer, best effort):
- * storage can be missing or blocked, and the page works without it.
- */
+/** A preference in localStorage, best effort: storage can be missing or blocked. */
 export function usePref<T extends string | number>(
   key: string,
   parse: (raw: string) => T | null,

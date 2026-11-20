@@ -1,6 +1,11 @@
 {
   "name": "how-i-met-your-change-workspace",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/skynyrd/how-I-met-your-change.git"
+  },
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {

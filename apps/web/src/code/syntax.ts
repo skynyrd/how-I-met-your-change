@@ -1,7 +1,6 @@
 /**
- * Token types shared by the highlighter (main thread or worker) and the
- * views. Pure: no Shiki, no React — the worker and the offline page both
- * import it.
+ * Token types shared by the highlighter and the views. No Shiki or React
+ * imports: the worker and the offline page use it too.
  */
 
 export const SYNTAX_CLASSES = ["fg", "dim", "faint", "kw", "str", "num", "type", "fn"] as const;
@@ -44,7 +43,6 @@ export const LANGS: Record<string, string> = {
   docker: "docker",
 };
 
-/** The Shiki id for an inventory language id (most are the same: dart, proto, scala…). */
 export const shikiLang = (language: string) => LANGS[language] ?? language;
 
 const sameStyle = (a: Tok, b: Tok) =>
@@ -53,10 +51,9 @@ const sameStyle = (a: Tok, b: Tok) =>
 const BLANK = /^\s+$/;
 
 /**
- * Fewer, longer tokens for one line: empty tokens go, a run of whitespace
- * joins the token before it (or the one after it at the start of a line —
- * spaces show no color, and monospace bold or italic spaces are as wide),
- * and neighbours that share a style become one token. The text is unchanged.
+ * Fewer, longer tokens for one line: drops empty tokens, joins whitespace to
+ * a neighbour (spaces show no color, and bold or italic monospace spaces are
+ * just as wide), and merges neighbours that share a style.
  */
 export function mergeTokens(line: readonly Tok[]): Tok[] {
   const out: Tok[] = [];

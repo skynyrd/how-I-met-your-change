@@ -13,10 +13,10 @@ import type { ContextRegistry } from "./repo-tools";
 import type { BlockIR, ClaimIR, CodeRefIR, DiagramIR } from "./schemas";
 
 /**
- * Semantic checks for stage outputs (Epic 07 "semantic validation"). They
- * return human-readable problems that go back to the model in the single
- * repair round, so phrase them as instructions. Structural problems fail the
- * stage if the repair doesn't fix them; advisory ones (lengths) are accepted.
+ * Semantic checks for stage outputs. They return human-readable problems that
+ * go back to the model in the single repair round, so phrase them as
+ * instructions. Structural problems fail the stage if the repair doesn't fix
+ * them; advisory ones (lengths) are accepted.
  */
 export class Checker {
   constructor(
@@ -39,7 +39,7 @@ export class Checker {
     return out;
   }
 
-  // ── advisory checks: cosmetic, asked for once, then fitted at assembly ──
+  // Advisory checks: cosmetic, asked for once, then fitted at assembly.
 
   /** "headline is 152 characters; keep it under 110" when text passes the reader's cap. */
   length(where: string, text: string, limit: number, budget: number): string[] {
@@ -67,6 +67,10 @@ export class Checker {
       if (n.sublabel.length > LIMITS.diagramSublabel)
         out.push(
           `${where}: sublabel of ${n.id} is ${n.sublabel.length} characters; keep sublabels under ${PROMPT_BUDGETS.diagramSublabel}`,
+        );
+      if (n.group.length > LIMITS.diagramGroupLabel)
+        out.push(
+          `${where}: group of ${n.id} is ${n.group.length} characters; keep group names under ${PROMPT_BUDGETS.diagramGroup}`,
         );
     }
     return out;
@@ -156,6 +160,10 @@ export class Checker {
       );
     if (d.edges.length > LIMITS.diagramEdgesMax)
       out.push(`${where}: more than ${LIMITS.diagramEdgesMax} edges`);
+    if (d.kind === "sequence" && d.nodes.length > LIMITS.sequenceParticipantsMax)
+      out.push(
+        `${where}: a sequence diagram has at most ${LIMITS.sequenceParticipantsMax} participants (has ${d.nodes.length}); keep the ones the flow needs, or make it a flow`,
+      );
     for (const e of d.edges)
       if (!ids.has(e.from) || !ids.has(e.to))
         out.push(`${where}: edge ${e.from}→${e.to} points to a missing node`);

@@ -39,8 +39,8 @@ test("→ walks the notes of a step, then moves to the next step", async ({ page
   await expect(currentStep(page)).toContainText("Big picture");
 });
 
-// The outline sidebar (UI v2) takes 240 px: these 60–70-column lines read
-// side by side from a wider window than 1440 px.
+// The outline sidebar takes 240 px, so these 60–70-column lines only go side
+// by side in a window wider than 1440 px.
 const ROOMY = { width: 1920, height: 1000 };
 
 test("each code step shows the change as before/after diff blocks", async ({ page }) => {
@@ -294,7 +294,6 @@ test("the open note is a row under its line, pushing the code down", async ({ pa
       .last()
       .evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(await tint("[data-active-line]")).toBe(await tint('[data-line="F9.H1.L13"]'));
-  // the callout walks the notes too
   await note.getByRole("button", { name: "Next note" }).click();
   await expect(note).toHaveAccessibleName("Note 2 of 2");
   await expect(note.getByRole("button", { name: "Next note" })).toBeDisabled();
@@ -357,7 +356,6 @@ test.describe("a story like the engine writes", () => {
     await expect(tooltip(page)).toContainText(
       "Adds findByIdempotencyKey to the payments repository",
     );
-    // the notes list says which notes are summaries
     await expect(
       page.getByRole("list", { name: "Notes in this step" }).getByRole("button").nth(2),
     ).toContainText("summary of this change");

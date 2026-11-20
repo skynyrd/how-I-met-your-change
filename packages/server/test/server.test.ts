@@ -41,7 +41,7 @@ const req = (path: string, headers: Record<string, string> = {}, init: RequestIn
     headers: { host: `127.0.0.1:${PORT}`, authorization: `Bearer ${TOKEN}`, ...headers },
   });
 
-describe("local server hardening (Epic 13)", () => {
+describe("local server hardening", () => {
   const a = app();
 
   it("accepts the token on loopback", async () => {
@@ -310,7 +310,7 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
         type: "error",
         error: {
           code: "CANCELLED",
-          message: "Not sent — nothing left this computer.",
+          message: "Not sent. Nothing left this computer.",
           details: { declined: true },
         },
       });
@@ -403,7 +403,7 @@ describe.skipIf(process.platform === "win32")("story jobs over HTTP (smart fake 
   });
 });
 
-/** `n` Kotlin services of `lines` lines each, indented 16 spaces deep like the owner's. */
+/** `n` Kotlin services of `lines` lines each, indented 16 spaces deep. */
 function kotlinServices(n: number, lines: number): Record<string, string> {
   const files: Record<string, string> = {};
   for (let f = 0; f < n; f++) {
@@ -413,7 +413,7 @@ function kotlinServices(n: number, lines: number): Record<string, string> {
         `                val value${i} = repository.findOrderLineByIdentifier(orderId = "o-${f}-${i}", tenant = tenantId).quantity * ${i + 1}`,
     );
     files[`services/src/main/kotlin/Service${f}.kt`] = [
-      `package bovi.services.s${f}`,
+      `package bolt.services.s${f}`,
       "",
       `class Service${f}(private val repository: OrderRepository) {`,
       "    fun total(orderId: String, tenantId: String): Int {",
@@ -442,7 +442,7 @@ describe.skipIf(process.platform === "win32")("telling a big change again (retry
 
   beforeAll(async () => {
     repo = new FixtureRepo();
-    repo.commit("base", { "README.md": "bovi\n" });
+    repo.commit("base", { "README.md": "bolt\n" });
     repo.commit("Add the order services", kotlinServices(60, 140));
     engine = new Engine({
       store: new Store(mkdtempSync(join(tmpdir(), "himyc-big-"))),
@@ -467,7 +467,7 @@ describe.skipIf(process.platform === "win32")("telling a big change again (retry
       error: {
         code: "CHANGE_TOO_LARGE",
         message:
-          "This change has 8,400 story-relevant lines in 60 changes — stories work best below 8,000.",
+          "This change has 8,400 story-relevant lines in 60 changes. Stories work best below 8,000.",
         hint: expect.stringContaining("takes longer and uses more of your plan"),
         details: { lines: 8400, units: 60, limit: 8000 },
       },
@@ -594,7 +594,7 @@ describe.skipIf(process.platform === "win32")("repository browser", () => {
     expect(notRepo).toMatchObject({
       status: 400,
       body: {
-        message: "This folder isn't a git repository — browse to pick one",
+        message: "This folder isn't a git repository. Browse to pick one.",
         details: { path: plain },
       },
     });
@@ -625,7 +625,7 @@ describe.skipIf(process.platform === "win32")("repository browser", () => {
       message: `“HEAD~99” is not a commit in ${basename(repo.dir)}`,
     });
     await expect(checkRequest({ input: "HEAD~1" }, plain)).rejects.toMatchObject({
-      message: expect.stringContaining("which isn't a git repository — browse to pick one"),
+      message: expect.stringContaining("which isn't a git repository. Browse to pick one."),
       details: { path: plain },
     });
     expect(await checkRequest({ input: "HEAD~1" }, repo.dir)).toMatchObject({

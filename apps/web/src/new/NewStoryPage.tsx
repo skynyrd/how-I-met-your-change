@@ -9,7 +9,6 @@ import {
   Alert,
   Anchor,
   Badge,
-  Breadcrumbs,
   Button,
   Card,
   Checkbox,
@@ -25,11 +24,8 @@ import {
 } from "@mantine/core";
 import {
   IconAlertTriangle,
-  IconArrowUp,
   IconCheck,
-  IconChevronRight,
   IconClock,
-  IconFolder,
   IconGitBranch,
   IconGitCommit,
   IconSettings,
@@ -47,7 +43,8 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { type ApiDataSource, errorText, type StoryListItem } from "../data/source";
 import { TopBar } from "../shell/TopBar";
 import { PageHeader } from "../ui/PageHeader";
-import { baseName, crumbs, defaultRange, rel, toldCommits } from "./browse";
+import { baseName, defaultRange, rel, toldCommits } from "./browse";
+import { FolderBrowser } from "./FolderBrowser";
 import { modelsSummary } from "./ModelPicker";
 import styles from "./NewStory.module.css";
 
@@ -57,7 +54,7 @@ type Selection =
   | { kind: "branch"; name: string; base: string }
   | { kind: "range"; base: string; head: string; mergeBase: boolean };
 
-/** Whether the range's two ends name two different commits. */
+/** Whether the range's two ends are two different commits. */
 type RangeCheck = { state: "checking" } | { state: "ok" } | { state: "bad"; reason: string };
 
 const TABS: [Tab, string][] = [
@@ -66,7 +63,6 @@ const TABS: [Tab, string][] = [
   ["range", "A range"],
 ];
 
-/** Start a story by browsing a local repository: pick a commit, a branch or a range. */
 export function NewStoryPage({ api }: { api: ApiDataSource }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -78,11 +74,10 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
   const [branchRef, setBranchRef] = useState<string>("HEAD");
   const [commits, setCommits] = useState<CommitSummary[]>([]);
   const [more, setMore] = useState(true);
-  // one selection per tab: switching tabs never carries a pick over
+  // one selection per tab, so switching tabs never carries a pick over
   const [picked, setPicked] = useState<{ commits?: Selection; branches?: Selection }>({});
   const [range, setRange] = useState({ base: "", head: "", mergeBase: true });
   const [rangeCheck, setRangeCheck] = useState<RangeCheck>({ state: "checking" });
-  // the models come from Settings: one choice for every story
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [investigation, setInvestigation] = useState(true);
   const [told, setTold] = useState<StoryListItem[]>([]);
@@ -92,7 +87,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
   const [goInView, setGoInView] = useState(true);
 
   useEffect(() => {
-    document.title = "New story — How I Met Your Change";
+    document.title = "New story · How I Met Your Change";
   }, []);
 
   const chooseRepo = useCallback(
@@ -125,7 +120,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
     },
     [api, chooseRepo],
   );
-  // `/new?path=…`: open there (a repository opens straight at its history)
+  // `/new?path=…` opens a repository straight at its history
   useEffect(() => {
     if (api.connected) open(startPath, !!startPath);
   }, [api, open, startPath]);
@@ -161,7 +156,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
       .catch((e: unknown) => setError(errorText(e)));
   }, [api, repo, branchRef]);
 
-  // the range is read live from its two fields; it is checked as it is typed
+  // check the range as it is typed
   useEffect(() => {
     if (!repo) return;
     const base = range.base.trim();
@@ -253,7 +248,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
       label: `${repo.name} ${selection.base}${selection.mergeBase ? "..." : ".."}${selection.head}`,
     };
   })();
-  /** Why "Tell the story" can't be pressed yet, if it can't. */
+  /** Why "Tell the story" is disabled, if it is. */
   const blocked =
     chosen && tab === "range"
       ? rangeCheck.state === "bad"
@@ -263,7 +258,7 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
           : null
       : null;
 
-  // the slim bar shows while the step-3 button is out of view
+  // the floating bar shows while the step-3 button is out of view
   const hasChoice = !!chosen;
   useEffect(() => {
     const el = goRef.current;
@@ -387,119 +382,34 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
                   <RecentList recent={listing?.recent ?? []} onPick={chooseRepo} title="Recent" />
                   {listing ? (
                     <div className={styles.browser}>
-                      <nav aria-label="Path">
-                        <Breadcrumbs
-                          separator={<IconChevronRight size={12} stroke={2} aria-hidden />}
-                          separatorMargin={2}
-                          className={styles.crumbs}
-                        >
-                          {crumbs(listing.path).map((c, i, all) =>
-                            i === all.length - 1 ? (
-                              <span
-                                key={c.path}
-                                className={styles.crumbHere}
-                                aria-current="location"
-                              >
-                                {c.name}
-                              </span>
-                            ) : (
-                              <button
-                                key={c.path}
-                                type="button"
-                                className={styles.crumb}
-                                onClick={() => open(c.path)}
-                              >
-                                {c.name}
-                              </button>
-                            ),
-                          )}
-                        </Breadcrumbs>
-                      </nav>
-                      {listing.isRepo ? (
-                        <Alert
-                          color="indigo"
-                          variant="light"
-                          p="xs"
-                          className={styles.thisRepo}
-                          role="note"
-                          icon={<IconGitBranch size={16} stroke={1.8} />}
-                        >
-                          <span>This folder is a git repository.</span>
-                          <Button
-                            color="indigo.7"
-                            size="compact-sm"
-                            onClick={() => chooseRepo(listing.path)}
-                          >
-                            Use it
-                          </Button>
-                        </Alert>
-                      ) : null}
-                      <ul className={styles.list} aria-label="Folders">
-                        {listing.parent ? (
-                          <li>
-                            <button
-                              type="button"
-                              className={styles.row}
-                              onClick={() => open(listing.parent!)}
+                      <FolderBrowser
+                        listing={listing}
+                        onOpen={open}
+                        onEntry={(d) => (d.isRepo ? chooseRepo(d.path) : open(d.path))}
+                        repos
+                        emptyHint="type a path above to open one"
+                        notice={
+                          listing.isRepo ? (
+                            <Alert
+                              color="indigo"
+                              variant="light"
+                              p="xs"
+                              className={styles.thisRepo}
+                              role="note"
+                              icon={<IconGitBranch size={16} stroke={1.8} />}
                             >
-                              <IconArrowUp
-                                size={16}
-                                stroke={1.8}
-                                className={styles.rowIcon}
-                                aria-hidden
-                              />
-                              <span className={styles.rowName}>
-                                ..<span className="visually-hidden"> (parent folder)</span>
-                              </span>
-                            </button>
-                          </li>
-                        ) : null}
-                        {listing.entries.map((d) => (
-                          <li key={d.path} data-repo={d.isRepo || undefined}>
-                            <button
-                              type="button"
-                              className={styles.row}
-                              onClick={() => (d.isRepo ? chooseRepo(d.path) : open(d.path))}
-                            >
-                              {d.isRepo ? (
-                                <IconGitBranch
-                                  size={16}
-                                  stroke={1.8}
-                                  className={styles.rowIconRepo}
-                                  aria-hidden
-                                />
-                              ) : (
-                                <IconFolder
-                                  size={16}
-                                  stroke={1.8}
-                                  className={styles.rowIcon}
-                                  aria-hidden
-                                />
-                              )}
-                              <span className={styles.rowName}>{d.name}</span>
-                              {d.isRepo ? (
-                                <Badge size="xs" variant="light" className={styles.rowBadge}>
-                                  git
-                                </Badge>
-                              ) : (
-                                <IconChevronRight
-                                  size={14}
-                                  stroke={1.8}
-                                  className={styles.rowChevron}
-                                  aria-hidden
-                                />
-                              )}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                      {listing.entries.length ? null : (
-                        <Text size="sm" c="dimmed" className={styles.empty}>
-                          No folders here. Hidden folders (their names start with a dot) and{" "}
-                          <Code>node_modules</Code> aren&rsquo;t listed; type a path above to open
-                          one.
-                        </Text>
-                      )}
+                              <span>This folder is a git repository.</span>
+                              <Button
+                                color="indigo.7"
+                                size="compact-sm"
+                                onClick={() => chooseRepo(listing.path)}
+                              >
+                                Use it
+                              </Button>
+                            </Alert>
+                          ) : null
+                        }
+                      />
                     </div>
                   ) : null}
                 </>
@@ -737,7 +647,6 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
                   >
                     Tell the story →
                   </Button>
-                  {/* why it can't be told yet, next to the button (and read out as it changes) */}
                   <span id="go-reason" className={styles.reason} aria-live="polite">
                     {blocked ?? ""}
                   </span>
@@ -785,7 +694,6 @@ export function NewStoryPage({ api }: { api: ApiDataSource }) {
   );
 }
 
-/** A card's title with its step number: "1 Repository". */
 function StepTitle({ n, id, children }: { n: number; id: string; children: ReactNode }) {
   return (
     <h2 id={id} className={styles.stepTitle}>
@@ -797,7 +705,6 @@ function StepTitle({ n, id, children }: { n: number; id: string; children: React
   );
 }
 
-/** Recently used repositories: one click opens one at its history. */
 function RecentList({
   recent,
   onPick,

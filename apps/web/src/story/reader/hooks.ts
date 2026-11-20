@@ -14,18 +14,16 @@ import { type Columns, columnsFor, NARROW_QUERY } from "./layout";
 /** The code font's advance before it is measured (most monospace faces: 0.6em). */
 const CH_GUESS = 0.6;
 const CODE_PX = 13 * 0.94;
-/** A diff card's left and right border (px). */
+/** left + right border of a diff card */
 const CARD_BORDER_PX = 2;
 
-/** A phone-sized window: diff blocks draw indentation at half width and slimmer line numbers. */
 const isNarrow = () => typeof matchMedia === "function" && matchMedia(NARROW_QUERY).matches;
 
 /**
- * How many columns of code the pane offers, kept up to date: a hidden probe
- * measures `ch` and the line height in the code font (it follows the theme's
- * font), a ResizeObserver the pane. Quantized, so only crossing a step of
- * four columns re-renders. While the divider is being dragged nothing is
- * re-measured; `remeasure` runs when the drag is let go.
+ * Columns of code the pane offers. A hidden probe measures `ch` in the code
+ * font and a ResizeObserver watches the pane. Quantized, so only crossing a
+ * step of four columns re-renders. Nothing is re-measured while the divider
+ * is dragged; call `remeasure` on release.
  */
 export function useColumns(
   area: RefObject<HTMLElement | null>,
@@ -44,7 +42,6 @@ export function useColumns(
     const box = p.getBoundingClientRect();
     if (!box.width || !a.clientWidth) return;
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    // a diff card is the area less its border (SplitDiff.module.css)
     const cols = columnsFor(
       a.clientWidth - CARD_BORDER_PX,
       box.width / 10,
@@ -79,10 +76,8 @@ const CHUNK = 6;
 
 /**
  * Lazy blocks: a block is drawn when it comes within about 1.5 screens of
- * view (one IntersectionObserver), in small transitions so opening a big
- * step stays responsive; until then it is a placeholder of about its size.
- * `pinned` blocks (the open note's, a followed reference's) are always drawn.
- * A drawn block stays drawn.
+ * view, in small transitions so a big step stays responsive. `pinned` blocks
+ * are always drawn, and a drawn block stays drawn.
  */
 export function useLazyBlocks(
   order: readonly string[],
@@ -173,8 +168,8 @@ export function useLazyBlocks(
 }
 
 /**
- * The step's questions and answers (Epic 12), shared by the step's question
- * box and the boxes under its notes. An exported page shows the saved ones.
+ * The step's questions and answers, shared by the step's question box and the
+ * boxes under its notes. An exported page shows the saved ones.
  */
 export function useAnswers(
   api: ApiDataSource,

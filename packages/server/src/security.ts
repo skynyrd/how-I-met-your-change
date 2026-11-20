@@ -1,4 +1,4 @@
-// Local server hardening (Epic 13): DNS rebinding, cross-site requests, per-launch token.
+// Local server hardening: DNS rebinding, cross-site requests, per-launch token.
 import { timingSafeEqual } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
 

@@ -5,10 +5,9 @@ import styles from "./Reader.module.css";
 import { ranges } from "./text";
 
 /**
- * "Files (14)": the step's files at a glance, each with its +/− counts and
- * note numbers; choosing one goes to its first note. A small non-modal panel
- * under the pane head: Escape or a click elsewhere closes it, and its keys
- * stay inside it (the story's ← → [ ] d don't act behind it).
+ * "Files (14)": the step's files with their counts and note numbers; picking
+ * one goes to its first note. A non-modal panel that closes on Escape or an
+ * outside click. Its keys stay inside, so the reader's shortcuts don't fire.
  */
 export function FilesMenu({
   files,

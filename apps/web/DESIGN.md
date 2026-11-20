@@ -1,13 +1,8 @@
-# UI v2 — design guide
+# Design guide
 
-Owner direction (2026-10-05): the old "book" look (serif type, paper colors,
-15 themes, everything separated by thin rules) made the story hard to follow.
-UI v2 is a **professional application**: one component system (Mantine), one
-sans font, light and dark, clear surfaces. Every element must help the reader
-understand the change; anything that doesn't is noise and goes.
-
-This replaces `.plan/08-design-language.md` for everything visual (the owner
-overrode its "no cards / no pills / no shadcn look" rules).
+The web app is a working tool: one component system (Mantine), one sans font,
+light and dark, clear surfaces. Every element must help the reader understand
+the change; anything that doesn't is noise.
 
 ## Stack
 
@@ -47,7 +42,7 @@ Mantine equivalents: `var(--mantine-color-body)`, `var(--mantine-color-dimmed)`,
 | Card title (h3) | 15–17 px / 600 |
 | Body, story prose | 15 px / 400, line-height 1.65, max ~70 characters a line |
 | Meta, labels, captions | 12–13 px, `c="dimmed"` |
-| Small label above a title (kicker) | 12 px / 600, uppercase, 0.04em, dimmed — at most one per block |
+| Small label above a title (kicker) | 12 px / 600, uppercase, 0.04em, dimmed; at most one per block |
 | Code, paths, ids, shas | JetBrains Mono, 12.5–13 px |
 
 No serif anywhere. No letter-spaced caps for anything but the small labels.
@@ -55,8 +50,7 @@ Sentence case everywhere ("Tell the story", not "TELL THE STORY").
 
 ## Surfaces instead of lines
 
-The old UI separated everything with 1 px rules: lists of rules, sections of
-rules, panes of rules. Don't. Structure with:
+Don't separate everything with 1 px rules. Structure with:
 
 - **Cards** (`<Card>`, bordered, radius md, padding lg) for things a reader
   picks or reads as a unit: a story in the library, a settings group, the
@@ -66,7 +60,7 @@ rules, panes of rules. Don't. Structure with:
 - **Spacing** between groups (24–32 px) rather than a divider.
 - **Selectable lists** (directories, commits, steps, files) are rows with
   padding, radius and a hover/selected background (`NavLink`, or a button
-  styled the same) — never a stack of rules.
+  styled the same), never a stack of rules.
 - A `Divider` only where two unrelated regions touch and spacing can't do it.
 
 ## Components to reach for
@@ -79,7 +73,7 @@ rules, panes of rules. Don't. Structure with:
 | Sections of one page | `Tabs` |
 | Model / effort pickers | `NativeSelect` (tests read its `<option>`s) |
 | Text input | `TextInput` with a `label` |
-| Metadata (repo, sha, status, counts, model) | `Badge` (light) — a few per item, not a wall |
+| Metadata (repo, sha, status, counts, model) | `Badge` (light), a few per item, not a wall |
 | Status words | `StatusBadge` (`src/ui/StatusBadge.tsx`) |
 | Errors, warnings, notices | `Alert` (red / yellow / blue / gray), with a title |
 | Progress | `Progress`, `Loader`, `RingProgress`; stages: `Timeline` |
@@ -118,7 +112,7 @@ grid of cards (`SimpleGrid` 1/2/3 columns): repository and change badges, the
 headline (2 lines max), status, a meta line (files · steps · date · models).
 Running stories show a `Progress`.
 
-**New story (`/new`)**: header; two cards side by side — "Repository" (path
+**New story (`/new`)**: header; two cards side by side: "Repository" (path
 input, recent repositories and folders as a selectable list) and "Change"
 (`Tabs`: A commit / A branch / A range; commits as selectable rows with sha,
 subject, author, age and "Told" badge). A sticky bottom action bar (Paper,
@@ -135,7 +129,7 @@ its facts table; gray stopped; yellow too large) with the actions.
 1. A compact story header: badges (repository, change, date, author, files)
    then the headline (20–24 px / 650) and Export on the right.
 2. **Outline** sidebar (≈ 260 px, `--paper-2`): the steps as a vertical list
-   — number, full title (wraps), and a small "n notes" — current step
+   (number, full title that wraps, and a small "n notes"), the current step
    highlighted. Below 1400 px (a sidebar would leave a Split diff under 36
    columns) it becomes a horizontal row of steps.
    It stays the `navigation "Steps"` with buttons and `aria-current="step"`.
@@ -152,12 +146,12 @@ Other, `Switch` for wrap.
 **Settings, Doctor**: cards per group; Doctor's checks as rows with a status
 `ThemeIcon`, recent calls as a `Table`.
 
-## Keep while redesigning
+## When changing the UI
 
 - Roles, accessible names, `aria-current`, `data-*` hooks and keyboard
-  behavior the e2e tests use — change a test only when the change is
+  behavior the e2e tests use. Change a test only when the change is
   deliberate, and say why in the commit.
 - Performance: big steps (250 blocks) render lazily; don't wrap every code
-  line in Mantine components — code rows stay plain elements styled by CSS.
+  line in Mantine components; code rows stay plain elements styled by CSS.
 - The offline page (`src/export`) renders the same reader: it must work
   without the engine.

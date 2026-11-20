@@ -1,8 +1,3 @@
-/*
- * One diff block (Epic 11), a card: the file header, then the code split or
- * unified, notes as numbered markers and the open note as a callout card
- * under its line. Hunks of one file in a row read as one card.
- */
 .block {
   --no-w: calc(var(--digits, 3ch) + 0.85rem);
   /* the +/− sign on the left, a note's marker on the right (wider for 3-digit notes) */
@@ -46,7 +41,6 @@
   background: var(--paper);
 }
 
-/* ── the file header ─────────────────────────────────────── */
 .head {
   background: var(--paper-2);
   border-bottom: var(--rule-w) solid var(--rule);
@@ -106,7 +100,6 @@
   overflow-wrap: anywhere;
 }
 
-/* a continued file: its name, quieter */
 .cont-path {
   flex: none;
   font-family: var(--font-mono);
@@ -210,7 +203,6 @@
   }
 }
 
-/* ── the code ────────────────────────────────────────────── */
 /* on paper, not paper-2: syntax colors keep ≥ 4.5:1 on the add/del tints */
 .grid {
   width: 100%;
@@ -293,13 +285,10 @@
 }
 
 /*
- * Wrapped lines hang: continuation lines start two columns right of the
- * line's own indentation (--indent), so they read as a continuation. The
- * first row starts at --indent through text-indent; the indentation's own
- * spaces are hidden (.lead): spaces there would be a wrap opportunity and
- * could leave the first row empty. Breaks prefer spaces and the <wbr>
- * offered at member accesses, brackets and commas; splitting inside a name
- * is the last resort. On a phone indentation is drawn at half its width.
+ * Wrapped lines hang two columns right of the line's own indentation
+ * (--indent). The first row gets --indent through text-indent and the real
+ * spaces are hidden (.lead), because they would be a wrap opportunity and
+ * could leave the first row empty.
  */
 .code {
   --indent: calc(var(--cols, 0) * var(--indent-scale, 1) * 1ch);
@@ -347,7 +336,6 @@
   font-weight: 600;
 }
 
-/* numbered note markers, on the line they explain (right side of the marker column) */
 .dot {
   position: relative;
   display: inline-grid;
@@ -408,10 +396,7 @@
     0 0 0 3px var(--mark-ui, var(--mark));
 }
 
-/*
- * focused: the page's focus color as a square around the marker — pressed is
- * a ring close to it, so the two never read alike
- */
+/* focused: a square in the focus color, so it never reads like the pressed ring */
 .dot:focus-visible {
   outline: none;
 }
@@ -425,7 +410,7 @@
   pointer-events: none;
 }
 
-/* ── the open note: a callout card under its line that pushes the code down ── */
+/* the open note: a callout under its line that pushes the code down */
 .callout-row {
   --tick-x: calc(var(--no-w) + var(--mark-w) - 4px - 0.5625rem);
   position: relative;
@@ -607,7 +592,7 @@
   }
 }
 
-/* Windows high contrast and other forced colors: markers stay visible, signs stay visible */
+/* forced colors (Windows high contrast): keep markers and signs visible */
 @media (forced-colors: active) {
   .dot,
   .callout-num {

@@ -11,7 +11,7 @@ export interface RepoContextLike {
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n… (truncated)` : s);
 
-/** Untrusted data goes inside clearly delimited sections (D7.8). */
+/** Untrusted data goes inside clearly delimited sections. */
 export function section(name: string, body: string): string {
   return `<${name}>\n${body.trim()}\n</${name}>`;
 }
@@ -67,7 +67,7 @@ export function classificationTable(
     .map((u) => {
       const c = classification[u.id]!;
       const f = files.get(u.fileId)!;
-      return `${u.id} [${c.tier}/${c.category}] ${f.id} ${f.path}${u.symbol ? ` · ${u.symbol.name}` : ""} — ${c.summary}`;
+      return `${u.id} [${c.tier}/${c.category}] ${f.id} ${f.path}${u.symbol ? ` · ${u.symbol.name}` : ""}: ${c.summary}`;
     })
     .join("\n");
 }
@@ -122,7 +122,7 @@ export function conceptsText(s: StructureCall): string {
       .map((id, i) => {
         const c = byId.get(id)!;
         const rel = c.relations.map((r) => `${r.kind} ${r.target}`).join(", ");
-        return `${i + 1}. ${c.id} "${c.title}" — ${c.thesis}\n   units: ${c.unitIds.join(", ") || "-"}; supporting: ${c.supportingUnitIds.join(", ") || "-"}${rel ? `; ${rel}` : ""}`;
+        return `${i + 1}. ${c.id} "${c.title}": ${c.thesis}\n   units: ${c.unitIds.join(", ") || "-"}; supporting: ${c.supportingUnitIds.join(", ") || "-"}${rel ? `; ${rel}` : ""}`;
       })
       .join("\n"),
   );

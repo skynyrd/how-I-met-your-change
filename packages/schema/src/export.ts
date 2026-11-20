@@ -1,19 +1,17 @@
-// Story export (Epic 16): the data inside an exported offline page, and how
-// it is placed into the reader template. Shared by the reader in the browser
-// (which precomputes highlighting and diagram layouts) and by the engine/CLI
-// (`himyc export`), so both write the same file format.
+// The data inside an exported offline page and how it goes into the reader
+// template. The browser reader and the engine/CLI both use this, so they write
+// the same file format.
 import { z } from "zod";
-import { Answer } from "./api";
+import { Answer, LibraryItem, libraryItem, libraryRepo, librarySource } from "./api";
 import { modelLabel } from "./models";
-import type { Person, SourceRef } from "./source";
+import { describeSource, type Person, SourceRef } from "./source";
 import { ChangeStory, DiffBundle, type StageRecord } from "./story";
 
 export const EXPORT_FORMAT_VERSION = 1 as const;
 
 /**
- * Precomputed syntax highlighting: language (as the inventory names it) → line text → runs of
- * `[length, style, length, style, …]`. The style numbers belong to the
- * reader (apps/web code/highlight.ts); lines that aren't listed are plain.
+ * Precomputed highlighting: language -> line text -> `[length, style, length, style, ...]`.
+ * Style numbers come from apps/web code/highlight.ts; unlisted lines are plain.
  */
 export const ExportTokens = z.record(
   z.string(),
@@ -23,7 +21,7 @@ export type ExportTokens = z.infer<typeof ExportTokens>;
 
 const Point = z.object({ x: z.number(), y: z.number() });
 
-/** A precomputed diagram layout (ELK positions), keyed like the reader's layout cache. */
+/** A precomputed diagram layout, keyed like the reader's layout cache. */
 export const ExportLayout = z.object({
   key: z.string(),
   width: z.number(),
@@ -31,6 +29,18 @@ export const ExportLayout = z.object({
   nodes: z.array(
     z.object({ id: z.string(), x: z.number(), y: z.number(), w: z.number(), h: z.number() }),
   ),
+  groups: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        x: z.number(),
+        y: z.number(),
+        w: z.number(),
+        h: z.number(),
+      }),
+    )
+    .optional(),
   edges: z.array(
     z.object({
       key: z.string(),
@@ -49,31 +59,28 @@ export const ExportEnvelope = z.object({
   kind: z.literal("himyc-export"),
   formatVersion: z.literal(EXPORT_FORMAT_VERSION),
   exportedAt: z.string(),
-  /** The reader precomputes highlighting and layouts; the CLI and engine don't. */
+  /** Only the reader precomputes highlighting and layouts. */
   exportedBy: z.enum(["reader", "cli", "engine"]),
   story: ChangeStory,
   bundle: DiffBundle,
-  /** Saved questions and answers (Epic 12), shown read-only. */
+  /** Saved questions and answers, shown read-only. */
   answers: z.array(Answer),
-  /** The theme the page opens in (an id from the reader's themes). */
+  /** A theme id from the reader. */
   theme: z.string().optional(),
   tokens: ExportTokens.optional(),
   layouts: z.array(ExportLayout).optional(),
 });
 export type ExportEnvelope = z.infer<typeof ExportEnvelope>;
 
-// ── the file ────────────────────────────────────────────────────────
-
-/** id of the element that carries the story data in an exported page. */
 export const EXPORT_DATA_ID = "himyc-export";
 /** `type` of the data element when the JSON is gzipped and base64-encoded. */
 export const EXPORT_GZIP_TYPE = "application/x-himyc+gzip-base64";
 export type ExportDataEncoding = "json" | "gzip-base64";
 
-/** Above this size (characters of JSON) the data is gzipped. */
+/** Above this many characters of JSON the data is gzipped. */
 export const EXPORT_COMPRESS_ABOVE = 256 * 1024;
 
-/** The empty slots of the reader template (`apps/web`, `vite.export.config.ts`). */
+/** Empty slots in the reader template (apps/web/vite.export.config.ts). */
 export const EXPORT_TEMPLATE_SLOTS = {
   data: `<script type="application/json" id="${EXPORT_DATA_ID}">null</script>`,
   fonts: `<style id="himyc-fonts"></style>`,
@@ -85,21 +92,18 @@ const MODULE_SCRIPT = '<script type="module"';
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Is this the reader template (or a page made from it)? */
 export function isExportTemplate(html: string): boolean {
   const head = html.slice(0, Math.max(0, html.indexOf(MODULE_SCRIPT)));
   return head.includes(EXPORT_TEMPLATE_SLOTS.data) && head.includes(EXPORT_TEMPLATE_SLOTS.fonts);
 }
 
 /**
- * Puts the story data, title, theme and fonts into the reader template.
- * Only the part before the app's script is touched, so the script (and its
- * CSP hash) stays exactly as built. Pure string work: no DOM needed.
+ * Only the part before the app's script is touched, so the script and its
+ * CSP hash stay exactly as built.
  */
 export function fillExportTemplate(
   template: string,
   fill: {
-    /** JSON text, or base64 of gzipped JSON. */
     data: string;
     encoding: ExportDataEncoding;
     title: string;
@@ -134,7 +138,6 @@ export function fillExportTemplate(
   return head + tail;
 }
 
-/** The raw story data of an exported page (for imports and tests). */
 export function readExportData(
   html: string,
 ): { encoding: ExportDataEncoding; data: string } | null {
@@ -144,7 +147,53 @@ export function readExportData(
   return { encoding: "json", data: m[2]! };
 }
 
-// ── names and what's inside ─────────────────────────────────────────
+/** In the head of every offline page: a cheap first check for one. */
+export const EXPORT_GENERATOR_META = '<meta name="generator" content="How I Met Your Change">';
+
+/** Enough of a page from another himyc version to build a card. */
+const LooseEnvelope = z.object({
+  kind: z.literal("himyc-export"),
+  exportedAt: z.string().optional(),
+  story: z.object({
+    id: z.string().max(200),
+    headline: z.string().max(2000),
+    status: z.string().optional(),
+    source: z.unknown().optional(),
+    meta: z.object({ headSha: z.string() }).partial().optional(),
+    provenance: z.object({ generatedAt: z.string() }).partial().optional(),
+  }),
+});
+
+/**
+ * The library card for an exported page. Pages from older or newer versions
+ * still get a reduced card, since each page opens with its own reader.
+ */
+export function exportPageCard(raw: unknown): { exportedAt?: string; story: LibraryItem } | null {
+  const full = ExportEnvelope.safeParse(raw);
+  if (full.success) {
+    const { story, bundle, exportedAt } = full.data;
+    return { exportedAt, story: libraryItem(story, bundle.inventory.stats) };
+  }
+  const loose = LooseEnvelope.safeParse(raw);
+  if (!loose.success) return null;
+  const { story, exportedAt } = loose.data;
+  const source = SourceRef.safeParse(story.source);
+  const status = LibraryItem.shape.status.safeParse(story.status);
+  const generatedAt = story.provenance?.generatedAt ?? exportedAt;
+  const change = source.success ? librarySource(source.data, story.meta?.headSha) : undefined;
+  return {
+    ...(exportedAt ? { exportedAt } : {}),
+    story: {
+      id: story.id,
+      title: story.headline,
+      source: source.success ? describeSource(source.data) : "",
+      generatedAt: generatedAt ?? "",
+      status: status.success ? status.data : "complete",
+      ...(source.success ? { repo: libraryRepo(source.data) } : {}),
+      ...(change ? { sourceKind: change.kind, sourceLabel: change.label } : {}),
+    },
+  };
+}
 
 /**
  * At most `max` characters, ending at a whole word: "add-checkout-retries",
@@ -176,9 +225,8 @@ const shortRev = (rev: string) => (SHA.test(rev) ? rev.slice(0, 7) : rev);
 const RELATIVE = /^(HEAD|@|ORIG_HEAD|FETCH_HEAD)$|[~^]/i;
 
 /**
- * The commit a story's change names, as a short sha when the source used a
- * moving name: `himyc ~/bovi` stores rev "HEAD", the metadata the commit it
- * resolved to.
+ * Short shas instead of moving names: `himyc ~/bolt` stores rev "HEAD", and the
+ * metadata has the commit it resolved to.
  */
 export function changeRevs(
   source: SourceRef,
@@ -338,10 +386,7 @@ export function exportFileName(
   return `${base}.${ext}`;
 }
 
-/**
- * The code an export carries (for the privacy summary, D16.5): changed files
- * with their diff lines, and unchanged files the model read for context.
- */
+/** For the privacy summary: changed files and unchanged context files. */
 export function exportedCode(bundle: DiffBundle): {
   files: number;
   contextFiles: number;
@@ -355,11 +400,9 @@ export function exportedCode(bundle: DiffBundle): {
   return { files: files.size, contextFiles: context.size, lines };
 }
 
-// ── what an offline page carries ────────────────────────────────────
-
 const folderOf = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
-/** "acme/shop on GitHub", "bovi (a local repository)": for the privacy summary. */
+/** "acme/shop on GitHub", "bolt (a local repository)" */
 export function describeExportRepo(s: SourceRef): string {
   if ("owner" in s) return `${s.owner}/${s.repo} on GitHub`;
   return `${folderOf(s.repoPath)} (a local repository)`;
@@ -369,11 +412,6 @@ export type ExportFormat = "html" | "md" | "json";
 
 const count = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
-/**
- * The code a file of this format carries, for the privacy summary (D16.5):
- * "15 changed files and 1 unchanged file read for context · 1,234 lines of
- * code (…)", or for Markdown the code its steps explain.
- */
 export function exportCodeText(bundle: DiffBundle, format: ExportFormat): string {
   const code = exportedCode(bundle);
   if (format === "md")
@@ -382,10 +420,8 @@ export function exportCodeText(bundle: DiffBundle, format: ExportFormat): string
 }
 
 /**
- * What the story data (JSON) carries besides the story and its code: "the
- * repository's path on this computer, author names and emails, cost
- * estimates". The offline page and the Markdown name the authors but leave
- * out the path, the emails and the costs (see {@link shareableStory}). "" when none.
+ * What the JSON carries besides the story and its code. The offline page and
+ * the Markdown leave out the path, emails and costs (see {@link shareableStory}).
  */
 export function exportAlsoText(story: ChangeStory): string {
   const also = [
@@ -400,7 +436,7 @@ export function exportAlsoText(story: ChangeStory): string {
   return also.length ? `${also[0]![0]!.toUpperCase()}${also.join(", ").slice(1)}` : "";
 }
 
-/** "pull request #482", "commit 39fb74b (HEAD)", "main…feature": the change an export holds. */
+/** "pull request #482", "commit 39fb74b (HEAD)", "main…feature" */
 export function describeExportChange(story: {
   source: SourceRef;
   meta?: { baseSha?: string; headSha?: string };
@@ -410,18 +446,15 @@ export function describeExportChange(story: {
   const { base, head } = changeRevs(s, story.meta);
   if (!base) {
     const rev = s.kind === "local-commit" ? s.rev : head;
-    // "commit 39fb74b (HEAD)": the commit the name pointed at when the story was told
     return `commit ${head}${rev !== head && !rev.startsWith(head) ? ` (${rev})` : ""}`;
   }
   return `${base}…${head}`;
 }
 
 /**
- * The story as an offline page carries it (D16.5): a teammate reads the
- * change, not this computer. The repository's path becomes its folder name
- * ("/Users/me/Workspace/bovi" → "bovi"); authors keep their names (the page
- * shows them) but not their emails; cost estimates and token counts are left
- * out. The result is still a valid ChangeStory.
+ * The story without details about this computer: the repository path becomes
+ * its folder name, author emails, costs and token counts are dropped. The
+ * result is still a valid ChangeStory.
  */
 export function shareableStory(story: ChangeStory): ChangeStory {
   const source =
@@ -440,13 +473,7 @@ export function shareableStory(story: ChangeStory): ChangeStory {
   return { ...story, source, meta, provenance: { ...story.provenance, stages } };
 }
 
-// ── who wrote it ────────────────────────────────────────────────────
-
-/**
- * The models that wrote the story, then the ones that sorted its changes
- * (triage), by readable name; the model that answered wins over the alias
- * asked for. Hand-written stages name no model.
- */
+/** The model that answered wins over the alias asked for. Hand-written stages name no model. */
 export function storyModelNames(stages: StageRecord[]): { writing: string[]; sorting: string[] } {
   const used = stages.filter((s) => s.runner !== "human" && s.model.trim() !== "");
   const names = (list: StageRecord[]) => [
@@ -461,32 +488,24 @@ export function storyModelNames(stages: StageRecord[]): { writing: string[]; sor
 const joinAnd = (xs: string[]) =>
   xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? "");
 
-/** "Opus 5.5, changes sorted by Haiku 4.5" — "" when no model wrote the story. */
+/** "Opus 5.5, changes sorted by Haiku 4.5", or "" when no model wrote the story. */
 export function storyModelsText(stages: StageRecord[]): string {
   const { writing, sorting } = storyModelNames(stages);
   if (!writing.length) return sorting.length ? `changes sorted by ${joinAnd(sorting)}` : "";
   return `${joinAnd(writing)}${sorting.length ? `, changes sorted by ${joinAnd(sorting)}` : ""}`;
 }
 
-// ── Markdown for a pull request description ─────────────────────────
-
 /** GitHub refuses pull request descriptions longer than 65,536 characters. */
 export const PR_DESCRIPTION_LIMIT = 65_536;
 
-/**
- * "58,790 characters · fits a pull request description", or
- * "124k characters — longer than a GitHub PR description allows (65,536)".
- * Said the same way by the export dialog and `himyc export`.
- */
+/** Shared by the export dialog and `himyc export`. */
 export function markdownFitText(length: number, limit = PR_DESCRIPTION_LIMIT): string {
   if (length <= limit)
     return `${length.toLocaleString("en")} characters · fits a pull request description`;
-  return `${Math.round(length / 1000).toLocaleString("en")}k characters — longer than a GitHub PR description allows (${limit.toLocaleString("en")})`;
+  return `${Math.round(length / 1000).toLocaleString("en")}k characters, longer than a GitHub PR description allows (${limit.toLocaleString("en")})`;
 }
 
-// ── fonts inside the file ───────────────────────────────────────────
-
-/** The house theme's fonts (Paper and Ink): what pages made without a browser embed. */
+/** Fonts embedded by pages made without a browser (the Paper and Ink themes). */
 export const HOUSE_FONTS = {
   // one sans for the UI and the prose: the story reads like an app, not a book
   serif: "Inter Variable",
@@ -495,9 +514,8 @@ export const HOUSE_FONTS = {
 } as const;
 
 /**
- * The rule with its WOFF2 file inlined and every other source dropped: a
- * fallback such as `url(/assets/x.woff) format("woff")` would point outside
- * the file (and break the page's CSP).
+ * Inlines the WOFF2 file and drops every other source: a fallback such as
+ * `url(/assets/x.woff)` would point outside the file and break the page's CSP.
  */
 export function inlineFontRule(cssText: string, dataUrl: string): string {
   return cssText.replace(/src\s*:[^;}]*/, (src) => {
@@ -507,26 +525,23 @@ export function inlineFontRule(cssText: string, dataUrl: string): string {
 }
 
 export interface FontFaceInfo {
-  /** The rule as written. */
   cssText: string;
-  /** Its first family name, unquoted. */
+  /** First family name, unquoted. */
   family: string;
-  /** Its WOFF2 file, as the rule names it; null when it has none. */
   woff2: string | null;
   italic: boolean;
-  /** Does its unicode-range include basic Latin letters? */
+  /** unicode-range includes basic Latin letters. */
   latin: boolean;
 }
 
 const prop = (css: string, name: string) =>
   new RegExp(`(?:^|[;{\\s])${name}\\s*:\\s*([^;}]*)`, "i").exec(css)?.[1]?.trim() ?? "";
 
-/** The first family of a font-family value, unquoted. */
 export function firstFamily(value: string): string {
   return (value.split(",")[0] ?? "").trim().replace(/^["']|["']$/g, "");
 }
 
-/** Does a unicode-range include basic Latin letters? (No range means all of Unicode.) */
+/** No range means all of Unicode. */
 export function coversLatin(range: string): boolean {
   if (!range.trim()) return true;
   return range.split(",").some((part) => {
@@ -538,7 +553,6 @@ export function coversLatin(range: string): boolean {
   });
 }
 
-/** What an `@font-face` rule is for; null for any other rule. */
 export function fontFaceInfo(cssText: string): FontFaceInfo | null {
   if (!/^\s*@font-face/i.test(cssText)) return null;
   const src = prop(cssText, "src");
@@ -555,15 +569,11 @@ export function fontFaceInfo(cssText: string): FontFaceInfo | null {
   };
 }
 
-/** Every `@font-face` rule in a stylesheet's text. */
 export function fontFacesIn(css: string): FontFaceInfo[] {
   return [...css.matchAll(/@font-face\s*\{[^}]*\}/gi)].flatMap((m) => fontFaceInfo(m[0]) ?? []);
 }
 
-/**
- * The faces a page needs for these families: Latin, WOFF2, upright styles
- * first (they carry most of the text).
- */
+/** Latin WOFF2 faces for these families, upright styles first. */
 export function pickFontFaces(faces: FontFaceInfo[], families: Iterable<string>): FontFaceInfo[] {
   const want = new Set(families);
   return faces

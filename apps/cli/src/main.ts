@@ -1,12 +1,5 @@
 #!/usr/bin/env node
-/**
- * himyc — How I Met Your Change (Epic 02 CLI).
- *
- *   himyc <PR / commit URL | local path, revision or range>
- *   himyc open
- *   himyc doctor
- *   himyc ls
- */
+// himyc: the How I Met Your Change command line.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,7 +24,7 @@ import { renderList, renderPreview, renderSummary, StageNarrator } from "./outpu
 import { SETTINGS_HELP, settingsCommand } from "./settings";
 import { usageCommand } from "./usage";
 
-const HELP = `How I Met Your Change — understand a commit or pull request as a story.
+const HELP = `How I Met Your Change: understand a commit or pull request as a story.
 
 Usage
   himyc <input> [options]   tell the story of a change and open it in your browser
@@ -57,6 +50,7 @@ Options
   --no-investigation      don't let the model read the repository beyond the diff
   --yes                   don't ask before sending code to the model provider
   --allow-large           continue even when the change is very large
+  --clone-large           clone a repository over 1 GB (otherwise: use a local copy of it)
   --no-open               don't open the browser; print the reader's address
   --port <n>              serve the reader on this port (default: a free one)
   -h, --help              show this help
@@ -65,7 +59,7 @@ When the terminal isn't interactive (or with --json), himyc prints the story
 and exits instead of serving the reader.
 
 Models run through your own installed Claude Code (your Claude plan).
-See .plan/research/ai-execution.md for details and caveats.
+See docs/claude-code.md for details and caveats.
 `;
 
 async function main(argv: string[]): Promise<number> {
@@ -77,7 +71,6 @@ async function main(argv: string[]): Promise<number> {
       out: { type: "string" },
       model: { type: "string" },
       effort: { type: "string" },
-      // himyc settings
       "sorting-model": { type: "string" },
       "sorting-effort": { type: "string" },
       "questions-model": { type: "string" },
@@ -87,14 +80,16 @@ async function main(argv: string[]): Promise<number> {
       "stories-dir": { type: "string" },
       "no-move": { type: "boolean" },
       "export-name": { type: "string" },
+      watch: { type: "string" },
+      unwatch: { type: "string" },
       "no-investigation": { type: "boolean" },
       yes: { type: "boolean", short: "y" },
       "allow-large": { type: "boolean" },
+      "clone-large": { type: "boolean" },
       "no-open": { type: "boolean" },
       port: { type: "string" },
       dev: { type: "boolean" },
       help: { type: "boolean", short: "h" },
-      // himyc export
       format: { type: "string" },
       output: { type: "string", short: "o" },
       "no-qa": { type: "boolean" },
@@ -165,6 +160,8 @@ async function main(argv: string[]): Promise<number> {
       ...(values["stories-dir"] !== undefined ? { "stories-dir": values["stories-dir"] } : {}),
       ...(values["export-name"] !== undefined ? { "export-name": values["export-name"] } : {}),
       ...(values["no-move"] ? { "no-move": true } : {}),
+      ...(values.watch !== undefined ? { watch: values.watch } : {}),
+      ...(values.unwatch !== undefined ? { unwatch: values.unwatch } : {}),
       ...(values.reset ? { reset: true } : {}),
     });
   if (positionals[0] === "doctor") return doctor(engine);
@@ -192,7 +189,11 @@ async function main(argv: string[]): Promise<number> {
   const input = positionals.join(" ");
   const narrator = new StageNarrator(process.stderr);
   narrator.line(`Reading ${describeSource(parseInput(input))}`);
-  const prepared = await engine.prepare(input, (phase, detail) => narrator.progress(phase, detail));
+  const prepared = await engine.prepare(
+    input,
+    (phase, detail) => narrator.progress(phase, detail),
+    values["clone-large"] ? { allowLargeClone: true } : {},
+  );
   for (const w of prepared.raw.warnings) narrator.warn(w.message);
   const status = await engine.checkRunner();
 
@@ -246,7 +247,7 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(
       renderSummary(saved.story, store.storyDir(saved.story.id), saved.bundle.inventory),
     );
-    process.stderr.write(`Reading at ${server.origin}${path} — press Ctrl-C to stop the reader.\n`);
+    process.stderr.write(`Reading at ${server.origin}${path}. Press Ctrl-C to stop the reader.\n`);
     await stopOnInterrupt(server);
     return saved.story.status === "failed" ? 1 : 0;
   }
@@ -293,7 +294,7 @@ function webRoot(): string | undefined {
 
 /** In a source checkout: is any file the reader is built from newer than the build? */
 function readerIsStale(app: string, dist: string): boolean {
-  // the live reader and the offline one (Epic 16 export template)
+  // the live reader and the offline export template
   const built = Math.min(
     mtime(join(dist, "index.html")),
     mtime(join(dist, "export", "reader.html")),
@@ -339,7 +340,7 @@ function buildReader(app: string) {
     }).status === 0;
   // the live reader first (it empties dist/), then the offline reader template
   if (!build() || !build("-c", "vite.export.config.ts"))
-    process.stderr.write("The reader could not be built — run `pnpm build:web` to see why.\n");
+    process.stderr.write("The reader could not be built. Run `pnpm build:web` to see why.\n");
 }
 
 const VITE_DEV = "http://localhost:5173";
@@ -347,7 +348,7 @@ const VITE_DEV = "http://localhost:5173";
 async function serveReader(engine: Engine, o: { port: number | undefined; dev: boolean }) {
   const root = webRoot();
   if (!root && !o.dev)
-    process.stderr.write("The reader isn't built yet — run `pnpm build:web` first.\n");
+    process.stderr.write("The reader isn't built yet. Run `pnpm build:web` first.\n");
   return startServer({
     engine,
     ...(o.port ? { port: o.port } : {}),
@@ -358,7 +359,6 @@ async function serveReader(engine: Engine, o: { port: number | undefined; dev: b
   });
 }
 
-/** Print the reader's address (with its token) and open the browser. */
 function show(server: RunningServer, path: string, open: boolean, dev: boolean) {
   const url = dev ? `${VITE_DEV}${path}#token=${server.token}` : server.url(path);
   process.stderr.write(`\nThe reader: ${url}\n\n`);
@@ -402,7 +402,7 @@ async function doctor(engine: Engine): Promise<number> {
   if (r.recentCalls.length) {
     console.log(`\nRecent Claude Code calls (logs in ${r.logDir}):`);
     for (const c of r.recentCalls) {
-      const took = c.durationMs !== undefined ? `${Math.round(c.durationMs / 1000)}s` : "—";
+      const took = c.durationMs !== undefined ? `${Math.round(c.durationMs / 1000)}s` : "-";
       const start =
         c.startedAfterMs !== undefined
           ? `started after ${(c.startedAfterMs / 1000).toFixed(1)}s`

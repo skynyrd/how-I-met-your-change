@@ -22,8 +22,8 @@ const stage = (name: string, model: string, extra: Partial<StageRecord> = {}): S
 describe("library cards", () => {
   it("names the repository by its folder or owner/repo, never the home path", () => {
     expect(
-      libraryRepo({ kind: "local-commit", repoPath: "/Users/me/Workspace/Bovi/bovi", rev: "HEAD" }),
-    ).toEqual({ name: "bovi", full: "/Users/me/Workspace/Bovi/bovi", kind: "local" });
+      libraryRepo({ kind: "local-commit", repoPath: "/Users/me/Workspace/Bolt/bolt", rev: "HEAD" }),
+    ).toEqual({ name: "bolt", full: "/Users/me/Workspace/Bolt/bolt", kind: "local" });
     expect(
       libraryRepo({ kind: "local-range", repoPath: "C:\\code\\app\\", base: "a", head: "b" }).name,
     ).toBe("app");
@@ -115,7 +115,7 @@ describe("library cards", () => {
         stage("synthesis", "opus", { servedModel: "claude-opus-5-1" }),
       ]).map((m) => m.label),
     ).toEqual(["Opus", "Opus 5.5", "Opus 5.1"]);
-    expect(libraryModels([{ ...stage("hand-written", "—"), runner: "human" }])[0]!.label).toBe(
+    expect(libraryModels([{ ...stage("hand-written", "-"), runner: "human" }])[0]!.label).toBe(
       "Hand-written",
     );
   });
@@ -154,7 +154,7 @@ describe("library cards", () => {
       full: "~/code/app",
       kind: "local",
     });
-    expect(libraryRepoFromInput("/Users/me/bovi")?.name).toBe("bovi");
+    expect(libraryRepoFromInput("/Users/me/bolt")?.name).toBe("bolt");
     expect(libraryRepoFromInput("HEAD~1")).toBeUndefined();
     expect(libraryRepoFromInput(".")).toBeUndefined();
   });

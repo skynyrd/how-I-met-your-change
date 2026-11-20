@@ -5,11 +5,11 @@ import { fixture } from "./story-fixtures";
 type Json = Record<string, any>;
 
 /**
- * Big synthetic stories for the Diff page and highlighting (Epic 11): many
- * files of Kotlin services (indented 12–16 columns, long lines), a Flutter
- * app and proto files — the shape of the owner's 255-change commits — with
- * one concept holding every change (one step of `files × hunksPerFile`
- * blocks) and a lockfile under Other changes. Serve with `serveStory`.
+ * Big synthetic stories for the Diff page and highlighting: many files of
+ * Kotlin services (indented 12–16 columns, long lines), a Flutter app and
+ * proto files, like a large real-world commit. One concept holds every change
+ * (one step of `files × hunksPerFile` blocks) and a lockfile sits under Other
+ * changes. Serve with `serveStory`.
  */
 export function syntheticStory({
   files = 117,
@@ -251,7 +251,7 @@ const KINDS: {
   hunk: (f: number, h: number) => Line[];
 }[] = [
   {
-    dir: "services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service",
+    dir: "services/restaurant-service/src/main/kotlin/com/bolt/restaurant/service",
     ext: "kt",
     language: "kotlin",
     section: "class OrderAcceptanceService(",
@@ -327,7 +327,7 @@ const KINDS: {
     ],
   },
   {
-    dir: "protos/bovi/deals/v1",
+    dir: "protos/bolt/deals/v1",
     ext: "proto",
     language: "proto",
     section: "message DealRedemption {",

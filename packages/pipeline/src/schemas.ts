@@ -13,10 +13,8 @@ import {
 } from "@himyc/schema";
 import { z } from "zod";
 
-/**
- * Composite schemas for the v1 "compact" execution plan (Epic 07): fewer,
- * richer model calls, still split back into the per-stage IRs.
- */
+// Composite schemas: fewer, richer model calls, still split back into the
+// per-stage IRs.
 export const TriageCall = z.object({ brief: BriefOutput, units: ClassifyOutput.shape.units });
 export type TriageCall = z.infer<typeof TriageCall>;
 

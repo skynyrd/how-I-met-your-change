@@ -1,4 +1,4 @@
-// One analysis job per story request: in memory, cancellable, replayable events (Epic 02).
+// One analysis job per story request: in memory, cancellable, replayable events.
 import { randomUUID } from "node:crypto";
 import { DEFAULT_LIMITS, type PipelineEvent } from "@himyc/pipeline";
 import {
@@ -20,13 +20,12 @@ export interface Job {
   readonly createdAt: string;
   status: JobStatus;
   storyId?: string;
-  /** The change: as asked for, then as resolved. */
+  /** As asked for, then as resolved. */
   source?: SourceRef;
-  /** "bovi@85b44e2" and its subject, once the change is read. */
+  /** "bolt@85b44e2" and its subject, once the change is read. */
   change?: { label: string; subject?: string };
   /** The commit the change ends at, once read. */
   headSha?: string;
-  /** The model and effort choice the run was started with. */
   models?: ModelChoice;
   /** The browser's request (runs started by the CLI have none); a retry starts from it. */
   readonly request?: CreateStoryRequest;
@@ -72,7 +71,7 @@ export function forBrowser(e: unknown, stopped: boolean): unknown {
     return new EngineError(
       "CHANGE_TOO_LARGE",
       lines !== undefined
-        ? `This change has ${count(lines)} story-relevant lines${units !== undefined ? ` in ${count(units)} ${units === 1 ? "change" : "changes"}` : ""} — stories work best below ${count(limit)}.`
+        ? `This change has ${count(lines)} story-relevant lines${units !== undefined ? ` in ${count(units)} ${units === 1 ? "change" : "changes"}` : ""}. Stories work best below ${count(limit)}.`
         : `This change is larger than stories work best with (${count(limit)} lines).`,
       {
         hint: "Telling it anyway takes longer and uses more of your plan. A smaller range of commits makes a tighter story.",
@@ -84,7 +83,7 @@ export function forBrowser(e: unknown, stopped: boolean): unknown {
       },
     );
   }
-  // (a run stopped while it waited for consent keeps its "Not sent")
+  // a run stopped while it waited for consent keeps its "Not sent"
   if (stopped && !(isEngineError(e, "CANCELLED") && e.details))
     return new EngineError("CANCELLED", "Stopped by you.");
   return e;
@@ -119,13 +118,24 @@ export class JobRunner {
    * per repository, and the stages already answered come from the cache.
    * `undefined` for an unknown job, `null` for one the CLI started or one still running.
    */
-  retry(id: string, opts: { allowLarge?: boolean } = {}): Job | null | undefined {
+  retry(
+    id: string,
+    opts: { allowLarge?: boolean; cloneLarge?: boolean } = {},
+  ): Job | null | undefined {
     const job = this.jobs.get(id);
     if (!job) return undefined;
     if (!job.request || (job.status !== "done" && job.status !== "failed")) return null;
-    const { allowLarge: _, ...req } = job.request;
+    const { allowLarge: _, cloneLarge: __, ...req } = job.request;
     const allowLarge = opts.allowLarge ?? job.request.allowLarge;
-    return this.start({ ...req, ...(allowLarge ? { allowLarge: true } : {}) }, job.source);
+    const cloneLarge = opts.cloneLarge ?? job.request.cloneLarge;
+    return this.start(
+      {
+        ...req,
+        ...(allowLarge ? { allowLarge: true } : {}),
+        ...(cloneLarge ? { cloneLarge: true } : {}),
+      },
+      job.source,
+    );
   }
 
   /** Forgets a finished run (its card leaves the library). False while it runs. */
@@ -138,8 +148,10 @@ export class JobRunner {
   }
 
   private async run(job: JobState, req: CreateStoryRequest) {
-    const prepared = await this.engine.prepare(job.source ?? req.input, (phase, detail) =>
-      this.emit(job, { type: "source", phase, ...(detail ? { detail } : {}) }),
+    const prepared = await this.engine.prepare(
+      job.source ?? req.input,
+      (phase, detail) => this.emit(job, { type: "source", phase, ...(detail ? { detail } : {}) }),
+      req.cloneLarge ? { allowLargeClone: true } : {},
     );
     this.resolved(job, prepared);
     const status = await this.engine.checkRunner();
@@ -157,7 +169,7 @@ export class JobRunner {
         });
         job.consent = undefined;
         if (!accepted)
-          throw new EngineError("CANCELLED", "Not sent — nothing left this computer.", {
+          throw new EngineError("CANCELLED", "Not sent. Nothing left this computer.", {
             details: { declined: true },
           });
       }

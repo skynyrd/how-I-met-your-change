@@ -1,4 +1,4 @@
-// @himyc/server — the local engine: HTTP API, jobs, SSE (Epic 02) and its hardening (Epic 13).
+// The local engine: HTTP API, jobs, SSE and the server's hardening.
 export { createApp } from "./app";
 export { doctor, recentCalls } from "./doctor";
 export { Engine, type EngineOptions, type GenerateOptions, type PreparedChange } from "./engine";

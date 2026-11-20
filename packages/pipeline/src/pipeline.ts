@@ -125,9 +125,9 @@ export interface AnalyzeOptions {
   cache?: StageCache;
   limits?: Partial<typeof DEFAULT_LIMITS>;
   /**
-   * Explain test code in the story (the owner's "Explain the tests" setting).
-   * Off: test files are set aside before any model reads them, and units the
-   * model sorts as tests join them under Other changes. Default: on.
+   * Explain test code in the story. Off: test files are set aside before any
+   * model reads them, and units the model sorts as tests join them under
+   * Other changes. Default: on.
    */
   explainTests?: boolean;
 }
@@ -189,7 +189,6 @@ export function storyIdFor(
     .slice(0, 16);
 }
 
-/** The product-level API from the brief: change → story (Epic 07). */
 export async function analyzeChange(
   input: AnalyzeInput,
   opts: AnalyzeOptions,
@@ -251,8 +250,6 @@ class StoryRun {
     return result;
   }
 
-  // ── S0 deterministic pre-triage ─────────────────────────────────
-
   private pretriage() {
     this.event({ type: "stage", stage: "pretriage", status: "start" });
     const files = new Map(this.input.inventory.files.map((f) => [f.id, f]));
@@ -296,8 +293,6 @@ class StoryRun {
   private candidates(): ChangeUnit[] {
     return this.input.inventory.units.filter((u) => !this.classification[u.id]);
   }
-
-  // ── S1+S2 triage (classify + brief) ─────────────────────────────
 
   private async triage() {
     const ids = this.candidates().map((u) => u.id);
@@ -488,8 +483,6 @@ class StoryRun {
     );
   }
 
-  // ── S2b investigation (Q8) ───────────────────────────────────────
-
   private async investigate() {
     const meaningful = this.unitsOf(["meaningful"]);
     const lines = meaningful.reduce((a, id) => a + (this.units.get(id)?.lineIds.length ?? 0), 0);
@@ -551,8 +544,6 @@ class StoryRun {
       this.event({ type: "stage", stage: "investigate", status: "failed" });
     }
   }
-
-  // ── S3+S6 structure (concepts + teaching order) ─────────────────
 
   private async structureStage() {
     const meaningful = this.unitsOf(["meaningful"]);
@@ -698,8 +689,6 @@ class StoryRun {
     });
   }
 
-  // ── S4+S5 narrative (problem + solution) ─────────────────────────
-
   private async narrativeStage() {
     this.event({ type: "stage", stage: "narrative", status: "start" });
     const s = this.structure!;
@@ -711,7 +700,7 @@ class StoryRun {
       this.briefText(),
       findingsText(this.findings, this.registry),
       contextWindowsText(this.registry, 10_000),
-      s.concepts.length ? conceptsText(s) : section("concepts", "(none — only mechanical changes)"),
+      s.concepts.length ? conceptsText(s) : section("concepts", "(none, only mechanical changes)"),
       section(
         "key_code",
         primary.length
@@ -789,8 +778,6 @@ class StoryRun {
       this.event({ type: "stage", stage: "narrative", status: "failed" });
     }
   }
-
-  // ── S7 per-concept presentation (parallel) ──────────────────────
 
   private async presentStage() {
     const s = this.structure!;
@@ -1080,8 +1067,6 @@ class StoryRun {
     return out;
   }
 
-  // ── S8 synthesis ───────────────────────────────────────────────
-
   private async synthesisStage() {
     const s = this.structure!;
     if (s.concepts.length === 0) {
@@ -1097,10 +1082,10 @@ class StoryRun {
         [
           `Headline: ${this.narrative?.headline ?? this.input.meta.title}`,
           this.narrative
-            ? `Problem: ${this.narrative.problem.headline} — affected: ${this.narrative.problem.affected}`
+            ? `Problem: ${this.narrative.problem.headline}; affected: ${this.narrative.problem.affected}`
             : "",
           this.narrative
-            ? `Solution: ${this.narrative.solution.headline} — why it works: ${this.narrative.solution.whyItWorks}`
+            ? `Solution: ${this.narrative.solution.headline}; why it works: ${this.narrative.solution.whyItWorks}`
             : "",
         ]
           .filter(Boolean)
@@ -1148,8 +1133,6 @@ class StoryRun {
       this.event({ type: "stage", stage: "synthesis", status: "failed" });
     }
   }
-
-  // ── assembly (S9) ──────────────────────────────────────────────
 
   private otherGroups(): OtherChangeGroup[] {
     const byCat = new Map<OtherCategory, string[]>();
@@ -1308,7 +1291,7 @@ class StoryRun {
         if (p.suggestedQuestions.length)
           concept.suggestedQuestions = p.suggestedQuestions.slice(0, 3);
       } else if (mode === "final") {
-        // Degraded step (D7 degradation rules): its code, with the thesis as text.
+        // Degraded step: its code, with the thesis as text.
         concept.refs = c.unitIds.map((u) => ({
           id: space.nextRef(),
           fileId: this.units.get(u)!.fileId,
@@ -1333,7 +1316,6 @@ class StoryRun {
       };
     }
 
-    // coverage
     const counts = countTiers(this.classification);
     const placed = new Set([
       ...story.concepts.flatMap((c) => [...c.unitIds, ...c.supportingUnitIds]),
@@ -1384,8 +1366,6 @@ class StoryRun {
   private storyId(): string {
     return storyIdFor(this.input.source, this.input.meta, this.opts.router.profile);
   }
-
-  // ── model calls ────────────────────────────────────────────────
 
   private async call<T>(
     name: string,

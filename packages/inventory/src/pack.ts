@@ -6,7 +6,7 @@ import {
   indexInventory,
 } from "@himyc/schema";
 
-/** Provider-agnostic token estimate (D5.6): ≈ 3.5 chars per token for code. */
+/** Rough, provider-agnostic: about 3.5 characters per token for code. */
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 3.5);
 }
@@ -31,7 +31,7 @@ export interface FormatOptions {
 }
 
 /**
- * Render one unit in the labelled, citable format (D5.5):
+ * Renders one unit in the labelled, citable format:
  *
  *   ### U17  F3 src/payment/PaymentService.ts  ·  class PaymentService (modified)
  *   signals: test-file

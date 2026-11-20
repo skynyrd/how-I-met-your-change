@@ -1,4 +1,4 @@
-// HTTP API (Epic 02 routes). Bound to 127.0.0.1; every /api call needs the launch token.
+// The HTTP API. Bound to 127.0.0.1; every /api call needs the launch token.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -15,10 +15,13 @@ import {
   checkExportName,
   type DirListing,
   EngineError,
+  type ExportPageList,
   exportFileName,
   isEngineError,
   type JobEvent,
   type LibraryItem,
+  type LocatedChange,
+  LocateRequest,
   QuestionRequest,
   SettingsChange,
   type SourceRef,
@@ -33,6 +36,7 @@ import { doctor } from "./doctor";
 import type { Engine } from "./engine";
 import { type JobRunner, toApiError } from "./jobs";
 import { library } from "./library";
+import { ExportPages } from "./pages";
 import { QuestionRunner } from "./questions";
 import { guard, securityHeaders } from "./security";
 import { serveWeb } from "./static";
@@ -44,11 +48,14 @@ export interface AppOptions {
   port: () => number;
   webRoot?: string;
   allowedOrigins?: string[];
+  /** Opens an exported page in the default browser (tests replace it). */
+  openFile?: (path: string) => Promise<void>;
 }
 
 /** Story ids are 16 hex characters; anything else never reaches the file system. */
 const STORY_ID = /^[0-9a-f]{16}$/;
 const JOB_ID = /^[0-9a-f-]{36}$/;
+const PAGE_ID = /^[0-9a-f]{16}$/;
 
 const error = (code: string, message: string, hint?: string) => ({
   code,
@@ -59,6 +66,7 @@ const error = (code: string, message: string, hint?: string) => ({
 export function createApp(opts: AppOptions) {
   const { engine, jobs } = opts;
   const questions = new QuestionRunner(engine);
+  const pages = new ExportPages(engine.store.root, opts.openFile);
   const app = new Hono();
   app.use("*", securityHeaders);
   app.use(
@@ -84,7 +92,7 @@ export function createApp(opts: AppOptions) {
       return c.json(
         error(
           "INPUT_INVALID",
-          "Expected {models?, explainTests?, storiesDir?, moveStories?, exportName?}",
+          "Expected {models?, explainTests?, exportFolders?, storiesDir?, moveStories?, exportName?}",
         ),
         400,
       );
@@ -98,6 +106,7 @@ export function createApp(opts: AppOptions) {
       }
       if (change.models) engine.saveModelSettings(change.models);
       if (change.explainTests !== undefined) engine.store.saveExplainTests(change.explainTests);
+      if (change.exportFolders) engine.saveExportFolders(change.exportFolders);
       if (change.exportName !== undefined) engine.store.saveExportName(change.exportName);
       const moved =
         change.storiesDir !== undefined
@@ -112,7 +121,6 @@ export function createApp(opts: AppOptions) {
     }
   });
 
-  // repository browser (read-only)
   app.get("/api/browse", async (c) =>
     c.json({
       ...listDir(c.req.query("path"), engine.store.recentRepos()),
@@ -139,7 +147,6 @@ export function createApp(opts: AppOptions) {
     return c.json([{ ...r.info, status: await r.status() }]);
   });
 
-  // the library: saved stories plus the ones being told right now
   app.get("/api/stories", (c) => c.json(library(engine, jobs) satisfies LibraryItem[]));
 
   app.get("/api/stories/:id", (c) => {
@@ -181,15 +188,60 @@ export function createApp(opts: AppOptions) {
     return c.json({ jobId: job.id }, 202);
   });
 
-  // contextual questions (Epic 12)
+  // a GitHub change looked for in a repository the user already has, by its
+  // commit ids (nothing is cloned or fetched); the browser confirms, then starts a run
+  app.post("/api/locate", async (c) => {
+    const body = LocateRequest.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json(error("INPUT_INVALID", "Expected {source, folder}"), 400);
+    try {
+      return c.json(
+        (await engine.locate(body.data.source, body.data.folder)) satisfies LocatedChange,
+      );
+    } catch (e) {
+      if (!isEngineError(e)) throw e;
+      return c.json(toApiError(e), e.code === "INPUT_INVALID" ? 400 : 404);
+    }
+  });
+
+  // exported pages in watched folders, opened by the id they were listed with
+  app.get("/api/pages", async (c) =>
+    c.json((await pages.list(engine.store.exportFolders())) satisfies ExportPageList),
+  );
+  app.post("/api/pages/:id/open", async (c) => {
+    const id = c.req.param("id");
+    if (!PAGE_ID.test(id)) return c.json(error("NOT_FOUND", "No such page"), 404);
+    let opened: boolean;
+    try {
+      opened = await pages.open(id, engine.store.exportFolders());
+    } catch (e) {
+      return c.json(
+        error(
+          "OPEN_FAILED",
+          `The page could not be opened: ${(e as Error).message}`,
+          "Open the file from its folder instead.",
+        ),
+        500,
+      );
+    }
+    if (!opened)
+      return c.json(
+        error(
+          "NOT_FOUND",
+          "This page was moved, changed or deleted",
+          "The list of exported pages is up to date again.",
+        ),
+        404,
+      );
+    return c.body(null, 204);
+  });
+
   app.get("/api/stories/:id/questions", (c) => {
     const id = c.req.param("id");
     if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
     return c.json(engine.store.answers(id));
   });
 
-  // story export (Epic 16): Markdown, {story, bundle} JSON, or an offline page
-  // (made here without precomputed highlighting; the reader's Export adds it)
+  // the offline page made here has no precomputed highlighting; the reader's Export adds it
   app.get("/api/stories/:id/export", (c) => {
     const id = c.req.param("id");
     if (!STORY_ID.test(id)) return c.json(error("NOT_FOUND", "No such story"), 404);
@@ -291,20 +343,23 @@ export function createApp(opts: AppOptions) {
       ...(job.source ? { source: job.source } : {}),
       ...(job.change ? { change: job.change } : {}),
       models: engine.runModels(job.models),
-      /** Started from the browser: "Try again" can start it again. */
+      // started from the browser, so "Try again" can start it again
       retryable: !!job.request,
       events: job.events,
     });
   });
 
-  /** Tells a browser-started run again from its request (consent and cached stages are kept). */
+  // consent and cached stages are kept
   app.post("/api/jobs/:id/retry", async (c) => {
     const id = c.req.param("id");
     const body = z
-      .object({ allowLarge: z.boolean().optional() })
+      .object({ allowLarge: z.boolean().optional(), cloneLarge: z.boolean().optional() })
       .safeParse(await c.req.json().catch(() => ({})));
     if (!body.success)
-      return c.json(error("INPUT_INVALID", "Expected {allowLarge?: boolean}"), 400);
+      return c.json(
+        error("INPUT_INVALID", "Expected {allowLarge?: boolean, cloneLarge?: boolean}"),
+        400,
+      );
     const job = JOB_ID.test(id) ? jobs.retry(id, body.data) : undefined;
     if (job === undefined)
       return c.json(
@@ -327,7 +382,6 @@ export function createApp(opts: AppOptions) {
     return c.json({ jobId: job.id }, 202);
   });
 
-  /** Forgets a finished or failed run, so its card leaves the library. */
   app.delete("/api/jobs/:id", (c) => {
     const id = c.req.param("id");
     const gone = JOB_ID.test(id) ? jobs.dismiss(id) : undefined;
@@ -351,7 +405,7 @@ export function createApp(opts: AppOptions) {
       : c.json(error("CONFLICT", "This job isn't running"), 409),
   );
 
-  /** Server-sent events: past events first, then live ones, until done or error. */
+  // SSE: past events first, then live ones, until done or error
   app.get("/api/jobs/:id/events", (c) => {
     const id = c.req.param("id");
     const job = JOB_ID.test(id) ? jobs.get(id) : undefined;

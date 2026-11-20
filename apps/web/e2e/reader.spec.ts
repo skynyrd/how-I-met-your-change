@@ -1,12 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { bigStory, codeWrapFaults, kotlinStory, openMock, SYNTH_STEP } from "./story-fixtures";
 
-// The story reader at desktop sizes (1440×900 unless a test says otherwise):
-// keeping the reader's place, split or unified per file, the room the code
-// gets, big steps, keyboard and screen-reader use.
+// Desktop sizes: 1440×900 unless a test says otherwise.
 
 const STORY = "/fixture/retry-idempotency";
-/** A window wide enough for split blocks beside the outline sidebar (UI v2: it takes 240 px). */
+/** Wide enough for split blocks beside the 240 px outline sidebar. */
 const ROOMY = { width: 1920, height: 1000 };
 const tooltip = (page: Page) => page.getByRole("note", { name: /^Note \d+ of \d+$/ });
 const pager = (page: Page) => page.getByRole("navigation", { name: "Walkthrough" });
@@ -140,8 +138,7 @@ test.describe("split or unified, per file", () => {
       await expect(fresh).toHaveAttribute("data-view", "unified");
       await expect(fresh).toHaveAttribute("data-one-side", "new");
       await expect(fresh).toContainText("new file");
-      // the short Dart lines read side by side where there is room (beside the
-      // outline sidebar, a wider window than 1440)
+      // short Dart lines go side by side once the window is wider than 1440
       if (width === 1440) {
         await page.setViewportSize(ROOMY);
         await expect(page.getByRole("figure", { name: /lunch_order_flow\.dart$/ })).toHaveAttribute(
@@ -201,7 +198,6 @@ test.describe("split or unified, per file", () => {
     const keys = page.getByRole("figure", { name: "src/payments/keys.ts" });
     await expect(keys).toHaveAttribute("data-view", "unified");
     await expect(keys).toHaveAttribute("data-one-side", "new");
-    // one column of line numbers
     expect(
       await keys
         .locator("[data-line]")
@@ -218,9 +214,8 @@ test.describe("room for the code", () => {
       await page.addInitScript((t) => localStorage.setItem("himyc-theme", t), theme);
       await openMock(page, kotlinStory(), `#${SYNTH_STEP}`);
       await expect(tooltip(page)).toBeVisible();
-      // UI v2: the steps are a sidebar beside the code and the pager sits under the
-      // explanation, so the chrome is what stands above the first row of code
-      // (top bar, story header, pane toolbar, file header) and below the code pane
+      // chrome = everything above the first row of code (top bar, story header,
+      // pane toolbar, file header) plus what sits below the code pane
       const m = await page.evaluate(() => {
         const head = document.querySelector("figure [data-block-head]")!;
         const pane = document.querySelector<HTMLElement>("[data-pane=code]")!;
@@ -277,7 +272,6 @@ test.describe("a big step", () => {
     await expect(page.locator("[data-block-head][data-cont]").first()).toContainText(
       /⋯ \d+ unchanged lines/,
     );
-    // only a file's first hunk links to the Diff view
     const first = page.locator("figure[data-block]").first();
     await expect(first.getByRole("button", { name: /^Open .* in the Diff view$/ })).toHaveCount(1);
     await expect(
@@ -290,7 +284,7 @@ test.describe("a big step", () => {
     await files.click();
     const panel = page.getByRole("dialog", { name: "Files in this step" });
     await expect(panel.getByRole("listitem")).toHaveCount(14);
-    // its keys stay inside it
+    // the panel keeps the keys to itself
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("]");
     await expect(tooltip(page)).toHaveAccessibleName("Note 1 of 250");
@@ -306,7 +300,6 @@ test.describe("a big step", () => {
   test("three-digit notes fit their markers", async ({ page }) => {
     await openMock(page, bigStory(), `#${SYNTH_STEP}/150`);
     await expect(tooltip(page)).toHaveAccessibleName("Note 150 of 250");
-    // the notes list opens at the reader's note too
     await expect(page.locator('li[data-n="150"]')).toBeInViewport();
     const fits = (sel: string) =>
       page.locator(sel).evaluate((el) => el.scrollWidth <= el.clientWidth + 1);

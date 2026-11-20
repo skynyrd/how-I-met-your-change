@@ -1,11 +1,8 @@
 /*
- * The story reader (DESIGN.md "Story reader"). From 1100 px wide (and tall
- * enough) it is an application layout without page scroll: the header, then
- * the outline beside the step, the step as two panes that scroll on their
- * own (the explanation with the pager at its foot, and the code). From
- * 1400 px the outline is a sidebar; narrower it is a row of steps (below
- * that a sidebar would leave a split diff too few columns). Below 1100 px
- * the page is one column with the row of steps and the pager stuck.
+ * From 1100 px wide (and tall enough) the reader is an app layout without
+ * page scroll: two panes that scroll on their own. From 1400 px the outline is
+ * a sidebar; below that it is a row of steps, since a sidebar would leave a
+ * split diff too few columns. Below 1100 px the page is one column.
  * Keep the media queries in sync with reader/media.ts.
  */
 .reader {
@@ -64,7 +61,6 @@
   opacity: 1;
 }
 
-/* ── header ─────────────────────────────────────────────── */
 .header {
   flex: none;
   padding: 0.625rem var(--gutter);
@@ -97,8 +93,7 @@
   white-space: nowrap;
 }
 
-/* the plain facts after the badges, with a dot between them */
-/* a fact after the badges: its icon says what it is (no separators to strand on a wrapped row) */
+/* icons instead of separators, so nothing is stranded on a wrapped row */
 .meta-text {
   display: inline-flex;
   align-items: center;
@@ -233,7 +228,6 @@
   color: var(--ink-2);
 }
 
-/* ── workspace: the outline beside the step ─────────────── */
 @media (min-width: 1100px) and (min-height: 560px) {
   .workspace {
     display: flex;
@@ -250,7 +244,6 @@
   }
 }
 
-/* the outline as a sidebar: every step, its whole title, its notes */
 .outline {
   min-height: 0;
   overflow-y: auto;
@@ -335,7 +328,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* a step's number: hollow, filled in the accent for the current step */
 .step-num {
   display: inline-grid;
   place-items: center;
@@ -363,7 +355,6 @@ li[data-state="done"] .step-num {
   color: var(--on-mark-ui);
 }
 
-/* the outline as a row of steps (narrower windows): it scrolls sideways */
 .strip {
   position: relative;
   flex: none;
@@ -457,8 +448,7 @@ li[data-state="done"] .step-num {
   text-overflow: ellipsis;
 }
 
-/* ── one step ───────────────────────────────────────────── */
-/* positioned: its panes measure from it, during its sliding entrance too */
+/* positioned: the panes measure from it, also while it slides in */
 .step {
   position: relative;
   min-height: 60vh;
@@ -522,7 +512,6 @@ li[data-state="done"] .step-num {
   margin-inline: auto;
 }
 
-/* the wide layout: two panes, each its own scroller */
 @media (min-width: 1100px) and (min-height: 560px) {
   .step {
     flex: 1 1 auto;
@@ -759,7 +748,6 @@ li[data-state="done"] .step-num {
   font-variant-ligatures: none;
 }
 
-/* ── the explanation ────────────────────────────────────── */
 .step-head {
   margin-bottom: var(--s-4);
 }
@@ -894,7 +882,6 @@ li[data-state="done"] .step-num {
   color: var(--ink-2);
 }
 
-/* ── pager ──────────────────────────────────────────────── */
 .pager {
   display: flex;
   justify-content: space-between;
@@ -961,7 +948,7 @@ li[data-state="done"] .step-num {
   }
 }
 
-/* ── colophon: in the explanation pane (wide), else at the end ─ */
+/* the colophon sits in the explanation pane when wide, else at the end */
 .colophon {
   display: grid;
   gap: var(--s-2);

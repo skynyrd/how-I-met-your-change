@@ -1,15 +1,13 @@
 /*
- * Design tokens (UI v2, apps/web/DESIGN.md): type scale, space, motion for
- * the parts not drawn by Mantine (the code, the diagrams, the reader's panes).
- * Colors come from design/themes.ts (light and dark), components from Mantine.
- * One accent means: this is what changed / what matters now.
+ * Type scale, space and motion for the parts Mantine doesn't draw (code,
+ * diagrams, the reader's panes). Colors come from design/themes.ts.
  */
 
 :root {
-  /* ── type (families come from design/themes.ts) ─────── */
+  /* Type (families come from design/themes.ts) */
   --text-xs: 0.75rem; /* 12 */
   --text-sm: 0.8125rem; /* 13 */
-  --text-base: 0.9375rem; /* 15 — prose */
+  --text-base: 0.9375rem; /* 15, prose */
   --text-ui: 0.875rem; /* 14 */
   --text-lg: 1.125rem; /* 18 */
   --text-xl: 1.375rem; /* 22 */
@@ -24,13 +22,12 @@
 
   --measure: 42rem; /* ≈ 80 characters of body text */
 
-  /* one page frame (base.css .page-frame): every page title sits at the top
-     bar's left edge, at one size */
+  /* base.css .page-frame */
   --page-narrow: 52rem; /* forms, progress, checks */
   --page-wide: 100rem; /* the library's cards */
   --text-page-title: clamp(1.5rem, 1.25rem + 0.8vw, 1.75rem); /* 24 → 28 */
 
-  /* ── space ────────────────────────────────────────────── */
+  /* Space */
   --s-1: 0.25rem;
   --s-2: 0.5rem;
   --s-3: 0.75rem;
@@ -44,7 +41,7 @@
   --rule-w: 1px;
   --topbar-h: 3.5rem;
 
-  /* ── motion ───────────────────────────────────────────── */
+  /* Motion */
   --dur-1: 140ms;
   --dur-2: 240ms;
   --dur-3: 420ms;

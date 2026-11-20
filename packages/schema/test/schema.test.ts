@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   ChangeStory,
   describeCall,
+  diagramGroups,
   extractTokens,
   failureFacts,
+  groupOfNode,
   indexInventory,
   isExcludedModel,
   LIMITS,
@@ -14,6 +16,7 @@ import {
   richTextToPlain,
   STAGE_SCHEMAS,
   sentToText,
+  sequenceParticipants,
   toJsonSchema,
   validateStory,
 } from "../src";
@@ -152,6 +155,38 @@ describe("validateStory", () => {
     expect(codes).toContain("EVIDENCE");
   });
 
+  it("checks a diagram's applications and a sequence's width", () => {
+    const s = tinyStory();
+    const flow = {
+      id: "d",
+      kind: "flow" as const,
+      nodes: [
+        { id: "a", label: "MenuScreen" },
+        { id: "b", label: "MenuController" },
+      ],
+      edges: [{ from: "a", to: "b" }],
+      groups: [
+        { id: "g1", label: "menu-app", nodeIds: ["a", "x"] },
+        { id: "g2", label: "restaurant-service", nodeIds: ["b", "a"] },
+      ],
+    };
+    s.problem!.body = [{ type: "diagram", diagram: flow }];
+    const messages = validateStory(s, tinyInventory()).map((v) => v.message);
+    expect(messages).toContain("group g1 names a missing node x");
+    expect(messages).toContain("node a is in two groups");
+    const wide = {
+      ...flow,
+      kind: "sequence" as const,
+      groups: [],
+      nodes: Array.from({ length: 9 }, (_, i) => ({ id: `n${i}`, label: `P${i}` })),
+      edges: [{ from: "n0", to: "n1" }],
+    };
+    s.problem!.body = [{ type: "diagram", diagram: wide }];
+    expect(validateStory(s, tinyInventory()).map((v) => v.message)).toContain(
+      "a sequence diagram has at most 8 participants",
+    );
+  });
+
   it("matches quotes despite whitespace and smart quotes", () => {
     const s = tinyStory();
     s.meta.description = "It’s   broken:\nretries could charge twice.";
@@ -184,7 +219,7 @@ describe("validateStory", () => {
   it("measures lengths in visible characters and calls them cosmetic", () => {
     const s = tinyStory();
     const c = s.concepts[0]!;
-    // a 200-character note is fine now (the PRESENT prompt asks for ≤ 180)
+    // a 200-character note is fine (the PRESENT prompt asks for at most 180)
     c.presentation.annotations = [{ at: "F1.H1.L2", text: "n".repeat(200) }];
     c.thesis = `${"t".repeat(LIMITS.thesis - 20)} {{ref:R1}}`;
     expect(validateStory(s, tinyInventory())).toEqual([]);
@@ -270,5 +305,42 @@ describe("what a run sends code to", () => {
     expect(isExcludedModel("haiku")).toBe(true);
     expect(isExcludedModel("claude-haiku-4-5-20251001")).toBe(true);
     expect(isExcludedModel("claude-opus-5-5")).toBe(false);
+  });
+});
+
+describe("diagram groups and sequence participants", () => {
+  const spec = {
+    id: "d",
+    kind: "sequence" as const,
+    nodes: [
+      { id: "guest", label: "Guest" },
+      { id: "screen", label: "MenuScreen" },
+      { id: "api", label: "MenuController" },
+      { id: "resolver", label: "PublishedMenuResolver" },
+    ],
+    edges: [],
+    groups: [
+      { id: "g1", label: "menu-app", nodeIds: ["screen", "resolver", "gone"] },
+      { id: "g2", label: "restaurant-service", nodeIds: ["api", "screen"] },
+      { id: "g3", label: "empty", nodeIds: [] },
+    ],
+  };
+
+  it("draws only known nodes, each in its first group, and no empty group", () => {
+    expect(diagramGroups(spec)).toEqual([
+      { id: "g1", label: "menu-app", nodeIds: ["screen", "resolver"] },
+      { id: "g2", label: "restaurant-service", nodeIds: ["api"] },
+    ]);
+    expect(groupOfNode(spec).get("screen")?.label).toBe("menu-app");
+    expect(groupOfNode(spec).has("guest")).toBe(false);
+  });
+
+  it("puts an application's participants side by side", () => {
+    expect(sequenceParticipants(spec).map((n) => n.id)).toEqual([
+      "guest",
+      "screen",
+      "resolver",
+      "api",
+    ]);
   });
 });

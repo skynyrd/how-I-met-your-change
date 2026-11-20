@@ -7,9 +7,8 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 import { THEMES } from "../src/design/themes";
 import { ENGINE_TOKEN } from "./engine-env";
 
-// The library against the real engine (with the fake `claude`). Other engine
-// tests share its data directory and run at the same time, so everything here
-// is scoped to repositories this file creates (their folder names are unique).
+// Other engine tests share the data directory and run at the same time, so
+// everything here is scoped to repositories this file creates (unique names).
 
 /** A repository with three commits, so two of them can each be a story. */
 function makeRepo(prefix: string): string {
@@ -79,7 +78,6 @@ test("the library: cards per repository, filters, delete, and a story in progres
   const cardsOf = (name: string) => library.getByRole("listitem").filter({ hasText: name });
   await expect(cardsOf(nameA)).toHaveCount(2);
 
-  // a card: repository badge (full path in its tooltip), the commit, status, models, counts
   const card = cardsOf(nameA).first();
   await expect(card.getByTitle(a, { exact: true })).toHaveText(new RegExp(nameA));
   await expect(card).toContainText(/commit [0-9a-f]{7}/);
@@ -90,7 +88,7 @@ test("the library: cards per repository, filters, delete, and a story in progres
   await expect(card).toContainText("Told today");
   await expect(card.getByRole("link")).toHaveCount(1);
 
-  // filter by repository: buttons, or a menu when there are many repositories
+  // buttons, or a menu when there are many repositories
   const filters = page.getByRole("search", { name: "Filter your stories" });
   const select = filters.getByRole("combobox");
   if (await select.count()) await select.selectOption(nameB);
@@ -101,15 +99,13 @@ test("the library: cards per repository, filters, delete, and a story in progres
   await page.reload(); // the filter is kept in the address
   await expect(library.getByRole("listitem")).toHaveCount(2);
 
-  // … and by headline
   await filters.getByLabel("Filter headlines").fill("no such words");
   await expect(library).toContainText("No stories match “no such words”");
   await library.getByRole("button", { name: "Show all stories" }).click();
   await expect(cardsOf(nameA)).toHaveCount(2);
-  // the button went away with the empty state: focus lands on the list's heading
+  // the button went away with the empty state, so focus moves to the heading
   await expect(library.getByRole("heading", { name: /Your stories/ })).toBeFocused();
 
-  // delete one story of repository A: confirm first
   const doomed = cardsOf(nameA).first();
   const href = await doomed.getByRole("link").getAttribute("href");
   await doomed.hover();
@@ -128,8 +124,7 @@ test("the library: cards per repository, filters, delete, and a story in progres
   await page.reload();
   await expect(cardsOf(nameA)).toHaveCount(1);
 
-  // a story waiting for consent shows as a card that leads back to it
-  // (a repository never consented to: the run waits for the go-ahead)
+  // a repository never consented to: the run waits for the go-ahead
   const d = makeRepo("himyc-lib-d-");
   const nameD = basename(d);
   const waiting = await tell(request, d, false);
@@ -149,7 +144,6 @@ test("the library: cards per repository, filters, delete, and a story in progres
   await pending.filter({ hasText: nameD }).getByRole("link").click();
   await expect(page.getByRole("region", { name: "Before anything is sent" })).toBeVisible();
 
-  // once it is told, its card turns into the finished story without a reload
   await page.goBack();
   const told = cardsOf(nameD);
   await expect(told).toContainText("Waiting for your OK");

@@ -89,7 +89,7 @@
      },
      {
       "type": "prose",
-      "text": "The new test uses 21 items {{ref:R3}} — the smallest case where the old code was wrong."
+      "text": "The new test uses 21 items {{ref:R3}}, the smallest case where the old code was wrong."
      }
     ],
     "why": "Rounding up is the standard way to count containers for items; rounding down silently drops the remainder.",
@@ -233,7 +233,7 @@
     {
      "name": "hand-written",
      "runner": "human",
-     "model": "—",
+     "model": "-",
      "durationMs": 0,
      "cached": false
     }

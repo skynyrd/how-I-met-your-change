@@ -31,7 +31,7 @@ describe("the folder browser's breadcrumbs", () => {
       "C:\\work",
       "C:\\work\\api",
     ]);
-    expect(baseName("/home/me/code/bovi/")).toBe("bovi");
+    expect(baseName("/home/me/code/bolt/")).toBe("bolt");
   });
 });
 
@@ -47,15 +47,15 @@ const item = (id: string, repo: string, title: string, extra: Partial<LibraryIte
   }) satisfies LibraryItem;
 
 const items = [
-  item("1", "bovi", "Lunch orders wait for the `kitchen`"),
-  item("2", "bovi", "The menu shows allergens", { sourceLabel: "branch proto-v2" }),
+  item("1", "bolt", "Lunch orders wait for the `kitchen`"),
+  item("2", "bolt", "The menu shows allergens", { sourceLabel: "branch proto-v2" }),
   item("3", "acme/shop", "Retries carry an idempotency key"),
 ];
 
 describe("library cards and filters", () => {
   it("lists repositories, the most told first", () => {
     expect(reposOf(items).map((r) => [r.name, r.count])).toEqual([
-      ["bovi", 2],
+      ["bolt", 2],
       ["acme/shop", 1],
     ]);
   });
@@ -71,24 +71,24 @@ describe("library cards and filters", () => {
       item("3", "catalog-api", "c", {
         repo: { name: "catalog-api", full: "/tmp/play/catalog-api", kind: "local" },
       }),
-      item("4", "bovi", "d"),
+      item("4", "bolt", "d"),
     ];
     const repos = reposOf(twins);
     expect(repos.map((r) => [r.name, r.key, r.count])).toEqual([
       ["play/catalog-api", "/tmp/play/catalog-api", 2],
-      ["bovi", "bovi", 1],
+      ["bolt", "bolt", 1],
       ["work/catalog-api", "/tmp/work/catalog-api", 1],
     ]);
     expect(filterStories(twins, { repo: "/tmp/work/catalog-api", q: "" }).map((i) => i.id)).toEqual(
       ["1"],
     );
-    expect(filterStories(twins, { repo: "bovi", q: "" }).map((i) => i.id)).toEqual(["4"]);
+    expect(filterStories(twins, { repo: "bolt", q: "" }).map((i) => i.id)).toEqual(["4"]);
     // the name alone matches neither of the two
     expect(filterStories(twins, { repo: "catalog-api", q: "" })).toEqual([]);
   });
 
   it("filters by repository and by words in the headline or the change", () => {
-    expect(filterStories(items, { repo: "bovi", q: "" }).map((i) => i.id)).toEqual(["1", "2"]);
+    expect(filterStories(items, { repo: "bolt", q: "" }).map((i) => i.id)).toEqual(["1", "2"]);
     expect(filterStories(items, { repo: "", q: "KITCHEN lunch" }).map((i) => i.id)).toEqual(["1"]);
     expect(filterStories(items, { repo: "", q: "proto" }).map((i) => i.id)).toEqual(["2"]);
     expect(filterStories(items, { repo: "acme/shop", q: "lunch" })).toEqual([]);
@@ -96,11 +96,11 @@ describe("library cards and filters", () => {
 
   it("filters by status: told, in progress (or waiting for you), failed", () => {
     const mixed = [
-      item("1", "bovi", "a"),
-      item("2", "bovi", "b", { status: "partial" }),
-      item("3", "bovi", "c", { status: "running", jobId: "j3" }),
-      item("4", "bovi", "d", { status: "failed", jobId: "j4", waitingForSize: true }),
-      item("5", "bovi", "e", { status: "failed", jobId: "j5" }),
+      item("1", "bolt", "a"),
+      item("2", "bolt", "b", { status: "partial" }),
+      item("3", "bolt", "c", { status: "running", jobId: "j3" }),
+      item("4", "bolt", "d", { status: "failed", jobId: "j4", waitingForSize: true }),
+      item("5", "bolt", "e", { status: "failed", jobId: "j5" }),
     ];
     const ids = (status: "told" | "progress" | "failed") =>
       filterStories(mixed, { repo: "", q: "", status }).map((i) => i.id);
@@ -111,7 +111,7 @@ describe("library cards and filters", () => {
   });
 
   it("says which models wrote a story, with versions", () => {
-    const i = item("1", "bovi", "x", {
+    const i = item("1", "bolt", "x", {
       models: [
         {
           model: "opus",
@@ -164,7 +164,7 @@ describe("library cards and filters", () => {
   it("titles a running card's models without calls", () => {
     expect(
       modelsTitle(
-        item("1", "bovi", "x", { models: [{ model: "opus", label: "Opus 5.5", stages: 0 }] }),
+        item("1", "bolt", "x", { models: [{ model: "opus", label: "Opus 5.5", stages: 0 }] }),
       ),
     ).toBe("Opus 5.5 (opus)");
   });
@@ -199,10 +199,10 @@ describe("browsing a repository for a new story", () => {
 
   it("finds the stories already told about a repository's commits", () => {
     const local = (id: string, label: string, extra: Partial<LibraryItem> = {}) =>
-      item(id, "bovi", "x", {
+      item(id, "bolt", "x", {
         sourceKind: "commit",
         sourceLabel: label,
-        repo: { name: "bovi", full: "/Users/me/bovi", kind: "local" },
+        repo: { name: "bolt", full: "/Users/me/bolt", kind: "local" },
         ...extra,
       });
     const told = toldCommits(
@@ -213,11 +213,11 @@ describe("browsing a repository for a new story", () => {
         local("run", "commit 7654321", { jobId: "j", status: "running" }),
         local("bad", "commit 0000000", { status: "failed" }),
         local("elsewhere", "commit abcdef0", {
-          repo: { name: "bovi", full: "/Users/me/other/bovi", kind: "local" },
+          repo: { name: "bolt", full: "/Users/me/other/bolt", kind: "local" },
         }),
         local("range", "main...feature", { sourceKind: "range" }),
       ],
-      "/Users/me/bovi/",
+      "/Users/me/bolt/",
     );
     expect([...told].map(([sha, i]) => [sha, i.id])).toEqual([
       ["85b44e2", "new"],

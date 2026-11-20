@@ -15,7 +15,7 @@ import { parseUnifiedDiff, type RawFileDiff } from "./parse";
 import { fileSignals, parseGitAttributes } from "./signals";
 
 export interface BuildOptions {
-  /** Read a file's text at a side (for generated-marker detection). Optional. */
+  /** For generated-marker detection. */
   readHead?: (path: string, side: "old" | "new") => Promise<string | null>;
   /** Contents of the head tree's .gitattributes, if any. */
   gitattributes?: string;
@@ -108,7 +108,7 @@ export async function buildInventory(
       continue;
     }
 
-    // D5.2 fallback: one unit per hunk (symbol-level splitting arrives with tree-sitter).
+    // one unit per hunk; there is no symbol-level splitting yet
     raw.hunks.forEach((rh, hi) => {
       const h = fileHunks[hi]!;
       const changed = h.lines.filter((l) => l.kind !== "context");

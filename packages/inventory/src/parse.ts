@@ -1,5 +1,5 @@
 /**
- * Unified diff parser for `git diff` output (Epic 05).
+ * Unified diff parser for `git diff` output.
  *
  * Expects git's extended headers. Run git with `-c core.quotePath=false`
  * so non-ASCII paths are emitted verbatim; C-quoted paths are still decoded.
@@ -81,7 +81,7 @@ function pathsFromGitHeader(line: string): [string | null, string | null] {
   // Quoted form
   const q = /^("(?:[^"\\]|\\.)*")\s+("(?:[^"\\]|\\.)*")$/.exec(rest);
   if (q) return [stripPrefix(q[1]!), stripPrefix(q[2]!)];
-  // Unquoted: "a/<p> b/<p>" — split at " b/" that makes both halves plausible
+  // Unquoted "a/<p> b/<p>": split at the " b/" that makes both halves plausible
   const idx = rest.indexOf(" b/");
   if (rest.startsWith("a/") && idx > 0) return [rest.slice(2, idx), rest.slice(idx + 3)];
   return [null, null];

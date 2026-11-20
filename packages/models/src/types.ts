@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-/** Product-level roles (Epic 06). The router maps each to a runner + model. */
+/** Product-level roles. The router maps each to a runner + model. */
 export type Role = "analysis" | "writing" | "questions" | "light";
 
 export interface RunnerInfo {
@@ -45,7 +45,7 @@ export interface Usage {
   durationMs: number;
 }
 
-/** A read-only tool the model may call (RepoTools are one ToolSet; Epic 06 / Q8). */
+/** A read-only tool the model may call. */
 export interface ToolDef {
   name: string;
   description: string;
@@ -127,7 +127,7 @@ export interface GenerateObjectRequest<T> extends GenerateBase {
   schemaName: string;
   /**
    * Semantic checks beyond the schema (e.g. "unit U9 does not exist").
-   * Returned messages trigger the same single repair round (D6.2).
+   * Returned messages trigger the same single repair round.
    */
   validate?: (value: T) => string[];
   /**

@@ -131,6 +131,19 @@ export class Scope {
         style: e.style,
       })),
     };
+    // the application each node belongs to: one group per name, in the order they appear
+    const groups: NonNullable<DiagramSpec["groups"]> = [];
+    for (const n of d.nodes) {
+      const label = n.group.trim();
+      if (!label) continue;
+      let g = groups.find((x) => x.label.toLowerCase() === label.toLowerCase());
+      if (!g) {
+        g = { id: `g${groups.length + 1}`, label, nodeIds: [] };
+        groups.push(g);
+      }
+      if (!groups.some((x) => x.nodeIds.includes(n.id))) g.nodeIds.push(n.id);
+    }
+    if (groups.length) out.groups = groups;
     if (d.title) out.title = d.title;
     if (d.caption) out.caption = this.text(d.caption);
     return out;

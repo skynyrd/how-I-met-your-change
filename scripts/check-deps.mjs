@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Enforces the package dependency rules from .plan/02-architecture.md.
+// Enforces the package dependency rules (see docs/architecture.md).
 // Every `@himyc/*` import in src/ must be allowed by RULES; every import (src/ and test/)
 // must be declared in package.json.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -12,9 +12,8 @@ const RULES = {
   sources: ["schema"],
   models: ["schema"], // errors + JSON Schema helpers only; never story types or prompts
   pipeline: ["schema", "inventory", "models"],
-  qa: ["schema", "models", "inventory"],
   store: ["schema"],
-  server: ["schema", "sources", "inventory", "pipeline", "qa", "models", "store", "export"],
+  server: ["schema", "sources", "inventory", "pipeline", "models", "store", "export"],
   export: ["schema"],
   fixtures: ["schema", "inventory"],
   "apps/cli": ["schema", "sources", "inventory", "models", "pipeline", "server", "store", "export"],
@@ -40,7 +39,7 @@ for (const [key, allowed] of Object.entries(RULES)) {
   try {
     pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   } catch {
-    continue; // package not created yet
+    continue;
   }
   const declared = new Set(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }));
   for (const sub of ["src", "test"]) {

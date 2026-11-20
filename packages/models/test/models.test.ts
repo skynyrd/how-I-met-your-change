@@ -478,7 +478,7 @@ describe("building blocks", () => {
     expect(runner.calls.every((c) => c.model === "big")).toBe(true);
   });
 
-  it("tells the owner which model answered for an alias", async () => {
+  it("tells the user which model answered for an alias", async () => {
     const seen: [string, string][] = [];
     const runner = new FakeRunner(() => ({ text: "ok", servedModel: "claude-opus-5-5" }));
     const router = new ModelRouter(

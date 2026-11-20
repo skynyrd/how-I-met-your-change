@@ -1,4 +1,3 @@
-// Pure helpers for the "New story" page (unit-tested in test/library.test.ts).
 import type { LibraryItem, RepoSummary } from "@himyc/schema";
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -42,13 +41,9 @@ export function crumbs(path: string): { name: string; path: string }[] {
   return out;
 }
 
-/** The last part of a path: "/home/me/code/bovi" → "bovi". */
 export const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
-/**
- * The range offered first: the current branch since it left the default
- * branch (like a pull request) when they differ, otherwise the last commit.
- */
+/** The current branch since it left the default branch (like a PR), else the last commit. */
 export function defaultRange(repo: Pick<RepoSummary, "branch" | "defaultBranch">): {
   base: string;
   head: string;
@@ -59,10 +54,7 @@ export function defaultRange(repo: Pick<RepoSummary, "branch" | "defaultBranch">
   return { base: "HEAD~1", head: "HEAD", mergeBase: false };
 }
 
-/**
- * Stories already told about commits of a repository, by the commit's short
- * SHA (7 characters): the newest story per commit.
- */
+/** The newest story per commit of a repository, keyed by 7-character short SHA. */
 export function toldCommits<T extends LibraryItem>(items: T[], root: string): Map<string, T> {
   const out = new Map<string, T>();
   for (const i of items) {

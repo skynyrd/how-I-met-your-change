@@ -1,10 +1,8 @@
 /**
- * A font face that arrives after a step's code is on screen re-lays out
- * every line of that code (on a 250-block step, one ~300 ms task). The
- * normal face loads with the page; highlighting adds italic (comments,
- * parameters) and bold (keywords, emphasized lines) only when the first
- * tokens land. So the code font's faces are asked for up front — at start
- * and whenever the theme changes — while the page is still small.
+ * A font face that arrives after a step's code is on screen re-lays out every
+ * line (about 300 ms on a 250-block step). Highlighting only needs the italic
+ * and bold faces once tokens land, so load them up front, at start and on
+ * every theme change, while the page is still small.
  */
 
 let warmed = "";
@@ -23,7 +21,6 @@ export function warmCodeFaces() {
 
 let watching = false;
 
-/** Warms the faces now and again after every theme change. */
 export function keepCodeFacesWarm() {
   if (watching || typeof document === "undefined" || typeof MutationObserver === "undefined")
     return;

@@ -1,5 +1,3 @@
 # @himyc/sources
 
-ChangeSource: GitHub + local git ingestion.
-
-Owned by **Epic 04** — see [`.plan/`](../../.plan/00-overview.md).
+Reads changes from GitHub (pull requests, commits, compare links) and from local git repositories.

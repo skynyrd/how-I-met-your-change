@@ -3,8 +3,6 @@ import { ConceptId, ContextFileId, FileId, LineId, RefId, UnitId } from "./ids";
 import { ChangeInventory, ContextFile } from "./inventory";
 import { ChangeMeta, SourceRef } from "./source";
 
-// ── taxonomy (Epic 01) ─────────────────────────────────────────────
-
 export const SIGNIFICANCE_CATEGORIES = [
   // meaningful
   "user-facing",
@@ -51,17 +49,9 @@ export type OtherCategory = z.infer<typeof OtherCategory>;
 export const Tier = z.enum(["meaningful", "supporting", "other"]);
 export type Tier = z.infer<typeof Tier>;
 
-// ── rich text ──────────────────────────────────────────────────────
-
-/**
- * Constrained Markdown subset with inline tokens (D3.4):
- * paragraphs, *em*, **strong**, `code`, "- " lists,
- * {{ref:R5}}, {{concept:C3}}, {{claim:P2}}.
- */
+/** The Markdown subset parsed by richtext.ts. */
 export const RichText = z.string();
 export type RichText = z.infer<typeof RichText>;
-
-// ── code references ────────────────────────────────────────────────
 
 export const CodeSpan = z.union([
   z.object({ from: LineId, to: LineId }),
@@ -85,8 +75,6 @@ export const CodeRef = z.object({
   label: z.string().optional(),
 });
 export type CodeRef = z.infer<typeof CodeRef>;
-
-// ── evidence ───────────────────────────────────────────────────────
 
 export const EvidenceLevel = z.enum(["observed", "inferred", "uncertain"]);
 export type EvidenceLevel = z.infer<typeof EvidenceLevel>;
@@ -119,10 +107,13 @@ export const Claim = z.object({
 });
 export type Claim = z.infer<typeof Claim>;
 
-// ── diagrams ───────────────────────────────────────────────────────
-
 export const DiagramStatus = z.enum(["unchanged", "added", "removed", "changed", "failing"]);
 
+/**
+ * In a `sequence` the nodes are the participants (left to right) and the edges
+ * are the messages in time order; a message to itself is a step inside one
+ * participant. `groups` are the applications or services that own the nodes.
+ */
 export const DiagramSpec = z.object({
   id: z.string(),
   kind: z.enum(["flow", "architecture", "sequence", "state", "timeline"]),
@@ -160,8 +151,6 @@ export const BeforeAfter = z.object({
   morph: z.boolean(),
 });
 export type BeforeAfter = z.infer<typeof BeforeAfter>;
-
-// ── blocks & chapters ──────────────────────────────────────────────
 
 export const Block = z.discriminatedUnion("type", [
   z.object({ type: z.literal("prose"), text: RichText }),
@@ -295,15 +284,15 @@ export const InvestigationFinding = z.object({
 export const StageRecord = z.object({
   name: z.string(),
   runner: z.string(),
-  /** The model that was asked for (an alias such as "opus", or a full name). */
+  /** What was asked for: an alias ("opus") or a full name. */
   model: z.string(),
-  /** The model that actually answered, as reported by the runner ("claude-opus-5-5"). */
+  /** What actually answered, as reported by the runner ("claude-opus-5-5"). */
   servedModel: z.string().optional(),
   effort: z.string().optional(),
   durationMs: z.number(),
   /** Every input token the call processed, including those read from the prompt cache. */
   inputTokens: z.number().optional(),
-  /** The part of inputTokens read back from the provider's prompt cache (cheaper). */
+  /** The part of inputTokens read from the prompt cache. */
   cachedInputTokens: z.number().optional(),
   outputTokens: z.number().optional(),
   /** Model round trips (an answer, or a round of tool calls). */
@@ -362,7 +351,6 @@ export const ChangeStory = z.object({
 });
 export type ChangeStory = z.infer<typeof ChangeStory>;
 
-/** Context file with the retrieved text windows, for rendering. */
 export const ContextFileWindow = z.object({
   fileId: ContextFileId,
   start: z.number().int().positive(),

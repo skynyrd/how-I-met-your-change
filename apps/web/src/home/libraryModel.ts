@@ -1,13 +1,11 @@
-// Pure helpers for the library cards and their filters (unit-tested).
 import type { LibraryItem } from "@himyc/schema";
 
-/** A headline as plain text: inline `code` marks dropped. */
 export const plainTitle = (title: string) => title.replace(/`/g, "");
 
 export interface RepoCount {
   /** What `?repo=` holds: the name, or the full path or URL when two repositories share it. */
   key: string;
-  /** The label: the name, told apart by its parent folder when two repositories share it. */
+  /** Prefixed with the parent folder when two repositories share a name. */
   name: string;
   /** The folder's path, or host/owner/repo. */
   full: string;
@@ -15,9 +13,8 @@ export interface RepoCount {
 }
 
 /**
- * The repositories in a list of stories, the most told first. One per
- * repository (its full path or URL), so two folders of the same name stay
- * apart: "features-repos2/catalog-api" next to "features-repos/catalog-api".
+ * Most told first. Keyed by full path or URL so two folders with the same name
+ * stay apart: "features-repos2/catalog-api" next to "features-repos/catalog-api".
  */
 export function reposOf(items: LibraryItem[]): RepoCount[] {
   const by = new Map<string, RepoCount>();
@@ -41,12 +38,11 @@ export function reposOf(items: LibraryItem[]): RepoCount[] {
     const parent = r.full.split(/[\\/]/).filter(Boolean).at(-2);
     r.name = parent ? `${parent}/${r.name}` : r.full;
   }
-  // the same parent folder's name too: the whole path
+  // same parent folder name too: fall back to the whole path
   for (const r of shared) if (shared.some((o) => o !== r && o.name === r.name)) r.name = r.full;
   return list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
-/** The library's status filter: told (complete or partial), in progress (or waiting for you), failed. */
 export type StatusGroup = "told" | "progress" | "failed";
 
 export const STATUS_GROUPS: { value: StatusGroup; label: string }[] = [
@@ -57,17 +53,16 @@ export const STATUS_GROUPS: { value: StatusGroup; label: string }[] = [
 
 export function statusGroup(i: LibraryItem): StatusGroup {
   if (i.status === "complete" || i.status === "partial") return "told";
-  // stopped for its size before any model read it: waiting for the reader, not a fault
+  // stopped for its size: waiting for the reader, not a failure
   if (i.status === "running" || i.needsConsent || i.waitingForSize) return "progress";
   return "failed";
 }
 
 export interface LibraryFilter {
-  /** A repository's key (RepoCount.key), or "" for all. */
+  /** RepoCount.key, or "" for all. */
   repo: string;
-  /** Words that must all appear in the headline (or the source). */
+  /** Words that must all appear in the headline or the source. */
   q: string;
-  /** One status group, or "" (or nothing) for all. */
   status?: StatusGroup | "";
 }
 
@@ -83,12 +78,12 @@ export function filterStories<T extends LibraryItem>(items: T[], f: LibraryFilte
   });
 }
 
-/** ["Opus 5.5", "Haiku 4.5"], the busiest first (as the engine orders them). */
+/** Busiest first, as the engine orders them. */
 export function modelNames(item: LibraryItem): string[] {
   return [...new Set((item.models ?? []).map((m) => m.label))];
 }
 
-/** Tooltip with what each model did: "Opus 5.5 (claude-opus-5-5, effort high): 7 calls". */
+/** "Opus 5.5 (claude-opus-5-5, effort high): 7 calls" */
 export function modelsTitle(item: LibraryItem): string {
   return (item.models ?? [])
     .map((m) => {
@@ -100,7 +95,6 @@ export function modelsTitle(item: LibraryItem): string {
       ]
         .filter(Boolean)
         .join(", ");
-      // a story still being told has made no calls yet
       const calls = m.stages ? `: ${m.stages} ${m.stages === 1 ? "call" : "calls"}` : "";
       return `${m.label}${detail ? ` (${detail})` : ""}${calls}`;
     })
@@ -121,7 +115,7 @@ export function countParts(item: LibraryItem): string[] {
 
 const DAY = 86_400_000;
 
-/** "3 Oct" this year, "3 Oct 2025" before; `relative` says "today", "yesterday", "4 days ago" within a week. */
+/** "3 Oct", "3 Oct 2025"; with `relative`, "today" or "4 days ago" within a week. */
 export function dateText(iso: string, now = new Date(), relative = false): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";

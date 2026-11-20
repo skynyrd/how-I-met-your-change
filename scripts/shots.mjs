@@ -1,10 +1,10 @@
-// Visual QA helper: node scripts/shots.mjs <baseUrl> <outDir> [scenario...]
+// Screenshots of the reader: node scripts/shots.mjs <baseUrl> <outDir> [scenario...]
 import { chromium } from "@playwright/test";
 
 const [base = "http://localhost:5199", out = "shots", ...only] = process.argv.slice(2);
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/opt/pw-browsers/chromium-1194/chrome-linux/chrome",
-});
+const browser = await chromium.launch(
+  process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
+);
 const errors = [];
 
 async function shot(

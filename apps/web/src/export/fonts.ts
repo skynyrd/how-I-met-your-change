@@ -9,11 +9,9 @@ import {
 export { inlineFontRule };
 
 /**
- * The current theme's fonts for an offline page (D16.2): its serif, sans and
- * mono, Latin subset only, as `@font-face` rules with the WOFF2 files inlined.
- * Fonts that don't fit the budget are left out; the page then falls back to
- * system fonts for them. (`himyc export` embeds the house fonts the same way,
- * from the built stylesheet: @himyc/export houseFontCss.)
+ * The current theme's fonts as `@font-face` rules with the WOFF2 files inlined
+ * (Latin subset only). Fonts over the budget are left out and fall back to
+ * system fonts. `himyc export` does the same via @himyc/export houseFontCss.
  */
 export async function themeFontCss(budget = 1_200_000): Promise<string> {
   const style = getComputedStyle(document.documentElement);

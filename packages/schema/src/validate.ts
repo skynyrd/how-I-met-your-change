@@ -19,10 +19,9 @@ export interface Violation {
 }
 
 /**
- * Hard caps the reader is laid out for. Prompts ask for clearly less (the
- * pipeline's PROMPT_BUDGETS), so a normal answer never reaches them; text
- * over a cap is a cosmetic LENGTH problem the pipeline trims at assembly.
- * Lengths count visible characters (RichText tokens and markup excluded).
+ * Hard caps the reader is laid out for. Prompts ask for clearly less (see
+ * PROMPT_BUDGETS in the pipeline), so text over a cap is a cosmetic LENGTH
+ * problem that the pipeline trims at assembly. Lengths count visible characters.
  */
 export const LIMITS = {
   headline: 140,
@@ -35,26 +34,27 @@ export const LIMITS = {
   diagramEdgesMax: 20,
   diagramLabel: 28,
   diagramSublabel: 40,
+  diagramGroupLabel: 32,
+  sequenceParticipantsMax: 8,
   emphasisPerRef: 12,
 } as const;
 
-/** Visible length of a RichText string (what the reader shows). */
 export function visibleLength(text: string): number {
   return richTextToPlain(text).length;
 }
 
-/** Normalize text for verbatim-quote matching: whitespace, smart quotes, case. */
+/** For verbatim-quote matching: whitespace, smart quotes, dashes, case. */
 export function normalizeQuote(s: string): string {
   return s
     .replace(/[‘’‛]/g, "'")
     .replace(/[“”‟]/g, '"')
-    .replace(/[–—]/g, "-")
+    .replace(/[\u2013\u2014]/g, "-")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
 }
 
-/** Text sources a quote may come from, keyed by EvidenceSource.kind. */
+/** Keyed by EvidenceSource.kind. */
 export function quoteCorpus(story: Pick<ChangeStory, "meta">): Record<string, string> {
   const m = story.meta;
   return {
@@ -67,10 +67,7 @@ export function quoteCorpus(story: Pick<ChangeStory, "meta">): Record<string, st
   };
 }
 
-/**
- * Validate a story against its inventory (Epic 03 invariants 1–9).
- * Returns [] when valid.
- */
+/** Returns [] when the story is valid against its inventory. */
 export function validateStory(story: ChangeStory, inventory: ChangeInventory): Violation[] {
   const v: Violation[] = [];
   const idx = indexInventory(inventory, story.contextFiles);
@@ -91,7 +88,7 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
   ];
   const claimIds = new Set(allClaims.map((c) => c.id));
 
-  // 5. code refs resolve
+  // code refs resolve
   for (const r of allRefs) {
     const res = resolveRef(r, idx);
     if (!res.ok) push("BAD_REF", `refs.${r.id}`, res.error);
@@ -103,7 +100,7 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
       );
   }
 
-  // 7. rich-text tokens resolve
+  // rich-text tokens resolve
   const checkText = (path: string, text: string | undefined, maxLen?: number) => {
     if (!text) return;
     for (const t of extractTokens(text)) {
@@ -149,7 +146,7 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
     });
   };
 
-  // 8. diagrams
+  // diagrams
   const checkDiagram = (path: string, d: DiagramSpec) => {
     const ids = new Set<string>();
     for (const n of d.nodes) {
@@ -176,9 +173,29 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
       );
     if (d.edges.length > LIMITS.diagramEdgesMax)
       push("DIAGRAM", path, `diagram has more than ${LIMITS.diagramEdgesMax} edges`);
+    if (d.kind === "sequence" && d.nodes.length > LIMITS.sequenceParticipantsMax)
+      push(
+        "DIAGRAM",
+        path,
+        `a sequence diagram has at most ${LIMITS.sequenceParticipantsMax} participants`,
+      );
     for (const e of d.edges) {
       if (!ids.has(e.from) || !ids.has(e.to))
         push("DIAGRAM", path, `edge ${e.from}→${e.to} references a missing node`);
+    }
+    const grouped = new Set<string>();
+    for (const g of d.groups ?? []) {
+      if (g.label.length > LIMITS.diagramGroupLabel)
+        push(
+          "LENGTH",
+          path,
+          `group "${g.label}" is longer than ${LIMITS.diagramGroupLabel} characters`,
+        );
+      for (const id of g.nodeIds) {
+        if (!ids.has(id)) push("DIAGRAM", path, `group ${g.id} names a missing node ${id}`);
+        else if (grouped.has(id)) push("DIAGRAM", path, `node ${id} is in two groups`);
+        grouped.add(id);
+      }
     }
     for (const g of d.groups ?? [])
       for (const n of g.nodeIds)
@@ -186,7 +203,7 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
     checkText(`${path}.caption`, d.caption);
   };
 
-  // 6. evidence
+  // evidence
   const corpus = quoteCorpus(story);
   const checkClaims = (path: string, claims: Claim[]) => {
     claims.forEach((c, i) => {
@@ -224,7 +241,7 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
     }
   }
 
-  // concepts: 1. ids, 2. coverage, 3. classification
+  // concepts: ids, coverage, classification
   const placement = new Map<string, string[]>();
   const place = (unit: string, where: string) => {
     if (!idx.unitById.has(unit)) {
@@ -289,7 +306,7 @@ export function validateStory(story: ChangeStory, inventory: ChangeInventory): V
       );
   }
 
-  // 4. teaching order
+  // teaching order
   const order = story.teachingOrder;
   if (
     order.length !== conceptIds.size ||

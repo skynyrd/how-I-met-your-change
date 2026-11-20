@@ -1,4 +1,4 @@
-// Starts the engine server on 127.0.0.1 with a per-launch token (Epic 02 / 13).
+// Starts the engine server on 127.0.0.1 with a per-launch token.
 import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
@@ -19,7 +19,6 @@ export interface RunningServer {
   readonly port: number;
   readonly token: string;
   readonly jobs: JobRunner;
-  /** `http://127.0.0.1:<port>` */
   readonly origin: string;
   /** A URL that hands the token to the reader through the fragment (never sent to a server). */
   url(path?: string): string;

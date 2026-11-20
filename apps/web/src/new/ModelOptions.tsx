@@ -1,11 +1,7 @@
 import { isModelAlias, type ModelOption } from "@himyc/schema";
 import { byFamily, labelFor, optionLabel } from "./modelNames";
 
-/**
- * The <option>s of a model <select>: the default (named with its version),
- * then the aliases that follow new versions, then fixed versions with their
- * exact id; both groups in the same order (Opus, Sonnet, Fable).
- */
+/** The default, then aliases that follow new versions, then pinned versions with their id. */
 export function ModelOptions({
   models,
   defaultModel,
@@ -13,7 +9,7 @@ export function ModelOptions({
 }: {
   models: ModelOption[];
   defaultModel: string;
-  /** What the empty choice means, when it is not "Default · <model>". */
+  /** Overrides "Default · <model>" for the empty choice. */
   defaultLabel?: string;
 }) {
   const latest = byFamily(models.filter((m) => isModelAlias(m.id)));

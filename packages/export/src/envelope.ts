@@ -1,5 +1,3 @@
-// Assembling an export (Epic 16): the envelope, the offline page from the
-// reader template, and the {story, bundle} JSON that `himyc --out` writes.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -33,10 +31,7 @@ export interface EnvelopeInput {
   layouts?: ExportLayout[];
 }
 
-/**
- * The data inside an offline page. The story is the shareable one: the
- * repository by its folder name, no cost estimates or token counts.
- */
+/** The story inside is the shareable one: no local path, costs or token counts. */
 export function buildEnvelope(input: EnvelopeInput): ExportEnvelope {
   const answers = (input.answers ?? []).filter(
     (a) => a.storyId === input.story.id && a.status === "done",
@@ -56,10 +51,10 @@ export function buildEnvelope(input: EnvelopeInput): ExportEnvelope {
 }
 
 /**
- * The offline page: the reader template (apps/web dist/export/reader.html)
- * with the envelope inside — gzipped when big. Made without a browser, so
- * there is no precomputed highlighting (code shows plain) unless the
- * envelope carries tokens, and diagrams use the reader's simple layout.
+ * Fills the reader template (apps/web dist/export/reader.html) with the
+ * envelope, gzipped when big. Without a browser there is no precomputed
+ * highlighting unless the envelope carries tokens, and diagrams use the
+ * reader's simple layout.
  */
 export function renderExportHtml(
   template: string,
@@ -71,18 +66,16 @@ export function renderExportHtml(
   return fillExportTemplate(template, {
     data: gzip ? gzipSync(json, { level: 9 }).toString("base64") : json,
     encoding: gzip ? "gzip-base64" : "json",
-    title: `${envelope.story.meta.title} — How I Met Your Change`,
+    title: `${envelope.story.meta.title} · How I Met Your Change`,
     ...(envelope.theme ? { theme: envelope.theme } : {}),
     ...(opts.fontCss ? { fontCss: opts.fontCss } : {}),
   });
 }
 
 /**
- * The house theme's fonts (Paper and Ink) as `@font-face` rules with the
- * WOFF2 files inlined, read from the built reader (apps/web dist): what an
- * offline page made without a browser embeds. Latin only, upright first;
- * faces past the budget are left out (the page falls back to system fonts
- * for them). "" when the reader isn't built.
+ * The default theme's fonts as inlined `@font-face` rules, read from the built
+ * reader. Latin only, upright first; faces past the budget fall back to system
+ * fonts. "" when the reader isn't built.
  */
 export function houseFontCss(webRoot: string, budget = 1_200_000): string {
   const assets = join(webRoot, "assets");
@@ -111,7 +104,7 @@ export function storyJson(story: ChangeStory, bundle: DiffBundle): string {
   return JSON.stringify({ story, bundle }, null, 2);
 }
 
-/** The privacy summary (D16.5) as lines of text, for the CLI. */
+/** The privacy summary as lines of text, for the CLI. */
 export function privacySummary(envelope: Pick<ExportEnvelope, "story" | "bundle" | "answers">) {
   const code = exportedCode(envelope.bundle);
   const qa = envelope.answers.length;

@@ -52,7 +52,7 @@ const DEFAULT_ALLOWED_INTERNAL_TOOLS = ["StructuredOutput", "EndConversation"];
 const MCP_SERVER = "himyc";
 const FALLBACK = "__fallback__";
 
-/** Environment passed to the CLI: an allowlist (Epic 13), never our own secrets. */
+/** Environment passed to the CLI: an allowlist, never our own secrets. */
 const ENV_ALLOW =
   /^(PATH|PATHEXT|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PROGRAMDATA|SYSTEMROOT|COMSPEC|TEMP|TMP|TMPDIR|LANG|LC_\w+|TERM|XDG_\w+|SHELL|USER|LOGNAME|HTTPS?_PROXY|https?_proxy|NO_PROXY|no_proxy|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|SSL_CERT_DIR|CLAUDE_CONFIG_DIR|HIMYC_FAKE_\w+)$/;
 
@@ -95,14 +95,14 @@ interface StreamResult {
   };
 }
 
-/**
- * Drives the user's own installed Claude Code in a locked-down, isolated way
- * (Epic 06 D6.4/D6.5): empty temp cwd, replaced system prompt, no built-in
- * tools, only our MCP tools when investigation is on, no session persistence,
- * and an init-event check that kills the run if isolation failed.
- */
 class IsolationFallback extends Error {}
 
+/**
+ * Drives the user's own installed Claude Code in a locked-down, isolated way:
+ * empty temp cwd, replaced system prompt, no built-in tools, only our MCP
+ * tools when investigation is on, no session persistence, and an init-event
+ * check that kills the run if isolation failed.
+ */
 export class ClaudeCodeRunner implements ModelRunner {
   readonly info = CLAUDE_CODE_RUNNER_INFO;
   private readonly command: string[];
@@ -142,14 +142,14 @@ export class ClaudeCodeRunner implements ModelRunner {
       return {
         available: true,
         authenticated: false,
-        detail: `${v} — not logged in`,
+        detail: `${v}, not logged in`,
         fix: "Run `claude auth login` and sign in with your Claude account.",
       };
     if (!auth || (parsed.loggedIn !== true && !method))
       return {
         available: true,
         authenticated: "unknown",
-        detail: `${v} — login not confirmed`,
+        detail: `${v}, login not confirmed`,
       };
     const billingNote =
       method === "claude.ai" || method === "oauth_token"
@@ -162,7 +162,7 @@ export class ClaudeCodeRunner implements ModelRunner {
     return {
       available: true,
       authenticated: true,
-      detail: method ? `${v} — logged in via ${method}` : `${v} — logged in`,
+      detail: method ? `${v}, logged in via ${method}` : `${v}, logged in`,
       ...(billingNote ? { billingNote } : {}),
     };
   }
@@ -196,8 +196,6 @@ export class ClaudeCodeRunner implements ModelRunner {
       ...(raw.servedModel ? { servedModel: raw.servedModel } : {}),
     };
   }
-
-  // ── one CLI invocation ─────────────────────────────────────────
 
   private async invoke(
     req: GenerateBase,
@@ -347,8 +345,8 @@ export class ClaudeCodeRunner implements ModelRunner {
             activity(
               "silent",
               phase === "launching"
-                ? `Claude Code has not started answering after ${Math.round(quiet / 1000)}s${tail ? ` — ${tail}` : ""}`
-                : `No output from Claude Code for ${Math.round(quiet / 1000)}s${tail ? ` — ${tail}` : ""}`,
+                ? `Claude Code has not started answering after ${Math.round(quiet / 1000)}s${tail ? `: ${tail}` : ""}`
+                : `No output from Claude Code for ${Math.round(quiet / 1000)}s${tail ? `: ${tail}` : ""}`,
             );
           } else if (phase !== "silent") {
             // a heartbeat, so elapsed time keeps moving in the UI
@@ -572,7 +570,7 @@ export class ClaudeCodeRunner implements ModelRunner {
     }
   }
 
-  /** Fail closed if the session loaded anything beyond our tools (D6.5). */
+  /** Fail closed if the session loaded anything beyond our tools. */
   private checkIsolation(init: Record<string, unknown>, expectTools: boolean): string | null {
     const allowedInternal = new Set(
       this.opts.allowedInternalTools ?? DEFAULT_ALLOWED_INTERNAL_TOOLS,
@@ -744,7 +742,7 @@ function mapFailure(
     });
   if (/usage limit|rate limit|rate_limit|too many requests|limit reached|extra usage/.test(text))
     return new EngineError("PROVIDER_RATE_LIMITED", "Your Claude plan's usage limit was reached", {
-      hint: "Wait for your limit to reset, then resume — finished stages are cached.",
+      hint: "Wait for your limit to reset, then resume. Finished stages are cached.",
       details: detail,
     });
   if (/overloaded|529|server_error|internal server error/.test(text))

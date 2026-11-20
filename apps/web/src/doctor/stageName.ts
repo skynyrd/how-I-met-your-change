@@ -1,4 +1,4 @@
-/** What a Claude Code call was for, from its log file's stage ("present_C2" → "Writing a step"). */
+/** Keyed by the stage in the call's log file name ("present_C2" -> "Writing a step"). */
 const STAGE_NAMES: Record<string, string> = {
   triage: "Sorting the changes",
   classify: "Sorting the changes",
@@ -16,7 +16,6 @@ const FOLLOW_UPS: Record<string, string> = {
   shorten: "Shortening long texts",
 };
 
-/** The call's purpose, with the step's concept as its title where there is one. */
 export function stageName(stage: string): { name: string; title?: string } {
   const [head = stage, ...rest] = stage.split("_");
   const last = rest.at(-1);

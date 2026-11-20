@@ -1,4 +1,7 @@
-// `himyc settings`: the models every story and question uses, set once.
+// `himyc settings`: the models every story and question uses, set once, and
+// the folders whose exported pages the home page lists.
+import { homedir } from "node:os";
+import { resolve } from "node:path";
 import {
   checkExportName,
   DEFAULT_EXPORT_NAME,
@@ -32,6 +35,9 @@ Options
   --export-name <pattern|default>  the file name of an export, without its extension, made
                                  of {repo} {change} {title} {date}; for example
                                  "{repo}-{title}" → shop-add-checkout-retries.html
+  --watch <folder>               list the offline pages in this folder on the home page
+                                 (the ones you export and the ones people send you)
+  --unwatch <folder>             stop listing that folder's pages
   --reset                        the models back to the defaults (Opus everywhere, Claude
                                  Code's effort); folders and file names stay as they are
 `;
@@ -46,7 +52,9 @@ type Flags = Partial<
     | "questions-effort"
     | "explain-tests"
     | "stories-dir"
-    | "export-name",
+    | "export-name"
+    | "watch"
+    | "unwatch",
     string
   >
 > & { reset?: boolean; "no-move"?: boolean };
@@ -73,6 +81,15 @@ function effort(value: string, flag: string): EffortLevel | null {
       hint: `--${flag} is one of low, medium, high, xhigh, max, or default.`,
     });
   return e.data;
+}
+
+/** A folder as typed in a terminal: relative to here, `~` the home folder. */
+function folderPath(typed: string, flag: string): string {
+  if (!typed.trim())
+    throw new EngineError("INPUT_INVALID", `--${flag} takes a folder`, {
+      hint: `himyc settings --${flag} ~/Downloads`,
+    });
+  return resolve(typed.trim().replace(/^~(?=$|[\\/])/, homedir()));
 }
 
 /** Apply the flags to the saved settings; unset flags keep what is there. */
@@ -106,7 +123,8 @@ export function changedSettings(saved: ModelSettings, f: Flags): ModelSettings {
 }
 
 export function renderSettings(engine: Engine): string {
-  const { models, effective, explainTests, storiesFolder, exportName } = engine.settings();
+  const { models, effective, explainTests, storiesFolder, exportName, exportFolders } =
+    engine.settings();
   const line = (
     name: string,
     e: { label: string; effort?: string },
@@ -127,6 +145,10 @@ export function renderSettings(engine: Engine): string {
     `Export file names     ${exportName}${exportName === DEFAULT_EXPORT_NAME ? "  (the default)" : ""}`,
     `                      for example ${exportFileName(EXPORT_NAME_SAMPLE, "html", exportName)}`,
     "",
+    exportFolders.length
+      ? ["Exported pages from", ...exportFolders.map((f) => `  ${f}`)].join("\n")
+      : "Exported pages from   no folder (himyc settings --watch <folder>)",
+    "",
     "Change them with himyc settings --help, or on the Settings page of the reader.",
     "",
   ].join("\n");
@@ -141,6 +163,8 @@ export function settingsCommand(engine: Engine, f: Flags): number {
     "stories-dir": storiesDir,
     "export-name": exportName,
     "no-move": noMove,
+    watch,
+    unwatch,
     ...modelFlags
   } = f;
   if (tests !== undefined && tests !== "on" && tests !== "off")
@@ -151,6 +175,17 @@ export function settingsCommand(engine: Engine, f: Flags): number {
   if (exportName !== undefined && exportName !== "default") {
     const problem = checkExportName(exportName);
     if (problem) throw new EngineError("INPUT_INVALID", `--export-name: ${problem}`);
+  }
+  if (watch !== undefined)
+    engine.saveExportFolders([...engine.store.exportFolders(), folderPath(watch, "watch")]);
+  if (unwatch !== undefined) {
+    const saved = engine.store.exportFolders();
+    const path = folderPath(unwatch, "unwatch");
+    if (!saved.includes(path))
+      throw new EngineError("INPUT_INVALID", `${path} is not watched`, {
+        hint: "`himyc settings` lists the watched folders.",
+      });
+    engine.saveExportFolders(saved.filter((p) => p !== path));
   }
   if (tests !== undefined) engine.store.saveExplainTests(tests === "on");
   if (f.reset) engine.store.saveExplainTests(false);

@@ -1,13 +1,11 @@
 /**
  * Scrolls a link's target into place and keeps it there while the page
- * settles (Epic 11 deep links): files above it may still render (their
- * height is estimated until then, D11.5), fonts may arrive, highlighting may
- * land. Each frame the target's position is checked and, when it drifted,
- * corrected — until it has held still for a few frames, a time limit
- * passes, or the reader scrolls on their own. Returns a cancel.
+ * settles: files above it may still render with estimated heights, fonts may
+ * arrive, highlighting may land. Each frame corrects any drift until it holds
+ * still for a few frames, a time limit passes, or the reader scrolls.
+ * Returns a cancel function.
  *
- * "start": the element's top just below the sticky top bar (its
- * `scroll-margin-top`); "center": the middle of the viewport.
+ * "start" puts the top just below the sticky top bar (`scroll-margin-top`).
  */
 export function land(
   find: () => HTMLElement | null,

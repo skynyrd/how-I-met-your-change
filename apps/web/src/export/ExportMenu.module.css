@@ -1,4 +1,3 @@
-/* the right end of the story header: only the button takes room; the status floats under it */
 .wrap {
   position: relative;
   display: flex;
@@ -6,16 +5,12 @@
   min-width: 0;
 }
 
-/*
- * The header's action (Export, or the offline page's mark): a compact
- * button that lets the header's line of text keep (nearly) its height, so
- * the story keeps its rows of code.
- */
+/* keep the header line at (nearly) its height so the story keeps its rows of code */
 .trigger {
   margin-block: -4px;
 }
 
-/* "Downloading shop-pr482-story.html (412 KB)": under the button, never moving it */
+/* "Downloading …" floats under the button so it never moves it */
 .status {
   position: absolute;
   top: calc(100% + var(--s-1));
@@ -39,7 +34,7 @@
   text-overflow: ellipsis;
 }
 
-/* empty, it stays in the page (a live region) but shows nothing */
+/* a live region, so it stays in the page when empty */
 .status:empty {
   padding: 0;
   border: 0;
@@ -52,7 +47,7 @@
   color: var(--diff-add-ink);
 }
 
-/* ── the menu ─────────────────────────────────────────────── */
+/* The menu */
 
 .item {
   align-items: flex-start;
@@ -87,7 +82,7 @@
   white-space: normal;
 }
 
-/* ── the privacy summary ──────────────────────────────────── */
+/* The privacy summary */
 
 .dialog-head {
   align-items: flex-start;
@@ -99,7 +94,7 @@
   line-height: 1.35;
 }
 
-/* focus lands here so the dialog is read from its top; the dialog already shows where it is */
+/* focus lands here so the dialog is read from its top */
 .title:focus,
 .title:focus-visible {
   outline: none;
@@ -144,7 +139,7 @@
   color: var(--mantine-color-yellow-text);
 }
 
-/* ── the offline page's mark and its note ─────────────────── */
+/* The offline page's mark and its note */
 
 @media (max-width: 600px) {
   .offline-date {
@@ -174,7 +169,7 @@
   color: var(--ink);
 }
 
-/* focus moves here so it is read out; the frame already shows where it is */
+/* focused so it is read out; the frame already shows where it is */
 .about:focus {
   outline: none;
 }

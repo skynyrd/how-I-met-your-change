@@ -3,11 +3,8 @@ import type { StoryModel } from "../data/model";
 
 export interface StoryActions {
   model: StoryModel;
-  /** Hovering a reference previews it on the stage. */
   previewRef(refId: string | null): void;
-  /** Clicking a reference focuses it (scrolls the stage to it). */
   focusRef(refId: string): void;
-  /** Open Diff mode at a reference. */
   openInDiff(refId: string): void;
   goToConcept(conceptId: string): void;
   previewedRef: string | null;

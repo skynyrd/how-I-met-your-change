@@ -44,11 +44,7 @@ const VIEWS: { id: ViewPref; label: string }[] = [
   { id: "unified", label: "Unified" },
 ];
 
-/**
- * One step: the explanation and the code (diff blocks with numbered notes),
- * or the figures. Wide: two panes that scroll on their own with a divider
- * between them; narrow: one column, the code right after the explanation.
- */
+/** One step: the explanation beside its code (or figures), or stacked in one column. */
 export function StepBody({
   storyId,
   step,
@@ -67,10 +63,10 @@ export function StepBody({
 }: {
   storyId: string | null;
   step: Step;
-  /** The step's place in the story (0-based) and the number of steps. */
+  /** 0-based index */
   position: { index: number; total: number };
   note: number | null;
-  /** The note last opened in this step (0: none). */
+  /** Last note opened in this step (0: none). */
   last: number;
   setNote: (n: number | null) => void;
   closeNote: (n: number) => void;
@@ -80,7 +76,7 @@ export function StepBody({
   wide: boolean;
   highlight: { lineIds: Set<string>; reveal: number };
   colophon: ReactNode;
-  /** The walkthrough's pager, at the foot of the explanation (two-pane layout only). */
+  /** Two-pane layout only. */
   pager: ReactNode;
 }) {
   const navigate = useNavigate();
@@ -108,7 +104,6 @@ export function StepBody({
   const groups = useMemo(() => groupBlocks(step.blocks), [step]);
   const files = useMemo(() => fileOverview(step.blocks, step.notes), [step]);
 
-  // columns of code the pane offers, and how each file reads at that width
   const wideMarks = step.notes.length >= 100;
   const markRem = wideMarks ? 2.7 : 2;
   const { cols, lineH, remeasure } = useColumns(visualRef, probeRef, markRem, () =>
@@ -116,7 +111,7 @@ export function StepBody({
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: a released divider re-measures
   useEffect(() => remeasure(), [split]);
-  // a block whose layout did not change keeps the same object (its memoized block is not redrawn)
+  // keep the same object for an unchanged layout so the memoized block is not redrawn
   const lastLayouts = useRef(new Map<string, BlockLayout>());
   const layouts = useMemo(() => {
     const next = decideLayouts(step.blocks, cols, viewPref);
@@ -137,7 +132,6 @@ export function StepBody({
     return next;
   }, [step, cols, viewPref]);
 
-  // lazy blocks: the open note's and a followed reference's are always drawn
   const activeBlock = step.notes.find((n) => n.n === note)?.blockKey;
   const revealIn = step.blocks.find((b) => b.lines.some((l) => highlight.lineIds.has(l.id)))?.key;
   const followBlock = highlight.reveal ? revealIn : undefined;
@@ -153,7 +147,6 @@ export function StepBody({
     [navigate, basePath],
   );
   const onAsk = useCallback((n: Note) => setAskOpen(n.n), []);
-  // a note's question box closes when the reader moves on
   useEffect(() => {
     setAskOpen((open) => (open === note ? open : null));
   }, [note]);
@@ -172,10 +165,9 @@ export function StepBody({
   const hasSynthesis = step.kind === "synthesis" && !!s.synthesis;
   const figuresFirst = hasMorph || hasSynthesis || diagrams.length > 0;
 
-  // entering a step with a note open: after the first paint, its line comes
-  // into view in the code pane if it is not (a figure above the code is seen
-  // first; the first note of the first block needs nothing). On a phone the
-  // page moves only to a note the reader came back to, not to the first one.
+  // entering a step with a note open: after the first paint, scroll its line
+  // into view if needed. On a phone, only scroll for a note the reader came
+  // back to, not the first one.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the step opens
   useEffect(() => {
     if (figuresFirst || note === null || !step.blocks.length) return;
@@ -187,8 +179,7 @@ export function StepBody({
     return () => cancelAnimationFrame(id);
   }, []);
 
-  // the window crosses between one column and two panes (snapped to half a
-  // screen, say): the open note's line comes back into view in the new layout
+  // switching between one column and two panes: bring the open note back into view
   const layoutSeen = useRef(wide);
   useEffect(() => {
     if (layoutSeen.current === wide) return;
@@ -237,7 +228,7 @@ export function StepBody({
     />
   );
 
-  /** A pane alone in the step (no code, no figures): the pager at its foot when the pane scrolls. */
+  /** A step with no code and no figures. */
   const alone = (label: string, body: ReactNode) => (
     <div className={styles.singleCol}>
       <Pane className={styles.single} kind="text" label={label} scrolls={wide}>
@@ -509,10 +500,9 @@ export function StepBody({
 }
 
 /**
- * A pane of the step. In the wide layout each pane scrolls on its own, so it
- * takes keyboard focus (arrow keys and Page Up/Down scroll it) — a scrollable
- * region must be reachable without a mouse. In one column the page scrolls,
- * and the panes are no Tab stops of their own.
+ * In the wide layout each pane scrolls on its own and so is a Tab stop
+ * (scrollable regions must be keyboard-reachable). In one column the page
+ * scrolls instead.
  */
 function Pane({
   className,
@@ -530,7 +520,6 @@ function Pane({
   id?: string;
   ref?: React.Ref<HTMLElement>;
   head?: boolean;
-  /** It scrolls on its own (the two-pane layout). */
   scrolls: boolean;
   children: React.ReactNode;
 }) {
@@ -550,15 +539,13 @@ function Pane({
   );
 }
 
-/** A block's height before it is drawn: its header and its rows of code. */
 function estimate(layout: BlockLayout, first: boolean, lineH: number): number {
   return headPx(first, layout.view === "split") + layout.rows * lineH + 2;
 }
 
 /**
- * The code pane's width before it is measured, from the layout in
- * StoryStepper.module.css — a good first guess spares a big step a second
- * render in another diff layout.
+ * The code pane's width before it is measured, mirroring StoryStepper.module.css.
+ * A good first guess spares a big step a second render in another layout.
  */
 function codePaneGuess(wide: boolean, split: number | null): number {
   if (typeof innerWidth !== "number") return 1000;

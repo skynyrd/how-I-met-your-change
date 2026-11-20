@@ -2,13 +2,12 @@ import type { HighlighterGeneric, ThemedToken, ThemeRegistrationRaw } from "shik
 import { LANGS, mergeTokens, SYNTAX_CLASSES, type SyntaxClass, type Tok } from "./syntax";
 
 /**
- * Shiki itself (D11.1): run in the highlight worker, or on the main thread
- * only when no worker can run (tests, a failed worker). Both call
- * `highlightCode`, so both give the same tokens.
+ * Shiki itself, used by both the worker and the main-thread fallback so both
+ * give the same tokens.
  *
- * One Shiki theme whose colors are sentinels for token classes. Tokens carry
- * the class, and CSS colors them with `var(--syn-<class>)` (code/syntax.css)
- * — so every UI theme (design/themes.ts) styles code without re-highlighting.
+ * The Shiki theme's colors are sentinels for token classes. Tokens carry the
+ * class and CSS colors them with `var(--syn-<class>)`, so every UI theme
+ * styles code without re-highlighting.
  */
 const SENTINEL = Object.fromEntries(
   SYNTAX_CLASSES.map((c, i) => [c, `#0000${(i + 1).toString(16).padStart(2, "0")}`]),
@@ -73,10 +72,7 @@ function getHighlighter() {
   return highlighter;
 }
 
-/**
- * Tokens for a block of code in a Shiki language (`shikiLang`), one array
- * per line, merged (`mergeTokens`); null for a language Shiki does not know.
- */
+/** One merged token array per line; null for a language Shiki does not know. */
 export async function highlightCode(code: string, lang: string): Promise<Tok[][] | null> {
   if (!lang || lang === "text") return null;
   if (!Object.hasOwn(LANGS, lang) && !Object.values(LANGS).includes(lang)) {

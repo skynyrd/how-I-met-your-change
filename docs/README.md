@@ -1,10 +1,10 @@
 # Documentation
 
 How I Met Your Change turns a Git commit, branch or pull request into a
-**story**: the problem it solved, the solution the developers chose, the
-important pieces of the change in teaching order, how they fit together —
-and, clearly separated, everything else that changed. It is a tool for
-*understanding* a change, not an AI code reviewer.
+story: the problem it solved, the solution the developers chose, the
+important pieces of the change in teaching order and how they fit together.
+Everything else that changed is listed separately. It helps you understand a
+change; it does not review it.
 
 | Read this | If you want to know |
 |---|---|
@@ -17,5 +17,3 @@ and, clearly separated, everything else that changed. It is a tool for
 | [Architecture](architecture.md) | Packages, the story contract, the reader, the HTTP API, a job's life |
 | [Troubleshooting](troubleshooting.md) | A stage seems stuck, Claude Code isn't found, a change is too big, a reader link expired, a story looks wrong |
 | [Development](development.md) | Running checks and tests, the fake `claude`, the UI's component system |
-
-The product plan, epics and the decision log live in [`.plan/`](../.plan/00-overview.md).

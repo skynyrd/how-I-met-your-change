@@ -1,6 +1,5 @@
-// Contextual questions (Epic 12): answer a reader's question about one step of
-// a story, from the story, the step's code, and (when the repository is
-// reachable) read-only RepoTools.
+// Answers a reader's question about one step of a story, from the story, the
+// step's code and, when the repository is reachable, read-only RepoTools.
 import { packUnits } from "@himyc/inventory";
 import type { ModelRouter, RunnerEvent, ToolCallRecord, Usage } from "@himyc/models";
 import {
@@ -19,7 +18,7 @@ export const QUESTION_SYSTEM = `You explain a code change to a developer who is 
 - Answer the question directly first, in plain words. Then, only if it helps, the supporting detail.
 - Be concise: usually 60–180 words. Use short paragraphs; a list only when the answer is a list.
 - Point at code as path:line (e.g. src/payments/service.ts:41). Quote at most a few lines, in fenced code blocks.
-- Use only what you are given or what you read with the tools. If the answer is not in the code or the story, say what is unknown and what would settle it — never guess as if it were fact.
+- Use only what you are given or what you read with the tools. If the answer is not in the code or the story, say what is unknown and what would settle it. Never guess as if it were fact.
 - When you read with the tools, ask for every read you already know you need in one turn (several calls at once), and read line ranges rather than whole files when you know where to look: every turn re-reads the conversation so far.
 - You explain; you do not review. Don't suggest improvements or find bugs unless the question asks for that.
 - Write Markdown: paragraphs, \`inline code\`, fenced code blocks, "- " lists, **bold**. No headings, no tables, no HTML.
@@ -27,7 +26,7 @@ export const QUESTION_SYSTEM = `You explain a code change to a developer who is 
 ${STE}`;
 
 export interface QuestionFocus {
-  /** "problem", "solution", "c-C2", "fits", "other" — a step of the story. */
+  /** A step of the story: "problem", "solution", "c-C2", "fits" or "other". */
   stepId?: string;
   /** A walkthrough note the reader was looking at. */
   note?: { n: number; text: string };
@@ -82,10 +81,12 @@ export function questionContext(o: Omit<AskOptions, "router" | "question">): str
   const overview = [
     `Story headline: ${p(s.headline)}`,
     s.problem ? `Problem: ${p(s.problem.headline)} (affected: ${p(s.problem.affected)})` : "",
-    s.solution ? `Solution: ${p(s.solution.headline)} — ${p(s.solution.whyItWorks)}` : "",
+    s.solution
+      ? `Solution: ${p(s.solution.headline)}; why it works: ${p(s.solution.whyItWorks)}`
+      : "",
     ...s.teachingOrder.map((id, i) => {
       const c = s.concepts.find((x) => x.id === id);
-      return c ? `Step ${i + 3} (${c.id}): ${c.title} — ${p(c.thesis)}` : "";
+      return c ? `Step ${i + 3} (${c.id}): ${c.title}: ${p(c.thesis)}` : "";
     }),
   ]
     .filter(Boolean)

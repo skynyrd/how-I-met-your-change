@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { JobDetail } from "../data/source";
 import styles from "./ModelsPanel.module.css";
 
-/** A call as last reported, and when this page heard of it (to keep its clock moving). */
+/** `seenAt` keeps a running call's clock moving between reports. */
 export type SeenCall = ModelCall & { seenAt: number };
 
 type Plan = NonNullable<JobDetail["models"]>;
@@ -25,7 +25,7 @@ const secs = (ms: number) => {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 };
 
-/** "Haiku 4.5": the answering model, else the alias named as the plan names it. */
+/** The model that answered, else the alias as the plan names it. */
 function label(c: ModelCall, plan: Plan | undefined): string {
   const l = modelLabel(c.servedModel ?? c.model);
   return plan?.find((p) => p.label === l || p.label.startsWith(`${l} `))?.label ?? l;
@@ -34,11 +34,6 @@ function label(c: ModelCall, plan: Plan | undefined): string {
 const effortText = (effort: string | undefined) =>
   effort ? `${effort} effort` : "Claude Code's default effort";
 
-/**
- * Which models this run uses: the ones chosen for it, the calls answering
- * right now (model, effort, what it is doing, for how long), and every call
- * that has finished.
- */
 export function ModelsPanel({
   plan,
   calls,
@@ -48,7 +43,7 @@ export function ModelsPanel({
   plan: Plan | undefined;
   calls: SeenCall[];
   now: number;
-  /** The run has ended: nothing is answering any more. */
+  /** The run has ended, so nothing is answering any more. */
   over: boolean;
 }) {
   const running = over ? [] : calls.filter((c) => c.state === "running");

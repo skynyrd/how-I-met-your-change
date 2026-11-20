@@ -3,11 +3,15 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+// Characters Windows forbids in file names. Paths using them skip the
+// working tree and go straight into the index, so fixtures stay portable.
+const WINDOWS_FORBIDDEN = /[<>:"|?*]/;
+
 export type FileSpec = string | Buffer | { content: string | Buffer; mode?: number } | null;
 
 /**
- * A throwaway git repository for tests (Epic 14 "local fixture git repo builder").
- * Deterministic author/committer identity and dates so SHAs are stable.
+ * A throwaway git repository for tests. Deterministic author/committer
+ * identity and dates so SHAs are stable.
  */
 export class FixtureRepo {
   readonly dir: string;
@@ -21,10 +25,15 @@ export class FixtureRepo {
   }
 
   git(...args: string[]): string {
+    return this.exec(args);
+  }
+
+  private exec(args: string[], input?: string | Buffer): string {
     const date = `2026-01-01T00:00:${String(this.tick).padStart(2, "0")}Z`;
     return execFileSync("git", args, {
       cwd: this.dir,
       encoding: "utf8",
+      input,
       env: {
         ...process.env,
         GIT_AUTHOR_NAME: "Ada Lovelace",
@@ -51,6 +60,12 @@ export class FixtureRepo {
         typeof spec === "string" || Buffer.isBuffer(spec)
           ? { content: spec, mode: undefined }
           : spec;
+      if (process.platform === "win32" && WINDOWS_FORBIDDEN.test(path)) {
+        const blob = this.exec(["hash-object", "-w", "--stdin"], content).trim();
+        const fileMode = mode !== undefined && mode & 0o111 ? "100755" : "100644";
+        this.git("update-index", "--add", "--cacheinfo", `${fileMode},${blob},${path}`);
+        continue;
+      }
       writeFileSync(full, content);
       if (mode !== undefined) chmodSync(full, mode);
       this.git("add", "--", path);

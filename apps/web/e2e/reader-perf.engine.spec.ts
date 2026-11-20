@@ -1,19 +1,16 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { bigStory, kotlinStory, openMock, SYNTH_STEP } from "./story-fixtures";
 
-// Responsiveness of the story reader, on the built reader the engine serves
-// (the development server's React is several times slower). Long tasks are
-// main-thread tasks over 50 ms (PerformanceObserver "longtask").
+// Runs against the built reader the engine serves (the dev server's React is
+// several times slower). Long tasks are main-thread tasks over 50 ms.
 //
-// The budgets (Epic 09) hold on an idle machine. An end-to-end run shares the
-// CPU with other workers, and wall-clock costs swell when it is busy, so each
-// measure is the best of up to three tries (a busy moment rarely lasts), and
-// its budget is scaled by how much slower a fixed piece of work runs in the
-// page right then than on an idle machine (at least 1×).
+// The budgets hold on an idle machine. Other workers share the CPU, so each
+// measure is the best of up to three tries, and its budget is scaled by how
+// much slower a fixed piece of work runs in the page right now (at least 1x).
 const IDLE_PROBE_MS = 140;
 const TRIES = 3;
 
-// a trace snapshots the whole page at every action: on a big page that is itself a long task
+// a trace snapshots the whole page at every action, which is itself a long task on a big page
 test.use({ viewport: { width: 1440, height: 900 }, trace: "off" });
 test.describe.configure({ mode: "serial" });
 

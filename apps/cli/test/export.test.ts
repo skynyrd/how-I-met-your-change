@@ -24,7 +24,7 @@ import { exportCommand, fileSize } from "../src/export";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const FIXTURE = join(root, "packages/fixtures/data/retry-idempotency.json");
 
-describe("himyc export (Epic 16)", () => {
+describe("himyc export", () => {
   let dir: string;
   let web: string;
   let env: Record<string, string>;

@@ -8,9 +8,9 @@ import { EvidenceNote } from "./Evidence";
 import styles from "./RichText.module.css";
 
 /**
- * Renders the constrained RichText format as React nodes (never HTML strings,
- * Epic 13). Tokens become interactive references, concept links and evidence
- * markers. Evidence notes open below their paragraph, not in a popover.
+ * Renders RichText as React nodes, never HTML strings. Tokens become
+ * references, concept links and evidence markers; evidence opens below its
+ * paragraph, not in a popover.
  */
 export function RichText({
   text,
@@ -151,7 +151,7 @@ function RefToken({ refId }: { refId: string }) {
       className={styles.ref}
       data-active={previewedRef === refId || undefined}
       data-context={r.isContext || undefined}
-      title={`${r.path} · lines ${r.startLine}–${r.endLine}${r.isContext ? " (unchanged)" : ""} — ⌘/Ctrl-click to open in Diff`}
+      title={`${r.path} · lines ${r.startLine}–${r.endLine}${r.isContext ? " (unchanged)" : ""}. ⌘/Ctrl-click to open in Diff`}
       onMouseEnter={() => previewRef(refId)}
       onMouseLeave={() => previewRef(null)}
       onFocus={() => previewRef(refId)}
@@ -203,7 +203,7 @@ function ClaimMarker({
   const level = claim.evidence.level;
   const { Icon, tip } = MARKS[level];
   return (
-    <Tooltip label={`${tip} — ${open ? "hide" : "show"} the evidence`} openDelay={150}>
+    <Tooltip label={`${tip}: ${open ? "hide" : "show"} the evidence`} openDelay={150}>
       <button
         type="button"
         className={styles.claim}
@@ -220,11 +220,7 @@ function ClaimMarker({
 
 export { parseInline };
 
-/**
- * Long inline code may wrap at the break points `codeBreakParts` finds
- * before the browser splits a name anywhere (the last resort that keeps a
- * phone page from widening).
- */
+/** Long inline code wraps at `codeBreakParts` before the browser splits a name anywhere. */
 function codeBreaks(code: string): ReactNode {
   const parts = codeBreakParts(code);
   if (parts.length < 2) return code;

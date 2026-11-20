@@ -11,8 +11,7 @@ import { applyTheme, savedTheme } from "./ui/hooks";
 installThemes();
 applyTheme(savedTheme());
 
-// the reader decides where a page lands (App's ScrollToTop, the library's own
-// restore, the story's anchors); the browser's guess would fight them
+// the app restores scroll itself (ScrollToTop, the library, story anchors)
 try {
   history.scrollRestoration = "manual";
 } catch {}

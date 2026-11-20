@@ -25,23 +25,23 @@ claude -p --output-format stream-json --verbose --include-partial-messages
        (--mcp-config <tmp>/mcp.json --allowedTools mcp__himyc | --disallowedTools "mcp__*")
 ```
 
-- It runs in an **empty temporary directory** — never in your repository.
+- It runs in an empty temporary directory, never in your repository.
 - The prompt goes over stdin; the system prompt replaces Claude Code's own.
-- **No built-in tools** (`--tools ""`), no slash commands, no session saved.
+- No built-in tools (`--tools ""`), no slash commands, no session saved.
 - `--safe-mode` switches off your personal settings, hooks and MCP servers.
   If safe mode also drops our own tools server, the runner falls back to
   `--restricted`.
-- The environment is an **allowlist** (PATH, HOME, locale, proxy and
+- The environment is an allowlist (PATH, HOME, locale, proxy and
   certificate variables, `CLAUDE_CONFIG_DIR`…).
-- **Fail closed**: the first event Claude Code prints lists the tools and
-  MCP servers it loaded. If anything beyond ours is there, the call is killed
+- Fail closed: the first event Claude Code prints lists the tools and MCP
+  servers it loaded. If anything beyond ours is there, the call is killed
   before any work happens.
 
 ## Repository tools over MCP
 
 When a stage (or a question) may read the repository, the engine starts a
-small **MCP server inside its own process** — on 127.0.0.1, a random port and
-a secret path, one per call — and gives Claude Code its address. The tools
+small MCP server inside its own process (127.0.0.1, a random port and a
+secret path, one per call) and gives Claude Code its address. The tools
 (`read_file`, `list_dir`, `grep`, `find_symbol`) are read-only, work on git objects (before
 or after the change), and are budgeted per call. They tell Claude Code so
 (`readOnlyHint`), and they remember what the call has already been shown:
@@ -75,9 +75,9 @@ name the effort you chose, not the capped one. See [Token use](token-usage.md).
 
 Models are always named with their version ("Opus 5.5", not "opus"). The
 model pickers label an alias with the version it resolves to today ("Opus
-5.5 · always the latest"): the engine keeps a tiny map in
-`<data dir>/models.json` of what each alias last resolved to — updated
-whenever a call reports its model — and falls back to the table it shipped
+5.5 · always the latest"). The engine keeps a small map in
+`<data dir>/models.json` of what each alias last resolved to, updated
+whenever a call reports its model, and falls back to the table it shipped
 with (Opus 5.5, Sonnet 5.5, Fable 5.1). The running page (with its
 **Models** column), the CLI's progress lines and summary ("Written by Opus 5.5
 at xhigh · sorted by Opus 5.5"), each answer ("Opus 5.5 · 12s") and the Doctor
@@ -87,14 +87,14 @@ page show the model that actually answered.
 
 From the stream the runner reports, for every call:
 
-- **queued** — waiting for a free slot,
-- **launching** — the process started, no output yet,
-- **started** — Claude Code's session began, with the model it actually
+- **queued**: waiting for a free slot.
+- **launching**: the process started, no output yet.
+- **started**: Claude Code's session began, with the model it actually
   uses (from the init event; the runner returns it as `servedModel` and the
-  story records it per stage),
-- **thinking** / **writing** / **using a tool** — with the number of
-  characters received,
-- **silent** — nothing printed for 45 s; the last stderr lines are included.
+  story records it per stage).
+- **thinking** / **writing** / **using a tool**: with the number of
+  characters received.
+- **silent**: nothing printed for 45 s; the last stderr lines are included.
 
 The structured answer is streamed as it is written (partial JSON), which is
 what drives the live summaries and counted bars.
@@ -106,7 +106,7 @@ kept): the command and arguments (the prompt and JSON schema left out), the
 time of each event type, the name of the model that answered, silence
 periods, stderr, the exit status and the token counts Claude Code reports at
 the end (input, read from and written to the prompt cache, output, turns,
-its cost estimate). **It never contains your code or Claude's answers.** `himyc doctor` and the
+its cost estimate). It never contains your code or Claude's answers. `himyc doctor` and the
 browser's Doctor page summarize the most recent calls: what the call was for
 ("Sorting the changes", "Writing a step"), when it ran, the model that
 answered with its version, when it started answering, how long it took and how
@@ -123,12 +123,11 @@ confirmed)", never as a failure: stories may still work.
 ## Failures
 
 Common failures are recognised and explained: not logged in, usage limit
-reached (finished stages are cached — resume later), overloaded, out of
+reached (finished stages are cached, so you can resume later), overloaded, out of
 turns, prompt too long, took too long (10 minutes per call, or
 `HIMYC_CALL_TIMEOUT_MS`). A call that takes too long says what Claude Code
 was doing when the time ran out: it never started, it went quiet, it was
 still thinking or writing, or it kept retrying a busy API (Claude Code's
 `api_retry` events). Every failure names the call and the model, and links
 the call's log. When one call fails, the job stops the calls running beside
-it. Cancelling (Stop,
-or Ctrl-C in the terminal) stops the `claude` process.
+it. Cancelling (Stop, or Ctrl-C in the terminal) stops the `claude` process.

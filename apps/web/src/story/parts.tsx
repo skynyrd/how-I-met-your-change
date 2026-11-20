@@ -10,9 +10,6 @@ import { useStory as useStoryModel } from "./context";
 import styles from "./parts.module.css";
 import { modelsLine } from "./provenance";
 
-// Pieces of the story shared by the reader (Epic 09): the seven answers, the
-// Other Changes list and the provenance line.
-
 export const PERSPECTIVE: Record<string, string> = {
   "end-user": "What people using it experienced",
   developer: "What developers ran into",
@@ -150,7 +147,7 @@ export function OtherChanges({ model }: { model: StoryModel }) {
           <p className={styles.appendixLede}>
             Not part of the main story: {st.otherFiles} file{st.otherFiles === 1 ? "" : "s"},{" "}
             {st.otherLines} line
-            {st.otherLines === 1 ? "" : "s"}. Each is listed with the reason it was set aside —
+            {st.otherLines === 1 ? "" : "s"}. Each is listed with the reason it was set aside;
             nothing is hidden.
           </p>
           <ul className={styles.ledger} aria-label="Other changes">

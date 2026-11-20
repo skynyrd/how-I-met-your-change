@@ -10,7 +10,7 @@ test("home on a phone: one column of cards, a one-line top bar, no page overflow
   expect(second!.y).toBeGreaterThan(first!.y + first!.height - 1); // stacked
   const bar = await page.getByRole("banner").boundingBox();
   expect(bar!.height).toBeLessThanOrEqual(56);
-  await expect(page.getByRole("link", { name: /How I Met Your Change — home/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /How I Met Your Change, home/ })).toBeVisible();
   // against the device width: a phone widens innerWidth to fit content that overflows
   const width = page.viewportSize()!.width;
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth);
