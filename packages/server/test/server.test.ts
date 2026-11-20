@@ -405,7 +405,7 @@ function kotlinServices(n: number, lines: number): Record<string, string> {
         `                val value${i} = repository.findOrderLineByIdentifier(orderId = "o-${f}-${i}", tenant = tenantId).quantity * ${i + 1}`,
     );
     files[`services/src/main/kotlin/Service${f}.kt`] = [
-      `package bovi.services.s${f}`,
+      `package bolt.services.s${f}`,
       "",
       `class Service${f}(private val repository: OrderRepository) {`,
       "    fun total(orderId: String, tenantId: String): Int {",
@@ -434,7 +434,7 @@ describe.skipIf(process.platform === "win32")("telling a big change again (retry
 
   beforeAll(async () => {
     repo = new FixtureRepo();
-    repo.commit("base", { "README.md": "bovi\n" });
+    repo.commit("base", { "README.md": "bolt\n" });
     repo.commit("Add the order services", kotlinServices(60, 140));
     engine = new Engine({
       store: new Store(mkdtempSync(join(tmpdir(), "himyc-big-"))),

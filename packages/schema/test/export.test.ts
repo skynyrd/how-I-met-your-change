@@ -120,20 +120,20 @@ describe("what an offline page carries", () => {
 
   it("describes the repository and the change for the privacy summary", () => {
     expect(describeExportRepo(fixture.source)).toBe("acme/shop on GitHub");
-    expect(describeExportRepo({ kind: "local-commit", repoPath: "/w/bovi", rev: "HEAD" })).toBe(
-      "bovi (a local repository)",
+    expect(describeExportRepo({ kind: "local-commit", repoPath: "/w/bolt", rev: "HEAD" })).toBe(
+      "bolt (a local repository)",
     );
     expect(describeExportChange(fixture)).toBe("pull request #482");
     const head = "85b44e2".padEnd(40, "c");
     expect(
       describeExportChange({
-        source: { kind: "local-commit", repoPath: "/w/bovi", rev: "HEAD" },
+        source: { kind: "local-commit", repoPath: "/w/bolt", rev: "HEAD" },
         meta: { headSha: head },
       }),
     ).toBe("commit 85b44e2 (HEAD)");
     expect(
       describeExportChange({
-        source: { kind: "local-range", repoPath: "/w/bovi", base: "main", head: "feat" },
+        source: { kind: "local-range", repoPath: "/w/bolt", base: "main", head: "feat" },
       }),
     ).toBe("main…feat");
   });
@@ -156,7 +156,7 @@ describe("what an offline page carries", () => {
     expect(exportAlsoText(fixture)).toBe("Author names");
     const local = ChangeStory.parse({
       ...fixture,
-      source: { kind: "local-commit", repoPath: "/w/bovi", rev: "HEAD" },
+      source: { kind: "local-commit", repoPath: "/w/bolt", rev: "HEAD" },
       meta: { ...fixture.meta, authors: [{ name: "Ann", email: "ann@example.com" }] },
       provenance: {
         ...fixture.provenance,

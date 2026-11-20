@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { buildEnvelope, renderExportHtml } from "@himyc/export";
 import { FakeRunner } from "@himyc/models";
 import {
@@ -106,7 +106,7 @@ describe("exported pages in watched folders", () => {
 
     const l = await list();
     expect(l.suggested).toBeUndefined();
-    expect(l.folders).toEqual([{ path: dir, name: dir.split("/").pop(), readable: true }]);
+    expect(l.folders).toEqual([{ path: dir, name: basename(dir), readable: true }]);
     // not the other .html files, hidden files or subfolders
     expect(l.pages.map((p) => p.fileName)).toEqual([
       "shop-pr483-story.html",

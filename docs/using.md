@@ -44,7 +44,7 @@ folder that isn't a git repository (with a link to browse it) or a revision
 that names no commit is explained right under the box, and what you typed
 stays there. Bare revisions such as `HEAD~1` or `main...feature` are read in
 the repository himyc was started in; the line under the box names it
-("Revisions and ranges are read in bovi") with a **change** link to pick
+("Revisions and ranges are read in bolt") with a **change** link to pick
 another. GitHub links are checked when the run starts.
 
 Or follow **Browse a repository** (`/new`) and pick:
@@ -62,7 +62,7 @@ Or follow **Browse a repository** (`/new`) and pick:
 ### Before anything is sent
 
 The first time a repository is used, a preview says what would leave your
-computer: the change (`bovi@85b44e2 · Capture a lunch paid at the counter`),
+computer: the change (`bolt@85b44e2 · Capture a lunch paid at the counter`),
 which models it is sent to with their versions and what each does (`Opus 5.5
 for the analysis, writing and sorting`), the
 repository, how many files and kilobytes of diff, the size in changed lines,
@@ -211,7 +211,7 @@ to open it.
 
 A run that failed saved no story: its card has **Dismiss**, which removes the
 card and deletes nothing. A change stopped for its size reads "A big change in
-bovi waits for your OK" and is marked **Waiting for your OK**: open it to tell
+bolt waits for your OK" and is marked **Waiting for your OK**: open it to tell
 it anyway or pick a smaller range, or dismiss it.
 
 With five or more stories you can filter by repository and by words in the
@@ -404,7 +404,7 @@ offers three formats, each with a line on what it is for. Each format first
 shows a dialog with what the file will contain (the repository, the change,
 how many files and lines of code, whether saved questions are included),
 because anyone with the file can read that code. Nothing is written until you press Export;
-then "Downloading bovi-85b44e2-story.html (1.2 MB)" shows under the button for
+then "Downloading bolt-85b44e2-story.html (1.2 MB)" shows under the button for
 a few seconds.
 
 | Format | What you get |
@@ -414,7 +414,7 @@ a few seconds.
 | **Story data** (`.json`) | `{story, bundle}`, the same as `himyc <input> --out`, for tools or to open again with himyc. Saved questions are not included; it does carry what the other formats leave out: the repository's path on this computer, the authors' emails and cost estimates. |
 
 Files are named after the repository and the commit, e.g.
-`bovi-5975565-story.html`, also when the story was told for `HEAD` or a
+`bolt-5975565-story.html`, also when the story was told for `HEAD` or a
 branch.
 
 ### The offline page

@@ -1,0 +1,178 @@
+diff --git a/db/migrations/0007_payment_idempotency_key.sql b/db/migrations/0007_payment_idempotency_key.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..a7f2504b39b743db99aa882ace37f46c27ea90ce
+--- /dev/null
++++ b/db/migrations/0007_payment_idempotency_key.sql
+@@ -0,0 +1,3 @@
++-- Remember which request created each payment, so retries can be recognised.
++ALTER TABLE payments ADD COLUMN idempotency_key TEXT;
++CREATE UNIQUE INDEX payments_idempotency_key_idx ON payments (idempotency_key);
+diff --git a/docs/payments.md b/docs/payments.md
+index f99ea03d3e738035635ddf4f9b1f2142c067cbb5..ad63ec3b6ed6d670967492415c4ac3759969d630 100644
+--- a/docs/payments.md
++++ b/docs/payments.md
+@@ -1,3 +1,9 @@
+ # Payments
+ 
+ Payments are charged by the payment worker after checkout.
++
++## Retries and idempotency
++
++Every payment attempt has an idempotency key (`order:<id>:attempt:<n>`).
++The worker may retry a charge safely: Stripe and the payments table both
++recognise a repeated key and return the original payment.
+diff --git a/package.json b/package.json
+index f99f50ec7fa2a6e84935c2b61994c80a391599f4..98d5bd65d6865a4db3471a14edfb3bdf9f5fa44d 100644
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "shop",
+   "dependencies": {
+-    "stripe": "^14.2.0"
++    "stripe": "^14.5.0"
+   }
+ }
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 7f1e2865653686d9f77eff795cfa343ec797e9ec..4713e97978c687684e662c956d16f01aa8a84cfb 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -1,4 +1,4 @@
+ lockfileVersion: '9.0'
+ packages:
+-  stripe@14.2.0:
+-    resolution: {integrity: sha512-aaa}
++  stripe@14.5.0:
++    resolution: {integrity: sha512-bbb}
+diff --git a/src/db/client.ts b/src/db/client.ts
+index 421781efd4e44f4c58d4bfb848bde0ba2e172f81..4ee1d5d4cab68117632c61dd7421cd1b853fb5e4 100644
+--- a/src/db/client.ts
++++ b/src/db/client.ts
+@@ -6,5 +6,8 @@ export const db = {
+     insert(p: Omit<Payment, "id">): Promise<Payment> {
+       return sql.insertReturning("payments", p);
+     },
++    findByIdempotencyKey(key: string): Promise<Payment | undefined> {
++      return sql.one("SELECT * FROM payments WHERE idempotency_key = $1", [key]);
++    },
+   },
+ };
+diff --git a/src/db/schema.generated.ts b/src/db/schema.generated.ts
+index 6213bba6c4c1a66965455a0d3d7e949be13a9dca..03d4b879fb303bea9230b2da0f82326955ed5555 100644
+--- a/src/db/schema.generated.ts
++++ b/src/db/schema.generated.ts
+@@ -5,4 +5,5 @@ export interface PaymentsRow {
+   stripe_charge_id: string;
+   amount_cents: number;
+   status: string;
++  idempotency_key: string | null;
+ }
+diff --git a/src/payments/keys.ts b/src/payments/keys.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..c31782836961a913891591d39c9c669d6f0d1cf8
+--- /dev/null
++++ b/src/payments/keys.ts
+@@ -0,0 +1,9 @@
++import type { Order } from "./types";
++
++/**
++ * One key per payment attempt. Retries of the same attempt reuse the key, so
++ * Stripe (and our own payments table) can recognise a repeated request.
++ */
++export function idempotencyKey(order: Order): string {
++  return `order:${order.id}:attempt:${order.paymentAttempt}`;
++}
+diff --git a/src/payments/service.test.ts b/src/payments/service.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..112cb1e67419176f660200e2032a87e49e92cbe1
+--- /dev/null
++++ b/src/payments/service.test.ts
+@@ -0,0 +1,23 @@
++import { charge } from "./service";
++import { fakeStripe, resetDb } from "../test/helpers";
++
++beforeEach(resetDb);
++
++test("a retried charge does not charge the card twice", async () => {
++  const order = { id: "o_1", paymentAttempt: 1, totalCents: 4200, currency: "eur", cardToken: "tok" };
++
++  // The first request reaches Stripe, but its response times out.
++  fakeStripe.timeoutAfterCharging();
++  await expect(charge(order)).rejects.toThrow("timeout");
++
++  const payment = await charge(order);
++
++  expect(fakeStripe.charges).toHaveLength(1);
++  expect(payment.idempotencyKey).toBe("order:o_1:attempt:1");
++});
++
++test("a new payment attempt gets a new key", async () => {
++  const first = await charge({ id: "o_2", paymentAttempt: 1, totalCents: 100, currency: "eur", cardToken: "a" });
++  const second = await charge({ id: "o_2", paymentAttempt: 2, totalCents: 100, currency: "eur", cardToken: "b" });
++  expect(first.idempotencyKey).not.toBe(second.idempotencyKey);
++});
+diff --git a/src/payments/service.ts b/src/payments/service.ts
+index aff2a612b95aeb6751e04fec80adc2afc27d6d2d..f9e836c77af97655c791a08a86c95c0d18db69ff 100644
+--- a/src/payments/service.ts
++++ b/src/payments/service.ts
+@@ -1,17 +1,28 @@
+ import { db } from "../db/client";
++import { idempotencyKey } from "./keys";
+ import { stripe } from "./stripe";
+ import type { Order, Payment } from "./types";
+ 
+ export async function charge(order: Order): Promise<Payment> {
+-  const result = await stripe.charges.create({
+-    amount: order.totalCents,
+-    currency: order.currency,
+-    source: order.cardToken,
+-  });
++  const key = idempotencyKey(order);
++
++  // A previous attempt may have succeeded before its response was lost.
++  const existing = await db.payments.findByIdempotencyKey(key);
++  if (existing) return existing;
++
++  const result = await stripe.charges.create(
++    {
++      amount: order.totalCents,
++      currency: order.currency,
++      source: order.cardToken,
++    },
++    { idempotencyKey: key },
++  );
+   return db.payments.insert({
+     orderId: order.id,
+     stripeChargeId: result.id,
+     amountCents: order.totalCents,
+     status: "succeeded",
++    idempotencyKey: key,
+   });
+ }
+diff --git a/src/payments/types.ts b/src/payments/types.ts
+index cab58c06d1a8ffd7bdde37a6638dbcc3ccbd2160..b94a90d951aeedff01618005858460d735e5bcdb 100644
+--- a/src/payments/types.ts
++++ b/src/payments/types.ts
+@@ -3,6 +3,8 @@ export interface Order {
+   totalCents: number;
+   currency: string;
+   cardToken: string;
++  /** Increments when the customer starts a new payment for the same order. */
++  paymentAttempt: number;
+ }
+ 
+ export interface Payment {
+@@ -11,4 +13,5 @@ export interface Payment {
+   stripeChargeId: string;
+   amountCents: number;
+   status: "succeeded" | "failed";
++  idempotencyKey: string;
+ }
+diff --git a/src/util/money.ts b/src/util/money.ts
+index b7be07442e2d9f2c3c1f8956a41877c45bb491d7..96de36e816a9c25b54d93f6ad9be6c234a78cd06 100644
+--- a/src/util/money.ts
++++ b/src/util/money.ts
+@@ -1 +1,2 @@
+-export const formatMoney = (cents:number, currency:string)=>new Intl.NumberFormat("en", {style:"currency", currency}).format(cents/100);
++export const formatMoney = (cents: number, currency: string) =>
++  new Intl.NumberFormat("en", { style: "currency", currency }).format(cents / 100);

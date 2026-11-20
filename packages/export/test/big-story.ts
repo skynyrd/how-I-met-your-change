@@ -36,7 +36,7 @@ export function bigStory(blocks: number, opts: { steps?: number; noteEvery?: num
     if (b % 4 === 0)
       files.push({
         id: fileId,
-        path: `services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service/order/PaymentIntentService${f}.kt`,
+        path: `services/restaurant-service/src/main/kotlin/com/bolt/restaurant/service/order/PaymentIntentService${f}.kt`,
         status: "modified",
         language: "kotlin",
         isBinary: false,

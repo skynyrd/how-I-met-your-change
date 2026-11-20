@@ -42,11 +42,11 @@ function repoAt(prefix: string) {
 /** One commit of 60 Kotlin services, 140 lines each, 16 spaces deep: 8,400 lines. */
 function bigKotlinRepo(): string {
   const r = repoAt("himyc-flows-big-");
-  r.commit("base", { "README.md": "bovi\n" });
+  r.commit("base", { "README.md": "bolt\n" });
   const files: Record<string, string> = {};
   for (let f = 0; f < 60; f++)
-    files[`services/orders/src/main/kotlin/bovi/orders/OrderService${f}.kt`] = [
-      `package bovi.orders.s${f}`,
+    files[`services/orders/src/main/kotlin/bolt/orders/OrderService${f}.kt`] = [
+      `package bolt.orders.s${f}`,
       "",
       `class OrderService${f}(private val repository: OrderRepository) {`,
       "    fun total(orderId: String, tenantId: String): Int {",

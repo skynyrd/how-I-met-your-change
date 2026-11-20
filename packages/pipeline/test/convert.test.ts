@@ -21,15 +21,15 @@ describe("diagrams from a stage's answer", () => {
       caption: "",
       nodes: [
         node("guest", "Guest", ""),
-        node("screen", "MenuScreen", "venu-app"),
+        node("screen", "MenuScreen", "menu-app"),
         node("api", "MenuController", "restaurant-service"),
-        node("resolver", "PublishedMenuResolver", " Venu-App "),
+        node("resolver", "PublishedMenuResolver", " Menu-App "),
       ],
       edges: [{ from: "guest", to: "screen", label: "", status: "unchanged", style: "sync" }],
     });
     // one group per name (case and spaces aside), in the order the names appear
     expect(d.groups).toEqual([
-      { id: "g1", label: "venu-app", nodeIds: ["screen", "resolver"] },
+      { id: "g1", label: "menu-app", nodeIds: ["screen", "resolver"] },
       { id: "g2", label: "restaurant-service", nodeIds: ["api"] },
     ]);
     expect(d.kind).toBe("sequence");

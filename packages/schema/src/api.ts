@@ -16,7 +16,7 @@ export const EgressPreview = z.object({
   neverSent: z.number().int(),
   billing: z.string(),
   policy: z.string(),
-  /** e.g. "bovi@85b44e2" and its commit subject. */
+  /** e.g. "bolt@85b44e2" and its commit subject. */
   change: z.object({ label: z.string(), subject: z.string().optional() }).optional(),
   models: z
     .array(
@@ -229,9 +229,9 @@ export type JobInfo = z.infer<typeof JobInfo>;
 
 /** The repository a story is about: `owner/repo` on GitHub, the folder name locally. */
 export const LibraryRepo = z.object({
-  /** Short name for badges and filters: "acme/shop", "bovi". */
+  /** Short name for badges and filters: "acme/shop", "bolt". */
   name: z.string(),
-  /** The full location, for a tooltip: "github.com/acme/shop", "/Users/me/code/bovi". */
+  /** The full location, for a tooltip: "github.com/acme/shop", "/Users/me/code/bolt". */
   full: z.string(),
   kind: z.enum(["github", "local"]),
 });
@@ -258,7 +258,7 @@ export const LibraryItem = z.object({
   id: z.string(),
   /** The story's headline, as written (inline `code` marks included). */
   title: z.string(),
-  /** `describeSource()` in full, e.g. "acme/shop#482", "/Users/me/code/bovi@5975565". */
+  /** `describeSource()` in full, e.g. "acme/shop#482", "/Users/me/code/bolt@5975565". */
   source: z.string(),
   generatedAt: z.string(),
   status: z.enum(["running", "partial", "complete", "failed"]),

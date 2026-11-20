@@ -1,0 +1,1530 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "id": "F1",
+      "path": ".github/workflows/ci.yml",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [
+        {
+          "signal": "config-file",
+          "reason": "Configuration / tooling"
+        }
+      ],
+      "language": "yaml"
+    },
+    {
+      "id": "F2",
+      "path": "assets/logo.bin",
+      "status": "modified",
+      "isBinary": true,
+      "additions": 0,
+      "deletions": 0,
+      "signals": [
+        {
+          "signal": "binary",
+          "reason": "Binary file"
+        }
+      ]
+    },
+    {
+      "id": "F3",
+      "path": "dir with space/naïve.txt",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [
+        {
+          "signal": "docs-file",
+          "reason": "Documentation"
+        }
+      ]
+    },
+    {
+      "id": "F4",
+      "path": "dist/app.min.js",
+      "status": "added",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 0,
+      "signals": [
+        {
+          "signal": "generated",
+          "reason": "Generated: build output directory"
+        },
+        {
+          "signal": "minified",
+          "reason": "Minified: very long lines"
+        }
+      ],
+      "language": "javascript",
+      "newMode": "100644"
+    },
+    {
+      "id": "F5",
+      "path": "docs/guide.md",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 2,
+      "deletions": 0,
+      "signals": [
+        {
+          "signal": "docs-file",
+          "reason": "Documentation"
+        }
+      ],
+      "language": "markdown"
+    },
+    {
+      "id": "F6",
+      "path": "eof.txt",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [
+        {
+          "signal": "docs-file",
+          "reason": "Documentation"
+        }
+      ]
+    },
+    {
+      "id": "F7",
+      "path": "package.json",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [
+        {
+          "signal": "dependency-version",
+          "reason": "Only dependency versions changed"
+        }
+      ],
+      "language": "json"
+    },
+    {
+      "id": "F8",
+      "path": "pnpm-lock.yaml",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 0,
+      "signals": [
+        {
+          "signal": "lockfile",
+          "reason": "Dependency lockfile (pnpm-lock.yaml)"
+        }
+      ],
+      "language": "yaml"
+    },
+    {
+      "id": "F9",
+      "path": "script.sh",
+      "status": "mode-changed",
+      "isBinary": false,
+      "additions": 0,
+      "deletions": 0,
+      "signals": [],
+      "language": "shellscript",
+      "oldMode": "100644",
+      "newMode": "100755"
+    },
+    {
+      "id": "F10",
+      "path": "src/__snapshots__/view.test.ts.snap",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [
+        {
+          "signal": "snapshot",
+          "reason": "Test snapshot / golden file"
+        }
+      ]
+    },
+    {
+      "id": "F11",
+      "path": "src/a.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 0,
+      "deletions": 5,
+      "signals": [],
+      "language": "typescript"
+    },
+    {
+      "id": "F12",
+      "path": "src/added.pb.go",
+      "status": "added",
+      "isBinary": false,
+      "additions": 2,
+      "deletions": 0,
+      "signals": [
+        {
+          "signal": "generated",
+          "reason": "Generated: protobuf generated code"
+        }
+      ],
+      "language": "go",
+      "newMode": "100644"
+    },
+    {
+      "id": "F13",
+      "path": "src/b.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 5,
+      "deletions": 0,
+      "signals": [],
+      "language": "typescript"
+    },
+    {
+      "id": "F14",
+      "path": "src/c1.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [],
+      "language": "typescript"
+    },
+    {
+      "id": "F15",
+      "path": "src/c2.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [],
+      "language": "typescript"
+    },
+    {
+      "id": "F16",
+      "path": "src/c3.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [],
+      "language": "typescript"
+    },
+    {
+      "id": "F17",
+      "path": "src/comments.py",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [],
+      "language": "python"
+    },
+    {
+      "id": "F18",
+      "path": "src/fmt.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [],
+      "language": "typescript"
+    },
+    {
+      "id": "F19",
+      "path": "src/gone.ts",
+      "status": "deleted",
+      "isBinary": false,
+      "additions": 0,
+      "deletions": 1,
+      "signals": [],
+      "language": "typescript",
+      "oldMode": "100644"
+    },
+    {
+      "id": "F20",
+      "path": "src/imports.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 0,
+      "signals": [],
+      "language": "typescript"
+    },
+    {
+      "id": "F21",
+      "path": "src/new-name.ts",
+      "status": "renamed",
+      "isBinary": false,
+      "additions": 0,
+      "deletions": 0,
+      "signals": [
+        {
+          "signal": "rename-only",
+          "reason": "Renamed without content changes (100% similar)"
+        }
+      ],
+      "oldPath": "src/old-name.ts",
+      "language": "typescript",
+      "similarity": 100
+    },
+    {
+      "id": "F22",
+      "path": "src/orders/service.test.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [
+        {
+          "signal": "test-file",
+          "reason": "Test file"
+        }
+      ],
+      "language": "typescript"
+    },
+    {
+      "id": "F23",
+      "path": "src/orders/service.ts",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 2,
+      "deletions": 2,
+      "signals": [],
+      "language": "typescript"
+    },
+    {
+      "id": "F24",
+      "path": "vendor/lib/x.js",
+      "status": "modified",
+      "isBinary": false,
+      "additions": 1,
+      "deletions": 1,
+      "signals": [
+        {
+          "signal": "vendored",
+          "reason": "Vendored third-party code"
+        }
+      ],
+      "language": "javascript"
+    }
+  ],
+  "hunks": [
+    {
+      "id": "F1.H1",
+      "fileId": "F1",
+      "header": "@@ -1 +1 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F1.H1.L1",
+          "kind": "del",
+          "text": "on: push",
+          "oldNo": 1
+        },
+        {
+          "id": "F1.H1.L2",
+          "kind": "add",
+          "text": "on: [push, pull_request]",
+          "newNo": 1
+        }
+      ]
+    },
+    {
+      "id": "F3.H1",
+      "fileId": "F3",
+      "header": "@@ -1 +1 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F3.H1.L1",
+          "kind": "del",
+          "text": "hello",
+          "oldNo": 1
+        },
+        {
+          "id": "F3.H1.L2",
+          "kind": "add",
+          "text": "hello world",
+          "newNo": 1
+        }
+      ]
+    },
+    {
+      "id": "F4.H1",
+      "fileId": "F4",
+      "header": "@@ -0,0 +1 @@",
+      "oldStart": 0,
+      "oldLines": 0,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F4.H1.L1",
+          "kind": "add",
+          "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "newNo": 1
+        }
+      ]
+    },
+    {
+      "id": "F5.H1",
+      "fileId": "F5",
+      "header": "@@ -1 +1,3 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 3,
+      "lines": [
+        {
+          "id": "F5.H1.L1",
+          "kind": "context",
+          "text": "# Guide",
+          "oldNo": 1,
+          "newNo": 1
+        },
+        {
+          "id": "F5.H1.L2",
+          "kind": "add",
+          "text": "",
+          "newNo": 2
+        },
+        {
+          "id": "F5.H1.L3",
+          "kind": "add",
+          "text": "More words.",
+          "newNo": 3
+        }
+      ]
+    },
+    {
+      "id": "F6.H1",
+      "fileId": "F6",
+      "header": "@@ -1 +1 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F6.H1.L1",
+          "kind": "del",
+          "text": "no newline",
+          "oldNo": 1,
+          "noNewlineAtEof": true
+        },
+        {
+          "id": "F6.H1.L2",
+          "kind": "add",
+          "text": "no newline, still",
+          "newNo": 1,
+          "noNewlineAtEof": true
+        }
+      ]
+    },
+    {
+      "id": "F7.H1",
+      "fileId": "F7",
+      "header": "@@ -1,5 +1,5 @@",
+      "oldStart": 1,
+      "oldLines": 5,
+      "newStart": 1,
+      "newLines": 5,
+      "lines": [
+        {
+          "id": "F7.H1.L1",
+          "kind": "context",
+          "text": "{",
+          "oldNo": 1,
+          "newNo": 1
+        },
+        {
+          "id": "F7.H1.L2",
+          "kind": "context",
+          "text": "  \"dependencies\": {",
+          "oldNo": 2,
+          "newNo": 2
+        },
+        {
+          "id": "F7.H1.L3",
+          "kind": "del",
+          "text": "    \"left-pad\": \"1.0.0\"",
+          "oldNo": 3
+        },
+        {
+          "id": "F7.H1.L4",
+          "kind": "add",
+          "text": "    \"left-pad\": \"1.3.0\"",
+          "newNo": 3
+        },
+        {
+          "id": "F7.H1.L5",
+          "kind": "context",
+          "text": "  }",
+          "oldNo": 4,
+          "newNo": 4
+        },
+        {
+          "id": "F7.H1.L6",
+          "kind": "context",
+          "text": "}",
+          "oldNo": 5,
+          "newNo": 5
+        }
+      ]
+    },
+    {
+      "id": "F8.H1",
+      "fileId": "F8",
+      "header": "@@ -1 +1,2 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 2,
+      "lines": [
+        {
+          "id": "F8.H1.L1",
+          "kind": "context",
+          "text": "lockfileVersion: 9",
+          "oldNo": 1,
+          "newNo": 1
+        },
+        {
+          "id": "F8.H1.L2",
+          "kind": "add",
+          "text": "left-pad: 1.3.0",
+          "newNo": 2
+        }
+      ]
+    },
+    {
+      "id": "F10.H1",
+      "fileId": "F10",
+      "header": "@@ -1 +1 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F10.H1.L1",
+          "kind": "del",
+          "text": "exports[`a`] = `1`;",
+          "oldNo": 1
+        },
+        {
+          "id": "F10.H1.L2",
+          "kind": "add",
+          "text": "exports[`a`] = `2`;",
+          "newNo": 1
+        }
+      ]
+    },
+    {
+      "id": "F11.H1",
+      "fileId": "F11",
+      "header": "@@ -1,6 +1 @@",
+      "oldStart": 1,
+      "oldLines": 6,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F11.H1.L1",
+          "kind": "del",
+          "text": "function helper() {",
+          "oldNo": 1
+        },
+        {
+          "id": "F11.H1.L2",
+          "kind": "del",
+          "text": "  const a = 1;",
+          "oldNo": 2
+        },
+        {
+          "id": "F11.H1.L3",
+          "kind": "del",
+          "text": "  const b = 2;",
+          "oldNo": 3
+        },
+        {
+          "id": "F11.H1.L4",
+          "kind": "del",
+          "text": "  return a + b;",
+          "oldNo": 4
+        },
+        {
+          "id": "F11.H1.L5",
+          "kind": "del",
+          "text": "}",
+          "oldNo": 5
+        },
+        {
+          "id": "F11.H1.L6",
+          "kind": "context",
+          "text": "export const x = 1;",
+          "oldNo": 6,
+          "newNo": 1
+        }
+      ]
+    },
+    {
+      "id": "F12.H1",
+      "fileId": "F12",
+      "header": "@@ -0,0 +1,2 @@",
+      "oldStart": 0,
+      "oldLines": 0,
+      "newStart": 1,
+      "newLines": 2,
+      "lines": [
+        {
+          "id": "F12.H1.L1",
+          "kind": "add",
+          "text": "// Code generated by protoc-gen-go. DO NOT EDIT.",
+          "newNo": 1
+        },
+        {
+          "id": "F12.H1.L2",
+          "kind": "add",
+          "text": "package api",
+          "newNo": 2
+        }
+      ]
+    },
+    {
+      "id": "F13.H1",
+      "fileId": "F13",
+      "header": "@@ -1 +1,6 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 6,
+      "lines": [
+        {
+          "id": "F13.H1.L1",
+          "kind": "context",
+          "text": "export const y = 2;",
+          "oldNo": 1,
+          "newNo": 1
+        },
+        {
+          "id": "F13.H1.L2",
+          "kind": "add",
+          "text": "function helper() {",
+          "newNo": 2
+        },
+        {
+          "id": "F13.H1.L3",
+          "kind": "add",
+          "text": "  const a = 1;",
+          "newNo": 3
+        },
+        {
+          "id": "F13.H1.L4",
+          "kind": "add",
+          "text": "  const b = 2;",
+          "newNo": 4
+        },
+        {
+          "id": "F13.H1.L5",
+          "kind": "add",
+          "text": "  return a + b;",
+          "newNo": 5
+        },
+        {
+          "id": "F13.H1.L6",
+          "kind": "add",
+          "text": "}",
+          "newNo": 6
+        }
+      ]
+    },
+    {
+      "id": "F14.H1",
+      "fileId": "F14",
+      "header": "@@ -1 +1 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F14.H1.L1",
+          "kind": "del",
+          "text": "log.warn(msg);",
+          "oldNo": 1
+        },
+        {
+          "id": "F14.H1.L2",
+          "kind": "add",
+          "text": "logger.warn(msg);",
+          "newNo": 1
+        }
+      ]
+    },
+    {
+      "id": "F15.H1",
+      "fileId": "F15",
+      "header": "@@ -1 +1 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F15.H1.L1",
+          "kind": "del",
+          "text": "log.warn(msg);",
+          "oldNo": 1
+        },
+        {
+          "id": "F15.H1.L2",
+          "kind": "add",
+          "text": "logger.warn(msg);",
+          "newNo": 1
+        }
+      ]
+    },
+    {
+      "id": "F16.H1",
+      "fileId": "F16",
+      "header": "@@ -1 +1 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F16.H1.L1",
+          "kind": "del",
+          "text": "log.warn(msg);",
+          "oldNo": 1
+        },
+        {
+          "id": "F16.H1.L2",
+          "kind": "add",
+          "text": "logger.warn(msg);",
+          "newNo": 1
+        }
+      ]
+    },
+    {
+      "id": "F17.H1",
+      "fileId": "F17",
+      "header": "@@ -1,2 +1,2 @@",
+      "oldStart": 1,
+      "oldLines": 2,
+      "newStart": 1,
+      "newLines": 2,
+      "lines": [
+        {
+          "id": "F17.H1.L1",
+          "kind": "del",
+          "text": "# old comment",
+          "oldNo": 1
+        },
+        {
+          "id": "F17.H1.L2",
+          "kind": "add",
+          "text": "# new, clearer comment",
+          "newNo": 1
+        },
+        {
+          "id": "F17.H1.L3",
+          "kind": "context",
+          "text": "x = 1",
+          "oldNo": 2,
+          "newNo": 2
+        }
+      ]
+    },
+    {
+      "id": "F18.H1",
+      "fileId": "F18",
+      "header": "@@ -1 +1 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F18.H1.L1",
+          "kind": "del",
+          "text": "const x = {a:1,b:2};",
+          "oldNo": 1
+        },
+        {
+          "id": "F18.H1.L2",
+          "kind": "add",
+          "text": "const x = { a: 1, b: 2 };",
+          "newNo": 1
+        }
+      ]
+    },
+    {
+      "id": "F19.H1",
+      "fileId": "F19",
+      "header": "@@ -1 +0,0 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 0,
+      "newLines": 0,
+      "lines": [
+        {
+          "id": "F19.H1.L1",
+          "kind": "del",
+          "text": "export const gone = true;",
+          "oldNo": 1
+        }
+      ]
+    },
+    {
+      "id": "F20.H1",
+      "fileId": "F20",
+      "header": "@@ -1,2 +1,3 @@",
+      "oldStart": 1,
+      "oldLines": 2,
+      "newStart": 1,
+      "newLines": 3,
+      "lines": [
+        {
+          "id": "F20.H1.L1",
+          "kind": "context",
+          "text": "import { a } from \"./a\";",
+          "oldNo": 1,
+          "newNo": 1
+        },
+        {
+          "id": "F20.H1.L2",
+          "kind": "add",
+          "text": "import { b } from \"./b\";",
+          "newNo": 2
+        },
+        {
+          "id": "F20.H1.L3",
+          "kind": "context",
+          "text": "export const z = a;",
+          "oldNo": 2,
+          "newNo": 3
+        }
+      ]
+    },
+    {
+      "id": "F22.H1",
+      "fileId": "F22",
+      "header": "@@ -1,3 +1,3 @@",
+      "oldStart": 1,
+      "oldLines": 3,
+      "newStart": 1,
+      "newLines": 3,
+      "lines": [
+        {
+          "id": "F22.H1.L1",
+          "kind": "context",
+          "text": "test(\"total\", () => {",
+          "oldNo": 1,
+          "newNo": 1
+        },
+        {
+          "id": "F22.H1.L2",
+          "kind": "del",
+          "text": "  expect(total(o)).toBe(1);",
+          "oldNo": 2
+        },
+        {
+          "id": "F22.H1.L3",
+          "kind": "add",
+          "text": "  expect(total(o)).toBe(3);",
+          "newNo": 2
+        },
+        {
+          "id": "F22.H1.L4",
+          "kind": "context",
+          "text": "});",
+          "oldNo": 3,
+          "newNo": 3
+        }
+      ]
+    },
+    {
+      "id": "F23.H1",
+      "fileId": "F23",
+      "header": "@@ -9,7 +9,7 @@",
+      "oldStart": 9,
+      "oldLines": 7,
+      "newStart": 9,
+      "newLines": 7,
+      "lines": [
+        {
+          "id": "F23.H1.L1",
+          "kind": "context",
+          "text": "// filler 8",
+          "oldNo": 9,
+          "newNo": 9
+        },
+        {
+          "id": "F23.H1.L2",
+          "kind": "context",
+          "text": "// filler 9",
+          "oldNo": 10,
+          "newNo": 10
+        },
+        {
+          "id": "F23.H1.L3",
+          "kind": "context",
+          "text": "export function total(o) {",
+          "oldNo": 11,
+          "newNo": 11
+        },
+        {
+          "id": "F23.H1.L4",
+          "kind": "del",
+          "text": "  return o.items.length;",
+          "oldNo": 12
+        },
+        {
+          "id": "F23.H1.L5",
+          "kind": "add",
+          "text": "  return o.items.reduce((n, it) => n + it.qty, 0);",
+          "newNo": 12
+        },
+        {
+          "id": "F23.H1.L6",
+          "kind": "context",
+          "text": "}",
+          "oldNo": 13,
+          "newNo": 13
+        },
+        {
+          "id": "F23.H1.L7",
+          "kind": "context",
+          "text": "// filler 13",
+          "oldNo": 14,
+          "newNo": 14
+        },
+        {
+          "id": "F23.H1.L8",
+          "kind": "context",
+          "text": "// filler 14",
+          "oldNo": 15,
+          "newNo": 15
+        }
+      ]
+    },
+    {
+      "id": "F23.H2",
+      "fileId": "F23",
+      "header": "@@ -23,7 +23,7 @@ export function total(o) {",
+      "oldStart": 23,
+      "oldLines": 7,
+      "newStart": 23,
+      "newLines": 7,
+      "lines": [
+        {
+          "id": "F23.H2.L1",
+          "kind": "context",
+          "text": "// filler 22",
+          "oldNo": 23,
+          "newNo": 23
+        },
+        {
+          "id": "F23.H2.L2",
+          "kind": "context",
+          "text": "// filler 23",
+          "oldNo": 24,
+          "newNo": 24
+        },
+        {
+          "id": "F23.H2.L3",
+          "kind": "context",
+          "text": "// filler 24",
+          "oldNo": 25,
+          "newNo": 25
+        },
+        {
+          "id": "F23.H2.L4",
+          "kind": "del",
+          "text": "// filler 25",
+          "oldNo": 26
+        },
+        {
+          "id": "F23.H2.L5",
+          "kind": "add",
+          "text": "// filler twenty-five",
+          "newNo": 26
+        },
+        {
+          "id": "F23.H2.L6",
+          "kind": "context",
+          "text": "// filler 26",
+          "oldNo": 27,
+          "newNo": 27
+        },
+        {
+          "id": "F23.H2.L7",
+          "kind": "context",
+          "text": "// filler 27",
+          "oldNo": 28,
+          "newNo": 28
+        },
+        {
+          "id": "F23.H2.L8",
+          "kind": "context",
+          "text": "// filler 28",
+          "oldNo": 29,
+          "newNo": 29
+        }
+      ]
+    },
+    {
+      "id": "F24.H1",
+      "fileId": "F24",
+      "header": "@@ -1 +1 @@",
+      "oldStart": 1,
+      "oldLines": 1,
+      "newStart": 1,
+      "newLines": 1,
+      "lines": [
+        {
+          "id": "F24.H1.L1",
+          "kind": "del",
+          "text": "var a=1;",
+          "oldNo": 1
+        },
+        {
+          "id": "F24.H1.L2",
+          "kind": "add",
+          "text": "var a=2;",
+          "newNo": 1
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "id": "U1",
+      "fileId": "F1",
+      "hunkIds": [
+        "F1.H1"
+      ],
+      "lineIds": [
+        "F1.H1.L1",
+        "F1.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "config-file",
+          "reason": "Configuration / tooling"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    },
+    {
+      "id": "U2",
+      "fileId": "F2",
+      "hunkIds": [],
+      "lineIds": [],
+      "signals": [
+        {
+          "signal": "binary",
+          "reason": "Binary file"
+        }
+      ],
+      "stats": {
+        "additions": 0,
+        "deletions": 0
+      }
+    },
+    {
+      "id": "U3",
+      "fileId": "F3",
+      "hunkIds": [
+        "F3.H1"
+      ],
+      "lineIds": [
+        "F3.H1.L1",
+        "F3.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "docs-file",
+          "reason": "Documentation"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    },
+    {
+      "id": "U4",
+      "fileId": "F4",
+      "hunkIds": [
+        "F4.H1"
+      ],
+      "lineIds": [
+        "F4.H1.L1"
+      ],
+      "signals": [
+        {
+          "signal": "generated",
+          "reason": "Generated: build output directory"
+        },
+        {
+          "signal": "minified",
+          "reason": "Minified: very long lines"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 0
+      }
+    },
+    {
+      "id": "U5",
+      "fileId": "F5",
+      "hunkIds": [
+        "F5.H1"
+      ],
+      "lineIds": [
+        "F5.H1.L2",
+        "F5.H1.L3"
+      ],
+      "signals": [
+        {
+          "signal": "docs-file",
+          "reason": "Documentation"
+        }
+      ],
+      "stats": {
+        "additions": 2,
+        "deletions": 0
+      }
+    },
+    {
+      "id": "U6",
+      "fileId": "F6",
+      "hunkIds": [
+        "F6.H1"
+      ],
+      "lineIds": [
+        "F6.H1.L1",
+        "F6.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "docs-file",
+          "reason": "Documentation"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    },
+    {
+      "id": "U7",
+      "fileId": "F7",
+      "hunkIds": [
+        "F7.H1"
+      ],
+      "lineIds": [
+        "F7.H1.L3",
+        "F7.H1.L4"
+      ],
+      "signals": [
+        {
+          "signal": "dependency-version",
+          "reason": "Only dependency versions changed"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    },
+    {
+      "id": "U8",
+      "fileId": "F8",
+      "hunkIds": [
+        "F8.H1"
+      ],
+      "lineIds": [
+        "F8.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "lockfile",
+          "reason": "Dependency lockfile (pnpm-lock.yaml)"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 0
+      }
+    },
+    {
+      "id": "U9",
+      "fileId": "F9",
+      "hunkIds": [],
+      "lineIds": [],
+      "signals": [],
+      "stats": {
+        "additions": 0,
+        "deletions": 0
+      }
+    },
+    {
+      "id": "U10",
+      "fileId": "F10",
+      "hunkIds": [
+        "F10.H1"
+      ],
+      "lineIds": [
+        "F10.H1.L1",
+        "F10.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "snapshot",
+          "reason": "Test snapshot / golden file"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    },
+    {
+      "id": "U11",
+      "fileId": "F11",
+      "hunkIds": [
+        "F11.H1"
+      ],
+      "lineIds": [
+        "F11.H1.L1",
+        "F11.H1.L2",
+        "F11.H1.L3",
+        "F11.H1.L4",
+        "F11.H1.L5"
+      ],
+      "signals": [
+        {
+          "signal": "moved-code",
+          "reason": "Code moved between locations without changes"
+        }
+      ],
+      "stats": {
+        "additions": 0,
+        "deletions": 5
+      }
+    },
+    {
+      "id": "U12",
+      "fileId": "F12",
+      "hunkIds": [
+        "F12.H1"
+      ],
+      "lineIds": [
+        "F12.H1.L1",
+        "F12.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "generated",
+          "reason": "Generated: protobuf generated code"
+        }
+      ],
+      "stats": {
+        "additions": 2,
+        "deletions": 0
+      }
+    },
+    {
+      "id": "U13",
+      "fileId": "F13",
+      "hunkIds": [
+        "F13.H1"
+      ],
+      "lineIds": [
+        "F13.H1.L2",
+        "F13.H1.L3",
+        "F13.H1.L4",
+        "F13.H1.L5",
+        "F13.H1.L6"
+      ],
+      "signals": [
+        {
+          "signal": "moved-code",
+          "reason": "Code moved between locations without changes"
+        }
+      ],
+      "stats": {
+        "additions": 5,
+        "deletions": 0
+      }
+    },
+    {
+      "id": "U14",
+      "fileId": "F14",
+      "hunkIds": [
+        "F14.H1"
+      ],
+      "lineIds": [
+        "F14.H1.L1",
+        "F14.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "repetitive-pattern",
+          "reason": "Same edit repeated in 3 places across 3 files"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      },
+      "clusterId": "K1"
+    },
+    {
+      "id": "U15",
+      "fileId": "F15",
+      "hunkIds": [
+        "F15.H1"
+      ],
+      "lineIds": [
+        "F15.H1.L1",
+        "F15.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "repetitive-pattern",
+          "reason": "Same edit repeated in 3 places across 3 files"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      },
+      "clusterId": "K1"
+    },
+    {
+      "id": "U16",
+      "fileId": "F16",
+      "hunkIds": [
+        "F16.H1"
+      ],
+      "lineIds": [
+        "F16.H1.L1",
+        "F16.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "repetitive-pattern",
+          "reason": "Same edit repeated in 3 places across 3 files"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      },
+      "clusterId": "K1"
+    },
+    {
+      "id": "U17",
+      "fileId": "F17",
+      "hunkIds": [
+        "F17.H1"
+      ],
+      "lineIds": [
+        "F17.H1.L1",
+        "F17.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "comment-only",
+          "reason": "Only comments changed"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    },
+    {
+      "id": "U18",
+      "fileId": "F18",
+      "hunkIds": [
+        "F18.H1"
+      ],
+      "lineIds": [
+        "F18.H1.L1",
+        "F18.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "whitespace-only",
+          "reason": "Only whitespace/formatting changed"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    },
+    {
+      "id": "U19",
+      "fileId": "F19",
+      "hunkIds": [
+        "F19.H1"
+      ],
+      "lineIds": [
+        "F19.H1.L1"
+      ],
+      "signals": [],
+      "stats": {
+        "additions": 0,
+        "deletions": 1
+      }
+    },
+    {
+      "id": "U20",
+      "fileId": "F20",
+      "hunkIds": [
+        "F20.H1"
+      ],
+      "lineIds": [
+        "F20.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "import-only",
+          "reason": "Only import statements changed"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 0
+      }
+    },
+    {
+      "id": "U21",
+      "fileId": "F21",
+      "hunkIds": [],
+      "lineIds": [],
+      "signals": [
+        {
+          "signal": "rename-only",
+          "reason": "Renamed without content changes (100% similar)"
+        }
+      ],
+      "stats": {
+        "additions": 0,
+        "deletions": 0
+      }
+    },
+    {
+      "id": "U22",
+      "fileId": "F22",
+      "hunkIds": [
+        "F22.H1"
+      ],
+      "lineIds": [
+        "F22.H1.L2",
+        "F22.H1.L3"
+      ],
+      "signals": [
+        {
+          "signal": "test-file",
+          "reason": "Test file"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    },
+    {
+      "id": "U23",
+      "fileId": "F23",
+      "hunkIds": [
+        "F23.H1"
+      ],
+      "lineIds": [
+        "F23.H1.L4",
+        "F23.H1.L5"
+      ],
+      "signals": [],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    },
+    {
+      "id": "U24",
+      "fileId": "F23",
+      "hunkIds": [
+        "F23.H2"
+      ],
+      "lineIds": [
+        "F23.H2.L4",
+        "F23.H2.L5"
+      ],
+      "signals": [
+        {
+          "signal": "comment-only",
+          "reason": "Only comments changed"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      },
+      "symbol": {
+        "name": "export function total(o) {",
+        "kind": "other",
+        "side": "both"
+      }
+    },
+    {
+      "id": "U25",
+      "fileId": "F24",
+      "hunkIds": [
+        "F24.H1"
+      ],
+      "lineIds": [
+        "F24.H1.L1",
+        "F24.H1.L2"
+      ],
+      "signals": [
+        {
+          "signal": "vendored",
+          "reason": "Vendored third-party code"
+        }
+      ],
+      "stats": {
+        "additions": 1,
+        "deletions": 1
+      }
+    }
+  ],
+  "stats": {
+    "files": 24,
+    "additions": 26,
+    "deletions": 20
+  }
+}

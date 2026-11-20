@@ -78,7 +78,7 @@ export interface PreparedChange {
 
 export type RunModel = NonNullable<EgressPreview["models"]>[number];
 
-/** "bovi@85b44e2" (the commit a revision resolved to) and the change's subject. */
+/** "bolt@85b44e2" (the commit a revision resolved to) and the change's subject. */
 export function changeOf(p: Pick<PreparedChange, "raw">): { label: string; subject?: string } {
   const ref = p.raw.source;
   const head = p.raw.meta.headSha;

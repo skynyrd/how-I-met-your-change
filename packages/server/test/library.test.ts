@@ -95,7 +95,7 @@ describe("the library API", () => {
         {
           id: "job-2",
           storyId: "00000000000000b1",
-          input: "/Users/me/code/bovi",
+          input: "/Users/me/code/bolt",
           events: [
             { type: "partial", headline: "Lunch orders wait for the kitchen.", chapters: [] },
           ],
@@ -110,7 +110,7 @@ describe("the library API", () => {
     ]);
     expect(list[0]).toMatchObject({
       title: "Lunch orders wait for the kitchen.",
-      repo: { name: "bovi", kind: "local" },
+      repo: { name: "bolt", kind: "local" },
     });
   });
 
@@ -121,20 +121,20 @@ describe("the library API", () => {
         {
           id: "job-1",
           storyId: "00000000000000c1",
-          input: "/Users/me/bovi",
+          input: "/Users/me/bolt",
           status: "failed",
           events: [error("RUNNER")],
         },
         {
           id: "job-2",
           storyId: "00000000000000c2",
-          input: "/Users/me/bovi",
+          input: "/Users/me/bolt",
           status: "failed",
           events: [error("CANCELLED")],
         },
         // a mistyped path: the run never got to a story
         { id: "job-3", input: "/Users/me/bovvi", status: "failed", events: [error("INPUT")] },
-        { id: "job-4", input: "/Users/me/bovi", status: "done" },
+        { id: "job-4", input: "/Users/me/bolt", status: "done" },
         // a re-run that failed leaves the saved story as it was
         {
           id: "job-5",
@@ -150,7 +150,7 @@ describe("the library API", () => {
       ["00000000000000a2", "complete", undefined],
       ["00000000000000a1", "complete", undefined],
     ]);
-    expect(list[0]!.title).toBe("A story about bovi could not be told");
+    expect(list[0]!.title).toBe("A story about bolt could not be told");
     expect(list[0]!.waitingForSize).toBeUndefined();
   });
 
@@ -160,7 +160,7 @@ describe("the library API", () => {
         {
           id: "job-1",
           storyId: "00000000000000e1",
-          input: "/Users/me/bovi",
+          input: "/Users/me/bolt",
           status: "failed",
           events: [
             { type: "error", error: { code: "CHANGE_TOO_LARGE", message: "This change has…" } },
@@ -169,7 +169,7 @@ describe("the library API", () => {
       ]).request(req("/api/stories"))
     ).json()) as LibraryItem[];
     expect(list[0]).toMatchObject({ status: "failed", jobId: "job-1", waitingForSize: true });
-    expect(list[0]!.title).toBe("A big change in bovi waits for your OK");
+    expect(list[0]!.title).toBe("A big change in bolt waits for your OK");
   });
 
   it("gives runs the repository, the change and the models, and sorts failed ones by time", async () => {
@@ -179,12 +179,12 @@ describe("the library API", () => {
         {
           id: "job-1",
           storyId: "00000000000000d1",
-          input: "bovi@HEAD",
+          input: "bolt@HEAD",
           status: "failed",
           events: [error],
           // an older run that failed: it sorts among the stories by its time
           createdAt: "2026-10-01T12:00:00Z",
-          source: { kind: "local-commit", repoPath: "/Users/me/code/bovi", rev: "HEAD" },
+          source: { kind: "local-commit", repoPath: "/Users/me/code/bolt", rev: "HEAD" },
           headSha: "85b44e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         },
         {
@@ -218,7 +218,7 @@ describe("the library API", () => {
       ],
     });
     expect(list[2]).toMatchObject({
-      repo: { name: "bovi" },
+      repo: { name: "bolt" },
       sourceLabel: "commit 85b44e2",
       models: [{ label: "Opus 5.5" }],
     });

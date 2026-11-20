@@ -209,7 +209,7 @@ const shortRev = (rev: string) => (SHA.test(rev) ? rev.slice(0, 7) : rev);
 const RELATIVE = /^(HEAD|@|ORIG_HEAD|FETCH_HEAD)$|[~^]/i;
 
 /**
- * Short shas instead of moving names: `himyc ~/bovi` stores rev "HEAD", and the
+ * Short shas instead of moving names: `himyc ~/bolt` stores rev "HEAD", and the
  * metadata has the commit it resolved to.
  */
 export function changeRevs(
@@ -237,7 +237,7 @@ export function changeRevs(
   }
 }
 
-/** "bovi-5975565", "shop-pr482": the repository and the change, for file names. */
+/** "bolt-5975565", "shop-pr482": the repository and the change, for file names. */
 export function exportBaseName(
   source: SourceRef,
   meta?: { baseSha?: string; headSha?: string },
@@ -272,7 +272,7 @@ export function exportedCode(bundle: DiffBundle): {
 
 const folderOf = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
-/** "acme/shop on GitHub", "bovi (a local repository)" */
+/** "acme/shop on GitHub", "bolt (a local repository)" */
 export function describeExportRepo(s: SourceRef): string {
   if ("owner" in s) return `${s.owner}/${s.repo} on GitHub`;
   return `${folderOf(s.repoPath)} (a local repository)`;

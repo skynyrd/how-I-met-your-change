@@ -251,7 +251,7 @@ const KINDS: {
   hunk: (f: number, h: number) => Line[];
 }[] = [
   {
-    dir: "services/restaurant-service/src/main/kotlin/com/bovi/restaurant/service",
+    dir: "services/restaurant-service/src/main/kotlin/com/bolt/restaurant/service",
     ext: "kt",
     language: "kotlin",
     section: "class OrderAcceptanceService(",
@@ -327,7 +327,7 @@ const KINDS: {
     ],
   },
   {
-    dir: "protos/bovi/deals/v1",
+    dir: "protos/bolt/deals/v1",
     ext: "proto",
     language: "proto",
     section: "message DealRedemption {",

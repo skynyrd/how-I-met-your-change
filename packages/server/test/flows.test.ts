@@ -6,7 +6,7 @@ import { changeOf, type PreparedChange } from "../src/engine";
 
 const commit = (subject: string, sha: string) => ({
   sha,
-  author: { name: "Bovi Dev" },
+  author: { name: "Bolt Dev" },
   date: "2026-10-04T10:00:00Z",
   subject,
 });
@@ -32,11 +32,11 @@ describe("changeOf", () => {
   it("names a commit by the SHA its revision resolved to, with its subject", () => {
     const c = changeOf(
       prepared(
-        { kind: "local-commit", repoPath: "/Users/me/bovi", rev: "HEAD" },
+        { kind: "local-commit", repoPath: "/Users/me/bolt", rev: "HEAD" },
         { title: "Capture a lunch paid at the counter", commits: [commit("Capture", "85b44e2")] },
       ),
     );
-    expect(c).toEqual({ label: "bovi@85b44e2", subject: "Capture a lunch paid at the counter" });
+    expect(c).toEqual({ label: "bolt@85b44e2", subject: "Capture a lunch paid at the counter" });
   });
 
   it("says a range of several commits is more than its latest subject", () => {
@@ -44,7 +44,7 @@ describe("changeOf", () => {
       prepared(
         {
           kind: "local-range",
-          repoPath: "/Users/me/bovi",
+          repoPath: "/Users/me/bolt",
           base: "HEAD~3",
           head: "HEAD",
           mergeBase: false,
@@ -59,7 +59,7 @@ describe("changeOf", () => {
         },
       ),
     );
-    expect(c.label).toBe("bovi HEAD~3..HEAD");
+    expect(c.label).toBe("bolt HEAD~3..HEAD");
     expect(c.subject).toBe("3 commits, up to “Print receipts”");
   });
 
@@ -68,7 +68,7 @@ describe("changeOf", () => {
       prepared(
         {
           kind: "local-range",
-          repoPath: "/Users/me/bovi",
+          repoPath: "/Users/me/bolt",
           base: "main",
           head: "feature",
           mergeBase: true,

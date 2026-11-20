@@ -1,0 +1,22 @@
+diff --git a/src/api/pagination.test.ts b/src/api/pagination.test.ts
+index 317bdcf1cd43433f4b0e2222da2b9b15b7ca13b3..d05a64a14e081882e71043f0aacc208423aeb6dd 100644
+--- a/src/api/pagination.test.ts
++++ b/src/api/pagination.test.ts
+@@ -3,3 +3,7 @@ import { pageCount } from "./pagination";
+ test("exact pages", () => {
+   expect(pageCount(20, 10)).toBe(2);
+ });
++
++test("a partial last page still counts", () => {
++  expect(pageCount(21, 10)).toBe(3);
++});
+diff --git a/src/api/pagination.ts b/src/api/pagination.ts
+index 9141baf3a13c17ee865c480fde67ec4d6f50955f..3e552f119a4402879bffcf3c82c9fcd149515487 100644
+--- a/src/api/pagination.ts
++++ b/src/api/pagination.ts
+@@ -1,4 +1,4 @@
+ /** Number of pages needed to show `total` items, `perPage` at a time. */
+ export function pageCount(total: number, perPage: number): number {
+-  return Math.floor(total / perPage);
++  return Math.ceil(total / perPage);
+ }
