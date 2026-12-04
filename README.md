@@ -15,10 +15,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/story-step-dark.webp">
-    <img src="docs/images/story-step-light.webp" width="900" alt="A story in the reader: step 3 of 8, “The clone size check before a GitHub clone”, is explained on the left; its diff is on the right, with the first of the step's 10 notes open">
-  </picture>
+  <img src="docs/images/story-step.webp" width="900" alt="A story in the reader: step 3 of 8, “The clone size check before a GitHub clone”, is explained on the left; its diff is on the right, with the first of the step's 10 notes open">
   <br>
   <sub>The story of one of this repository's own commits, <a href="https://github.com/skynyrd/how-I-met-your-change/commit/4d5ef09">4d5ef09</a>.</sub>
 </p>
@@ -43,10 +40,7 @@ story you can read from top to bottom:
 - **Everything else**: lockfiles, generated files, renames, formatting and
   test updates, kept clearly separate so they don't hide the real change.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/story-diagram-dark.webp">
-  <img src="docs/images/story-diagram-light.webp" width="900" alt="The Big picture step: a short summary of the change beside a sequence diagram of the user, the reader, the engine, the GitHub source and the GitHub API, grouped under himyc and GitHub">
-</picture>
+<img src="docs/images/story-diagram.webp" width="900" alt="The Big picture step: a short summary of the change beside a sequence diagram of the user, the reader, the engine, the GitHub source and the GitHub API, grouped under himyc and GitHub">
 
 Then you can ask questions about any step or note, and export the story as
 a single offline HTML page, as Markdown for a pull request description, or
@@ -152,10 +146,7 @@ questions and exporting.
   needs a token for each launch. It also checks the `Host` header and blocks
   cross-site requests.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/consent-dark.webp">
-  <img src="docs/images/consent-light.webp" width="560" alt="The preview shown before anything is sent: the change, the model it goes to, the repository, the files and lines included, what the model may read, what is never sent, billing and data policy, with Send and tell the story and Cancel buttons">
-</picture>
+<img src="docs/images/consent.webp" width="560" alt="The preview shown before anything is sent: the change, the model it goes to, the repository, the files and lines included, what the model may read, what is never sent, billing and data policy, with Send and tell the story and Cancel buttons">
 
 Details: [Security and privacy](docs/security-and-privacy.md). To report a
 vulnerability, see [SECURITY.md](SECURITY.md).
