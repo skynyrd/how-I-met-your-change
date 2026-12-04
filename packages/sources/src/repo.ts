@@ -95,7 +95,8 @@ export class GitRepo {
           author: { name: name ?? "" },
         };
         if (email) info.author.email = email;
-        if (date) info.date = date;
+        // older git writes UTC as "+00:00" in %aI, newer git as "Z": keep one spelling
+        if (date) info.date = date.replace(/\+00:00$/, "Z");
         if (body?.trim()) info.body = body.trim();
         return info;
       });

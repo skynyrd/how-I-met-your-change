@@ -95,6 +95,11 @@ describe("LocalGitSource", () => {
     expect(raw.warnings).toEqual([]);
   });
 
+  it("writes a UTC commit date with Z, whichever git version is installed", async () => {
+    const raw = await src.resolve({ kind: "local-commit", repoPath: repo.dir, rev: second });
+    expect(raw.meta.commits[0]!.date).toMatch(/^2026-01-01T00:00:\d\dZ$/);
+  });
+
   it("handles the root commit", async () => {
     const raw = await src.resolve({ kind: "local-commit", repoPath: repo.dir, rev: first });
     expect(raw.unifiedDiff).toContain("new file mode");
