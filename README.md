@@ -14,6 +14,15 @@
   <img src="https://img.shields.io/badge/node-%E2%89%A5%2022-339933.svg" alt="Node 22 or newer">
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/story-step-dark.webp">
+    <img src="docs/images/story-step-light.webp" width="900" alt="A story in the reader: step 3 of 8, “The clone size check before a GitHub clone”, is explained on the left; its diff is on the right, with the first of the step's 10 notes open">
+  </picture>
+  <br>
+  <sub>The story of one of this repository's own commits, <a href="https://github.com/skynyrd/how-I-met-your-change/commit/4d5ef09">4d5ef09</a>.</sub>
+</p>
+
 ---
 
 You open a pull request with 40 files changed. Where do you start? Which
@@ -34,6 +43,11 @@ story you can read from top to bottom:
 - **Everything else**: lockfiles, generated files, renames, formatting and
   test updates, kept clearly separate so they don't hide the real change.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/story-diagram-dark.webp">
+  <img src="docs/images/story-diagram-light.webp" width="900" alt="The Big picture step: a short summary of the change beside a sequence diagram of the user, the reader, the engine, the GitHub source and the GitHub API, grouped under himyc and GitHub">
+</picture>
+
 Then you can ask questions about any step or note, and export the story as
 a single offline HTML page, as Markdown for a pull request description, or
 as JSON.
@@ -48,14 +62,14 @@ Everything runs on your machine. The only thing that talks to a model is
 **your own Claude Code** (`claude`), with your own login and plan.
 
 ```
- himyc <PR link | folder | revision>
+ make open, then paste a PR link, a folder or a revision
    │
    ▼
  1. Source     read the change with git (local repo or GitHub)
  2. Inventory  parse the diff; give every file, hunk and line an ID
  3. Consent    show exactly what would be sent, and wait for your OK
  4. Pipeline   a few Claude Code calls turn the inventory into a story
- 5. Reader     the story opens in your browser, beside its diff
+ 5. Reader     read the story in your browser, beside its diff
 ```
 
 The model never writes line numbers. It only selects IDs such as
@@ -77,29 +91,42 @@ You need:
 ```sh
 git clone https://github.com/skynyrd/how-I-met-your-change.git
 cd how-I-met-your-change
-pnpm install
-pnpm build:web       # build the reader in the browser
-pnpm himyc doctor    # check node, git, Claude Code and GitHub access
+make setup   # install, build the reader, check node, git, Claude Code and GitHub access
+make open    # open the reader in your browser
 ```
 
-`himyc doctor` doesn't call a model, so it uses none of your quota.
+The check at the end of `make setup` (`make doctor` runs it again) doesn't
+call a model, so it uses none of your quota. Run `make` alone to see every
+target.
+
+No `make` (on Windows, for example)? Run the same steps with pnpm:
+`pnpm install`, `pnpm build:web`, `pnpm himyc doctor`, then `pnpm himyc open`.
 
 ## Telling a story
 
-```sh
-pnpm himyc https://github.com/owner/repo/pull/123   # a pull request
-pnpm himyc owner/repo#123                           # the same, shorter
-pnpm himyc .                                        # the latest commit here
-pnpm himyc HEAD~1                                   # any revision
-pnpm himyc main...feature                           # a branch, like a PR
-pnpm himyc open                                     # your library of stories
-```
+`make open` (or `pnpm himyc open`) starts the reader on your computer and
+opens your library of stories in the browser. To tell a new story, do one
+of these:
 
-The story opens in your browser while the terminal shows the progress. In
-the browser you can also browse to a repository and pick a commit, a branch
-or a range.
+- **Paste** into the box on the home page: a pull request or commit link
+  (`https://github.com/owner/repo/pull/123`), the folder of a repository
+  (for its latest commit), or a revision or range such as `main...feature`.
+  Revisions and ranges are read in the repository named under the box.
+  Its **change** link picks another.
+- **Browse a repository**: pick a repository, then **A commit**, **A branch**
+  or **A range**, and press **Tell the story →**.
 
-Other useful commands:
+The first time you use a repository, you see what would be sent before
+anything leaves your computer. While the story is written, the page shows
+each stage and what Claude is doing. Every story stays in your library. The
+**Settings** in the top bar choose the models and effort, and **Export**
+saves a story as an offline page, Markdown or JSON. Press Ctrl-C in the
+terminal to stop the reader.
+
+### From the terminal
+
+The reader does all of the above. A few things are also useful from a
+terminal:
 
 | Command | What it does |
 |---|---|
@@ -124,6 +151,11 @@ questions and exporting.
 - **The local server is locked down.** It listens on `127.0.0.1` only and
   needs a token for each launch. It also checks the `Host` header and blocks
   cross-site requests.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/consent-dark.webp">
+  <img src="docs/images/consent-light.webp" width="560" alt="The preview shown before anything is sent: the change, the model it goes to, the repository, the files and lines included, what the model may read, what is never sent, billing and data policy, with Send and tell the story and Cancel buttons">
+</picture>
 
 Details: [Security and privacy](docs/security-and-privacy.md). To report a
 vulnerability, see [SECURITY.md](SECURITY.md).
@@ -154,8 +186,10 @@ Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 In short:
 
 ```sh
-pnpm check   # typecheck, lint, dependency rules and unit tests
-pnpm e2e     # Playwright and axe (needs `pnpm build:web` and Chromium)
+make check       # typecheck, lint, dependency rules and unit tests
+make e2e-setup   # once: install Chromium for the browser tests
+make e2e         # build the reader, then run Playwright and axe
+make dev         # the reader with hot reload against a live engine
 ```
 
 The tests use a fake `claude`, so you can run them without a Claude plan.

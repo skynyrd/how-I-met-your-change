@@ -22,6 +22,9 @@ pnpm e2e          # Playwright and axe; needs Chromium:
                   # pnpm --filter @himyc/web exec playwright install chromium
 ```
 
+The `Makefile` wraps these (`make check`, `make e2e-setup`, `make e2e`,
+`make dev`); run `make` to see every target.
+
 The tests use a fake `claude`, so you don't need a Claude plan to run them.
 [docs/development.md](docs/development.md) explains the commands, the fake
 `claude` and how to work on the UI.
