@@ -401,6 +401,9 @@ describe("diff parser properties (seeded)", () => {
 
 // ── round trip on real git output ───────────────────────────────────────
 
+/** Git refuses a `"` in a path on Windows, so the quoted-path case runs on the other systems. */
+const quotedPaths = process.platform !== "win32";
+
 describe("round trip on real git output", () => {
   let repo: FixtureRepo;
   let text: string;
@@ -415,7 +418,7 @@ describe("round trip on real git output", () => {
       "script.sh": "echo hi\n",
       "tool.sh": "echo one\n",
       "dir with space/naïve.txt": "hello\n",
-      'odd/we"ird.txt': "q\n",
+      ...(quotedPaths ? { 'odd/we"ird.txt': "q\n" } : {}),
       "eof.txt": "no newline",
       "assets/logo.bin": Buffer.from([0, 1, 2, 3, 255]),
       "long.ts": `${Array.from({ length: 40 }, (_, i) => `export const v${i} = ${i};`).join("\n")}\n`,
@@ -431,7 +434,7 @@ describe("round trip on real git output", () => {
       "script.sh": { content: "echo hi\n", mode: 0o755 },
       "tool.sh": { content: "echo two\n", mode: 0o755 },
       "dir with space/naïve.txt": "hello world\n",
-      'odd/we"ird.txt': "r\n",
+      ...(quotedPaths ? { 'odd/we"ird.txt': "r\n" } : {}),
       "eof.txt": "no newline, still",
       "assets/logo.bin": Buffer.from([0, 1, 2, 3, 254]),
       "long.ts": `${Array.from({ length: 40 }, (_, i) => `export const v${i} = ${i === 3 || i === 30 ? i + 1 : i};`).join("\n")}\n`,
@@ -449,7 +452,7 @@ describe("round trip on real git output", () => {
       "rename from",
       "Binary files",
       "\\ No newline at end of file",
-      '"a/odd/we\\"ird.txt"',
+      ...(quotedPaths ? ['"a/odd/we\\"ird.txt"'] : []),
       "naïve.txt\t",
     ])
       expect(text).toContain(marker);
