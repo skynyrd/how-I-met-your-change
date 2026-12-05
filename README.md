@@ -17,7 +17,7 @@
 <p align="center">
   <img src="docs/images/story-step.webp" width="900" alt="A story in the reader: step 3 of 8, “The clone size check before a GitHub clone”, is explained on the left; its diff is on the right, with the first of the step's 10 notes open">
   <br>
-  <sub>The story of one of this repository's own commits, <a href="https://github.com/skynyrd/how-I-met-your-change/commit/4d5ef09">4d5ef09</a>.</sub>
+  <sub>The story of one of this repository's own commits, <a href="https://github.com/skynyrd/how-I-met-your-change/commit/4d5ef09">4d5ef09</a>. <a href="https://skynyrd.github.io/how-I-met-your-change/example/">Read the whole story</a>, no install needed.</sub>
 </p>
 
 ---
