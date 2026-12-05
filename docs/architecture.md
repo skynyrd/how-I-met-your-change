@@ -27,12 +27,12 @@ to the engine over HTTP. `models` knows nothing about stories.
 
 `ChangeStory` (in `packages/schema/src/story.ts`) holds the meta data, the
 problem, the solution, the concepts (with their references, notes, claims and
-presentation), the teaching order, the synthesis, the other-change groups, the
+presentation), the semantic order (`teachingOrder`), the synthesis, the other-change groups, the
 classification of every unit, context files, coverage, provenance (which model
 ran which stage, timings, usage) and warnings. Its companion `DiffBundle`
 carries the inventory and the windows of extra files the model read.
 `validateStory()` enforces the invariants: total coverage, resolvable
-references, verbatim quotes, a valid teaching order, diagram limits, tokens
+references, verbatim quotes, a valid semantic order, diagram limits, tokens
 that point to existing things.
 
 ## The reader

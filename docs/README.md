@@ -2,7 +2,7 @@
 
 How I Met Your Change turns a Git commit, branch or pull request into a
 story: the problem it solved, the solution the developers chose, the
-important pieces of the change in teaching order and how they fit together.
+important pieces of the change in semantic order and how they fit together.
 Everything else that changed is listed separately. It helps you understand a
 change; it does not review it.
 

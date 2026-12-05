@@ -32,7 +32,7 @@ story you can read from top to bottom:
 - **The problem**: what was wrong, and who it affected (with the user flow
   where it failed, when there is one).
 - **The solution**: what the developers chose to do.
-- **The steps**: the important parts of the change in *teaching order*,
+- **The steps**: the important parts of the change in *semantic order*,
   each one beside its diff, with short notes on the lines that matter.
 - **Diagrams**: how the pieces fit together. Each component is grouped
   under the application or service that owns it, and long end-to-end flows

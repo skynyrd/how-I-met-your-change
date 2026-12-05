@@ -73,7 +73,7 @@ verbatim.
    again with `reread`.
 4. **Structure**. Meaningful units become concepts (with kicker, title,
    thesis and the units they cover), supporting units are attached to them,
-   and a teaching order is chosen that respects "requires" relations.
+   and a semantic order is chosen that respects "requires" relations.
 5. **Narrative**. The headline, the problem (perspective, who was
    affected, claims with evidence levels: observed / inferred / uncertain; an
    undocumented motivation is labelled as such) and the solution (with an
@@ -123,7 +123,7 @@ verbatim.
    small shorten call for the whole story (see [Lengths](#lengths)).
    Then the story is assembled and validated: total
    coverage (every unit is in a concept, supporting or *Other*), all
-   references resolve, quotes are verbatim, the teaching order is valid,
+   references resolve, quotes are verbatim, the semantic order is valid,
    diagrams are within limits. Text over a length cap is fitted (cut at a
    sentence, else a word, with "…"); length is cosmetic and never makes a
    story partial. Structural problems become warnings in words, one line per
