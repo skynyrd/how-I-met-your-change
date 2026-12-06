@@ -23,6 +23,8 @@ function raw(
         port: u.port,
         path: u.pathname,
         method: opts.method ?? "POST",
+        // one connection for each request: no socket goes back to a keep-alive pool between tests
+        agent: false,
         headers: {
           "content-type": "application/json",
           ...(opts.host ? { host: opts.host } : {}),
@@ -37,6 +39,10 @@ function raw(
       },
     );
     req.on("error", reject);
+    // The server may close the connection while a large body is still being written (the 1 MB
+    // test). A write error that comes after the answer once failed a CI run as an unhandled EPIPE:
+    // the socket keeps a listener of its own. Errors of the request still reject above.
+    req.on("socket", (socket) => socket.on("error", () => {}));
     req.end(opts.body);
   });
 }
