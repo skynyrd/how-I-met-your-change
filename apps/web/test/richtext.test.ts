@@ -309,9 +309,10 @@ describe("RichText with hostile input (Epic 13)", () => {
       expect(html.length).toBeGreaterThan(0);
       expect(html.toLowerCase()).not.toContain("<script");
     }
-    // a parser that went quadratic on any of these would take minutes
-    expect(performance.now() - started).toBeLessThan(15_000);
-  });
+    // a parser that went quadratic on any of these would take far longer than a minute. The budget
+    // is wide because CI machines differ: about 2.5 s on a laptop, 17.5 s once on a Windows runner.
+    expect(performance.now() - started).toBeLessThan(60_000);
+  }, 120_000);
 
   it("gives long inline code break points that join back to the code", () => {
     const code = "router.push(RouteNames.orderStatusPath(orderId), extra: {})";

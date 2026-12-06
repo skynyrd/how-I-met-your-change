@@ -243,19 +243,28 @@ test("the library says when the stories folder can't be used, instead of looking
 }) => {
   let usable = false;
   await page.route("**/api/settings", async (route) => {
-    const real = (await (await route.fetch()).json()) as SettingsResponse;
-    await route.fulfill({
-      json: {
-        ...real,
-        storiesFolder: {
-          path: "/Volumes/Backup/stories",
-          defaultPath: FOLDER,
-          chosen: true,
-          usable,
-          stories: 0,
+    let real: SettingsResponse;
+    try {
+      real = (await (await route.fetch()).json()) as SettingsResponse;
+    } catch {
+      // the reload below cancels a request still in flight (the library looks again on focus),
+      // and its response is gone: nothing waits for it any more
+      return;
+    }
+    await route
+      .fulfill({
+        json: {
+          ...real,
+          storiesFolder: {
+            path: "/Volumes/Backup/stories",
+            defaultPath: FOLDER,
+            chosen: true,
+            usable,
+            stories: 0,
+          },
         },
-      },
-    });
+      })
+      .catch(() => {}); // the same: the page went on before the answer
   });
   await page.goto(`/#token=${ENGINE_TOKEN}`);
   const notice = page
